@@ -188,7 +188,7 @@ const InteractiveMenu = (props: MenuProps) => {
       <button
         type="button"
         ref={ref2}
-        className="w-9 px-2 cursor-pointer lg:hidden absolute left-0 top-[50%] -translate-y-1/2 bg-transparent border-0"
+        className="flex h-9 w-9 flex-col justify-center gap-1 px-2 cursor-pointer lg:hidden absolute left-0 top-[50%] -translate-y-1/2 bg-transparent border-0"
         onClick={() => setVisible(!visible)}
         aria-label={visible ? "Close menu" : "Open menu"}
         aria-expanded={visible}
@@ -197,7 +197,7 @@ const InteractiveMenu = (props: MenuProps) => {
         {Array.from(new Array(3)).map((_item, index) => (
           <div
             key={`menu-trigger-${index}`}
-            className={cn("h-0.5 my-1 bg-gray-500 transition-all", {
+            className={cn("h-0.5 w-full bg-gray-500 transition-all", {
               "first:translate-y-1.5 first:rotate-45 even:opacity-0 last:-translate-y-1.5 last:-rotate-45":
                 visible,
             })}
@@ -214,11 +214,11 @@ function MenuFallback({ data }: { data: BlogNavigationLink[] }) {
     <div className="flex h-full">
       <div
         aria-hidden="true"
-        className="w-9 px-2 lg:hidden absolute left-0 top-[50%] -translate-y-1/2"
+        className="flex h-9 w-9 flex-col justify-center gap-1 px-2 lg:hidden absolute left-0 top-[50%] -translate-y-1/2"
       >
-        <div className="h-0.5 my-1 bg-gray-500" />
-        <div className="h-0.5 my-1 bg-gray-500" />
-        <div className="h-0.5 my-1 bg-gray-500" />
+        <div className="h-0.5 w-full bg-gray-500" />
+        <div className="h-0.5 w-full bg-gray-500" />
+        <div className="h-0.5 w-full bg-gray-500" />
       </div>
       <ul
         role="navigation"
