@@ -82,8 +82,8 @@ export default async function Header({ locale }: { locale: string }) {
     <>
       <div className="h-[60px] lg:h-0" />
       <header className="fixed lg:relative top-0 left-0 right-0 z-50 h-[48px] lg:h-[120px] lg:before:hidden before:content-[''] before:absolute before:inset-0 before:backdrop-blur before:bg-auto-back-gray/80">
-        <div className="container h-full box-border flex justify-between items-center relative">
-          <div className="flex items-center">
+        <div className="container h-full box-border flex justify-between items-center relative lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          <div className="flex items-center lg:justify-self-start">
             <span className="lg:ml-2 absolute inset-x-24 lg:static text-center">
               <Link
                 href={"/list/category"}
@@ -94,17 +94,19 @@ export default async function Header({ locale }: { locale: string }) {
               </Link>
             </span>
           </div>
-          <div className="flex items-center">
+          <div className="flex items-center lg:justify-self-center">
             <Menu data={navigationLinks} flatMenuData={navigation} />
           </div>
-          <div className="flex items-center gap-3 mr-2 shrink-0">
+          <div className="flex items-center gap-3 mr-2 shrink-0 lg:justify-self-end">
             <div data-testid="theme-switcher">
               <ThemeSwitcher />
             </div>
             <Suspense fallback={null}>
               <LanguageSwitcher />
             </Suspense>
-            <PostSearch />
+            <div className="absolute left-9 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center lg:static lg:size-auto lg:translate-y-0">
+              <PostSearch />
+            </div>
           </div>
         </div>
       </header>
