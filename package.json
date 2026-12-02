@@ -133,10 +133,12 @@
   "author": "guanweisong <307761682@qq.com>",
   "license": "MIT",
   "overrides": {
+    "engine.io": "^6.6.13",
     "postcss": "8.5.31",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
-    }
+    },
+    "socket.io-adapter": "^2.5.9"
   },
   "patchedDependencies": {
     "@date-fns/utc@2.1.1": "patches/@date-fns%2Futc@2.1.1.patch"
