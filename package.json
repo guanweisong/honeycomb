@@ -138,7 +138,8 @@
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
     },
-    "socket.io-adapter": "^2.5.9"
+    "socket.io-adapter": "^2.5.9",
+    "ws": "^8.23.0"
   },
   "patchedDependencies": {
     "@date-fns/utc@2.1.1": "patches/@date-fns%2Futc@2.1.1.patch"
