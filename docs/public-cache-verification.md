@@ -14,7 +14,7 @@
 | Service Worker    | 公开 HTML/RSC/数据优先网络，离线回退缓存；同源 `/api`、`/admin` 不进入公开运行时缓存规则            | 新网络响应更新缓存；失败使用缓存或静态离线页                       | `/` scope 覆盖当前 origin；同源增加其他站点前须隔离 scope/策略或使用独立 origin；公开历史副本可能离线可见 |
 | 图片及静态资源    | SW 图片 stale-while-revalidate；Next 图片优化 `minimumCacheTTL = 31536000`；对象 URL 独立于内容状态 | 新内容使用新对象键；缓存自身更新/淘汰                              | 文章撤回或普通媒体记录删除不会让已公开的对象 URL 变私密                            |
 
-Next 16.4.6 安装包的默认 `max` 配置为 stale 300 秒、revalidate 30 天、expire 365 天。升级框架时重新核对配置值。生产环境的陈旧时间仍需实测。
+Next 16.5.0 安装包的默认 `max` 配置为 stale 300 秒、revalidate 30 天、expire 365 天。升级框架时重新核对配置值。生产环境的陈旧时间仍需实测。
 
 SW 的页面、RSC 和数据缓存各为最多 32 项、24 小时，使用 `maxAgeFrom: "last-used"`。静态图片最多 64 项、30 天。跨源规则只匹配 `fonts.gstatic.com` 的字体请求和 `fonts.googleapis.com` 的样式请求，分别采用 CacheFirst 和 StaleWhileRevalidate。同源兜底仅匹配公开请求。响应缓存插件在写入和读取时只接受状态 200 或 opaque 响应，并拒绝带 `private`、`no-store` 指令的条目。
 
