@@ -51,6 +51,8 @@ bunx vitest run tests/architecture/feature-boundaries.test.ts tests/architecture
 
 `tests/architecture/library-boundaries.test.ts` 还跟踪 Client Component 的传递依赖，覆盖 import、re-export、动态 import 与 require，阻止数据库、服务端认证、原生 SDK 和 Node 模块进入浏览器。类型导入单独识别；lib/trpc/client 对 app/trpc/router 的纯类型引用不产生运行时依赖。
 
+`tests/architecture/server-only-boundaries.test.ts` 会用 Next.js 构建独立的测试应用，并要求编译器明确拒绝客户端导入服务端模块。保留 [测试应用自己的最小配置](fixtures/server-only-client-import/next.config.mjs)，否则 Next.js 会向上查找并加载仓库根配置，可能在执行模块边界检查前就因配置依赖解析失败而退出。
+
 ```bash
 # 运行普通单元和集成测试（监听模式）
 bun run test:unit
