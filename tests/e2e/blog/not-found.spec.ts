@@ -4,7 +4,7 @@ import { FAKE_ID } from "@tests/e2e/blog/helpers";
 test.beforeEach(async ({ page }) => {
   if (process.env.PLAYWRIGHT_USE_DEV_SERVER !== "1") return;
 
-  // Next.js 16.4.6 can display these framework diagnostics on valid 404 flows.
+  // Next.js 16.5.0 can display these framework diagnostics on valid 404 flows.
   // Dismiss only the known dialogs, just as a developer would. Keep the real
   // click and allow other overlays to block the test.
   const overlay = page.locator("nextjs-portal [data-nextjs-dialog]");
