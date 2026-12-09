@@ -338,21 +338,27 @@ const commands = [
       invalidator,
     ),
   ),
-  databaseCase("updatePost", { id, version: 1 }, (db, invalidator) =>
-    updatePost(
-      db,
-      { id, expectedVersion: 0, title: localized },
-      "author",
-      invalidator,
-    ),
+  databaseCase(
+    "updatePost",
+    { id, version: 1, published: false },
+    (db, invalidator) =>
+      updatePost(
+        db,
+        { id, expectedVersion: 0, title: localized },
+        "author",
+        invalidator,
+      ),
   ),
-  databaseCase("publishPost", { id, version: 1 }, (db, invalidator) =>
-    updatePost(
-      db,
-      { id, expectedVersion: 0, status: PostStatus.PUBLISHED },
-      "author",
-      invalidator,
-    ),
+  databaseCase(
+    "publishPost",
+    { id, version: 1, published: true },
+    (db, invalidator) =>
+      updatePost(
+        db,
+        { id, expectedVersion: 0, status: PostStatus.PUBLISHED },
+        "author",
+        invalidator,
+      ),
   ),
   databaseCase("destroyPosts", success, (db, invalidator) =>
     destroyPosts(
@@ -362,13 +368,16 @@ const commands = [
       invalidator,
     ),
   ),
-  databaseCase("updatePost relations", { id, version: 1 }, (db, invalidator) =>
-    updatePost(
-      db,
-      { id, expectedVersion: 0, movieActorIds: [] },
-      "author",
-      invalidator,
-    ),
+  databaseCase(
+    "updatePost relations",
+    { id, version: 1, published: false },
+    (db, invalidator) =>
+      updatePost(
+        db,
+        { id, expectedVersion: 0, movieActorIds: [] },
+        "author",
+        invalidator,
+      ),
   ),
   databaseCase("updateSetting", setting, (db, invalidator) =>
     updateSetting(

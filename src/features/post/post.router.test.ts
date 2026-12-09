@@ -16,6 +16,11 @@ import {
 } from "@tests/helpers/test-utils";
 
 const mockInvalidatePublicContent = vi.hoisted(() => vi.fn());
+const mockSchedulePostWarmup = vi.hoisted(() => vi.fn());
+
+vi.mock("@/features/post/server/post-cache-warmup", () => ({
+  schedulePostDetailWarmup: mockSchedulePostWarmup,
+}));
 
 vi.mock("@/lib/cache/next-public-content-invalidator", () => ({
   publicContentInvalidator: {
@@ -288,9 +293,52 @@ describe("Post Router", () => {
   });
 
   describe("update procedure", () => {
-    it.each(["completed", "degraded"] as const)(
-      "should update post with admin permissions and %s public sync",
-      async (state) => {
+    it.each([
+      {
+        state: "completed",
+        current: PostStatus.DRAFT,
+        status: PostStatus.PUBLISHED,
+        hasRequest: true,
+        warms: true,
+      },
+      {
+        state: "completed",
+        current: PostStatus.PUBLISHED,
+        status: undefined,
+        hasRequest: true,
+        warms: true,
+      },
+      {
+        state: "completed",
+        current: PostStatus.PUBLISHED,
+        status: PostStatus.DRAFT,
+        hasRequest: true,
+        warms: false,
+      },
+      {
+        state: "completed",
+        current: PostStatus.DRAFT,
+        status: undefined,
+        hasRequest: true,
+        warms: false,
+      },
+      {
+        state: "completed",
+        current: PostStatus.PUBLISHED,
+        status: undefined,
+        hasRequest: false,
+        warms: false,
+      },
+      {
+        state: "degraded",
+        current: PostStatus.PUBLISHED,
+        status: undefined,
+        hasRequest: true,
+        warms: false,
+      },
+    ] as const)(
+      "saves $current → $status, sync=$state, request=$hasRequest, warm=$warms",
+      async ({ state, current, status, hasRequest, warms }) => {
         mockInvalidatePublicContent.mockResolvedValue({ state });
         const updatedPost = {
           id: TEST_IDS.ID_1,
@@ -303,9 +351,7 @@ describe("Post Router", () => {
         mockDb.limit.mockResolvedValueOnce([
           { level: UserLevel.ADMIN, status: UserStatus.ENABLE },
         ]);
-        mockDb.limit.mockResolvedValueOnce([
-          { status: PostStatus.DRAFT, version: 0 },
-        ]);
+        mockDb.limit.mockResolvedValueOnce([{ status: current, version: 0 }]);
         mockDb.returning.mockResolvedValueOnce([
           { id: updatedPost.id, version: 1 },
         ]);
@@ -318,16 +364,17 @@ describe("Post Router", () => {
           return mockDb;
         });
 
-        const caller = postRouter.createCaller(
-          createMockContext(createAdminUser(TEST_IDS.ID_1), mockDb),
-        );
+        const caller = postRouter.createCaller({
+          ...createMockContext(createAdminUser(TEST_IDS.ID_1), mockDb),
+          hasRequest,
+        });
 
         const result = await caller.update({
           expectedVersion: 0,
           id: TEST_IDS.ID_1,
           title: { en: "Updated Post", zh: "更新的文章" },
           content: { en: "Updated Content", zh: "更新的内容" },
-          status: PostStatus.PUBLISHED,
+          status,
           type: PostType.ARTICLE,
         });
 
@@ -342,6 +389,18 @@ describe("Post Router", () => {
           refreshPostIndex: true,
           refreshSitemap: true,
         });
+        if (warms) {
+          expect(mockSchedulePostWarmup).toHaveBeenCalledExactlyOnceWith(
+            updatedPost.id,
+          );
+          expect(
+            mockSchedulePostWarmup.mock.invocationCallOrder[0],
+          ).toBeGreaterThan(
+            mockInvalidatePublicContent.mock.invocationCallOrder[0]!,
+          );
+        } else {
+          expect(mockSchedulePostWarmup).not.toHaveBeenCalled();
+        }
       },
     );
 

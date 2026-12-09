@@ -36,6 +36,7 @@ import { getCachedPostList } from "@/features/post/server/post-list-cache";
 import { PostSearchInputSchema } from "@/features/post/schemas/post.search.schema";
 import { searchPublishedPosts } from "@/features/post/server/post-search";
 import { publicContentInvalidator } from "@/lib/cache/next-public-content-invalidator";
+import { schedulePostDetailWarmup } from "@/features/post/server/post-cache-warmup";
 
 /** 文章 API 的传输层，只负责输入、权限和业务服务编排。 */
 export const postRouter = createTRPCRouter({
@@ -99,7 +100,16 @@ export const postRouter = createTRPCRouter({
   update: permissionProcedure(Permission.postUpdate)
     .input(PostUpdateSchema)
     .mutation(async ({ input, ctx }) => {
-      return updatePost(ctx.db, input, ctx.user.id, publicContentInvalidator);
+      const { published, ...result } = await updatePost(
+        ctx.db,
+        input,
+        ctx.user.id,
+        publicContentInvalidator,
+      );
+      if (ctx.hasRequest && published && result.publicSync === "completed") {
+        schedulePostDetailWarmup(result.id);
+      }
+      return result;
     }),
 
   getRandomByCategory: publicProcedure
