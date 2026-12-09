@@ -11,6 +11,7 @@ import {
   POST_CACHE_NAMESPACE,
   POST_CACHE_VERSION_KEY,
   BLOG_LIST_CACHE_TAG,
+  BLOG_SHELL_CACHE_TAG,
   PAGE_DETAILS_CACHE_TAG,
   POST_DETAILS_CACHE_TAG,
   SITEMAP_CACHE_TAG,
@@ -47,6 +48,9 @@ async function executeInvalidationPlan(plan: PublicCacheInvalidationPlan) {
   }
   if (plan.refreshPostIndex || plan.refreshLayout) {
     await attempt(() => revalidateTag(BLOG_LIST_CACHE_TAG, { expire: 0 }));
+  }
+  if (plan.refreshLayout) {
+    await attempt(() => revalidateTag(BLOG_SHELL_CACHE_TAG, { expire: 0 }));
   }
   if (plan.refreshSitemap) {
     await attempt(() => revalidateTag(SITEMAP_CACHE_TAG, { expire: 0 }));
