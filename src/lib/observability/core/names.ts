@@ -7,6 +7,7 @@ export const LogEvent = {
   databaseOperation: "database.operation",
   cacheOperation: "cache.operation",
   cacheInvalidationDegraded: "cache.invalidation.degraded",
+  cacheWarmupFailed: "cache.warmup.failed",
   externalServiceOperation: "external-service.operation",
   clientError: "client.error",
   serviceWorkerRegistrationFailed: "service-worker.registration.failed",

@@ -344,7 +344,10 @@ export async function updatePost(
         if (next.length) await tx.insert(schema.postTranslation).values(next);
       }
       await patchRelations(tx, input.id, input);
-      return safeResult(updated);
+      return {
+        ...safeResult(updated),
+        published: (input.status ?? currentStatus) === PostStatus.PUBLISHED,
+      };
     }),
   );
   const publicSync = await invalidatePosts(invalidator, [result.id], {
