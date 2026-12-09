@@ -339,7 +339,6 @@ describe("Post Router", () => {
         expect(mockDb.update).toHaveBeenCalledWith(schema.post);
         expect(mockInvalidatePublicContent).toHaveBeenCalledWith({
           contents: [{ id: TEST_IDS.ID_1, type: "post" }],
-          refreshLayout: true,
           refreshPostIndex: true,
           refreshSitemap: true,
         });

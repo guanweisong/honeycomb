@@ -71,10 +71,11 @@ function safeResult(
 async function invalidatePosts(
   invalidator: PublicContentInvalidator,
   ids: string[],
+  { refreshLayout = true } = {},
 ) {
   return invalidator.invalidate({
     contents: ids.map((id) => ({ id, type: "post" as const })),
-    refreshLayout: true,
+    ...(refreshLayout && { refreshLayout: true }),
     refreshPostIndex: true,
     refreshSitemap: true,
   });
@@ -346,7 +347,9 @@ export async function updatePost(
       return safeResult(updated);
     }),
   );
-  const publicSync = await invalidatePosts(invalidator, [result.id]);
+  const publicSync = await invalidatePosts(invalidator, [result.id], {
+    refreshLayout: false,
+  });
   return { ...result, publicSync: publicSync.state };
 }
 

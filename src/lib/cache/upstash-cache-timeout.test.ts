@@ -209,7 +209,7 @@ describe("Upstash cache request deadlines", () => {
     );
 
     await vi.advanceTimersByTimeAsync(1000);
-    expect(revalidateTag).toHaveBeenCalledTimes(3);
+    expect(revalidateTag).toHaveBeenCalledTimes(4);
     expect(revalidatePath).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(1000);
 
@@ -222,6 +222,7 @@ describe("Upstash cache request deadlines", () => {
       Array(2)
         .fill([
           ["public.blog-lists", { expire: 0 }],
+          ["public.blog-shell", { expire: 0 }],
           ["public.sitemap", { expire: 0 }],
           ["public.post-detail:507f1f77bcf86cd799439011", { expire: 0 }],
         ])

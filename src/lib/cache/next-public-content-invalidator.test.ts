@@ -26,6 +26,7 @@ import { NEXT_CACHE_IMPLICIT_TAG_ID } from "next/dist/lib/constants";
 
 const SITEMAP_CACHE_TAG = "public.sitemap";
 const BLOG_LIST_CACHE_TAG = "public.blog-lists";
+const BLOG_SHELL_CACHE_TAG = "public.blog-shell";
 
 describe("publicContentInvalidator", () => {
   beforeEach(() => {
@@ -34,6 +35,25 @@ describe("publicContentInvalidator", () => {
     mockBumpCacheVersion.mockReset().mockResolvedValue(1);
     mockLoggerError.mockReset();
     mockMetricIncrement.mockReset();
+  });
+
+  it("refreshes only the changed post, lists and sitemap on an article edit", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    await publicContentInvalidator.invalidate({
+      contents: [{ id, type: "post" }],
+      refreshPostIndex: true,
+      refreshSitemap: true,
+    });
+
+    expect(mockRevalidateTag.mock.calls).toEqual([
+      [BLOG_LIST_CACHE_TAG, { expire: 0 }],
+      [SITEMAP_CACHE_TAG, { expire: 0 }],
+      [`public.post-detail:${id}`, { expire: 0 }],
+    ]);
+    expect(mockRevalidatePath.mock.calls).toEqual([
+      [`/zh/archives/${id}`],
+      [`/en/archives/${id}`],
+    ]);
   });
 
   it("revalidates the complete grouped layout route", async () => {
@@ -77,6 +97,7 @@ describe("publicContentInvalidator", () => {
     );
     expect(mockRevalidateTag.mock.calls).toEqual([
       [BLOG_LIST_CACHE_TAG, { expire: 0 }],
+      [BLOG_SHELL_CACHE_TAG, { expire: 0 }],
       [SITEMAP_CACHE_TAG, { expire: 0 }],
       ["public.post-details", { expire: 0 }],
       ["public.page-details", { expire: 0 }],
@@ -121,6 +142,7 @@ describe("publicContentInvalidator", () => {
     expect(mockBumpCacheVersion).not.toHaveBeenCalled();
     expect(mockRevalidateTag.mock.calls).toEqual([
       [BLOG_LIST_CACHE_TAG, { expire: 0 }],
+      [BLOG_SHELL_CACHE_TAG, { expire: 0 }],
     ]);
   });
 
@@ -190,9 +212,11 @@ describe("publicContentInvalidator", () => {
 
     expect(mockRevalidateTag.mock.calls).toEqual([
       [BLOG_LIST_CACHE_TAG, { expire: 0 }],
+      [BLOG_SHELL_CACHE_TAG, { expire: 0 }],
       [SITEMAP_CACHE_TAG, { expire: 0 }],
       ["public.post-detail:507f1f77bcf86cd799439011", { expire: 0 }],
       [BLOG_LIST_CACHE_TAG, { expire: 0 }],
+      [BLOG_SHELL_CACHE_TAG, { expire: 0 }],
       [SITEMAP_CACHE_TAG, { expire: 0 }],
       ["public.post-detail:507f1f77bcf86cd799439011", { expire: 0 }],
     ]);
@@ -228,7 +252,7 @@ describe("publicContentInvalidator", () => {
       }),
     ).resolves.toEqual({ state: "degraded" });
 
-    expect(mockRevalidateTag).toHaveBeenCalledTimes(8);
+    expect(mockRevalidateTag).toHaveBeenCalledTimes(10);
     expect(mockRevalidateTag).toHaveBeenCalledWith(SITEMAP_CACHE_TAG, {
       expire: 0,
     });
@@ -260,7 +284,9 @@ describe("publicContentInvalidator", () => {
           ? "sitemap"
           : tag === BLOG_LIST_CACHE_TAG
             ? "blog-lists"
-            : "detail",
+            : tag === BLOG_SHELL_CACHE_TAG
+              ? "blog-shell"
+              : "detail",
       );
     });
     mockRevalidatePath.mockImplementation(() => {
@@ -277,6 +303,7 @@ describe("publicContentInvalidator", () => {
     expect(order).toEqual([
       "post-index",
       "blog-lists",
+      "blog-shell",
       "sitemap",
       "detail",
       "route",
