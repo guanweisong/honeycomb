@@ -168,7 +168,7 @@ export default function PostSearch() {
           type="button"
           disabled={!mounted}
           aria-label={t("title")}
-          className="inline-flex size-5 shrink-0 items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-teal-500"
+          className="inline-flex size-9 shrink-0 items-center lg:size-5 justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-teal-500"
         >
           <Search size={20} aria-hidden="true" />
         </button>

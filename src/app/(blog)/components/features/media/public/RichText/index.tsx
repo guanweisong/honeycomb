@@ -21,14 +21,16 @@ export function RichText({ html, images = [] }: Props) {
   const options: HTMLReactParserOptions = {
     replace(domNode) {
       if (domNode.type === "tag" && domNode.name === "img") {
-        const { src } = domNode.attribs;
+        const { src, alt: authoredAlt } = domNode.attribs;
         if (src === undefined) return null;
         const image = imageByUrl.get(src);
         if (!image || image.width == null || image.height == null) return null;
+        const alt = authoredAlt ?? image.name;
         return (
           <a
             key={image.key}
             href={src}
+            aria-label={alt.trim() ? undefined : image.name.trim() || src}
             data-pswp-width={image.width}
             data-pswp-height={image.height}
             target="_blank"
@@ -36,7 +38,7 @@ export function RichText({ html, images = [] }: Props) {
           >
             <Image
               src={image.url}
-              alt={image.name}
+              alt={alt}
               width={image.width}
               height={image.height}
               sizes="(max-width: 768px) 320px, 846px"

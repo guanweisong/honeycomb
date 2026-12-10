@@ -83,7 +83,14 @@ test.describe("blog search", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/zh/list/category", { waitUntil: "domcontentloaded" });
     const trigger = page.getByRole("button", { name: "搜索", exact: true });
-    await trigger.click();
+    await expect(trigger).toBeEnabled();
+    const searchArea = await trigger.locator("..").boundingBox();
+    if (!searchArea) throw new Error("Mobile search control has no layout box");
+    // The old 20px trigger missed this point inside its 36px header slot.
+    await page.mouse.click(
+      searchArea.x + 3,
+      searchArea.y + searchArea.height / 2,
+    );
     const dialog = page.getByRole("dialog", { name: "搜索", exact: true });
     await expect(dialog).toBeVisible();
     await expect(async () => {

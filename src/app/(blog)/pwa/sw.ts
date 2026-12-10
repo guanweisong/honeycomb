@@ -1,6 +1,6 @@
 import { Serwist, type PrecacheEntry, type SerwistGlobalConfig } from "serwist";
 import { createStaticOfflineDocument } from "@/lib/pwa/offline-document";
-import { offlinePrecacheUrl } from "@/lib/pwa/precache-config";
+import { offlinePrecacheUrlForPath } from "@/lib/pwa/precache-config";
 import { createRuntimeCache } from "@/app/(blog)/pwa/service-worker-runtime-cache";
 
 declare const self: WorkerGlobalScope;
@@ -17,8 +17,11 @@ const serwist: Serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: createRuntimeCache({
-    async handlerDidError() {
-      const response = await serwist.matchPrecache(offlinePrecacheUrl);
+    async handlerDidError({ request }) {
+      const fallbackUrl = offlinePrecacheUrlForPath(
+        new URL(request.url).pathname,
+      );
+      const response = await serwist.matchPrecache(fallbackUrl);
       return response ? createStaticOfflineDocument(response) : undefined;
     },
   }),

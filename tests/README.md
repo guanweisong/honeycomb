@@ -116,7 +116,7 @@ macOS 本地开发 E2E 若在测试启动前遇到 Turbopack `unable to start FS
 | `**/*.d.ts`                                | TypeScript 声明没有可执行行为                                                                                                    |
 | `**/*.test.{ts,tsx}`、`**/*.spec.{ts,tsx}` | 测试是覆盖率证据，不是生产分母                                                                                                   |
 | `tests/**`                                 | 跨模块测试、fixture 和测试配置不是生产源码                                                                                       |
-| `src/app/(blog)/pwa/sw.ts`                | E2E-only service worker 薄入口；`/en/offline` 由构建脚本显式预缓存，PWA E2E 会真实注册 worker、切换离线并验证未缓存导航 fallback |
+| `src/app/(blog)/pwa/sw.ts`                | Service Worker 薄入口；`/en/offline` 与 `/zh/offline` 由构建脚本显式预缓存，PWA E2E 会真实注册 worker、切换离线并验证未缓存导航 fallback |
 | `src/components/ui/**`                     | 既有 shadcn 基础组件目录排除（含已定制的 tabs）；目录外扩展组件和业务 UI 仍纳入统计                                              |
 
 业务页面、hooks、Feature server/schemas/types/rules、权限、环境变量、sitemap、缓存和观测模块不得加入排除项。`tests/tooling/coverage-governance.test.ts` 会用实际 glob 结果审计这条边界。

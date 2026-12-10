@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { injectManifest } from "@serwist/build";
-import { offlinePrecacheUrl, pwaGlobIgnores } from "@/lib/pwa/precache-config";
+import { offlinePrecacheUrls, pwaGlobIgnores } from "@/lib/pwa/precache-config";
 
 const isProduction = process.argv.includes("--production");
 const buildDirectory = resolve(".serwist-build");
@@ -68,7 +68,7 @@ await injectManifest({
   globStrict: false,
   disablePrecacheManifest: !isProduction,
   additionalPrecacheEntries: isProduction
-    ? [{ url: offlinePrecacheUrl, revision }]
+    ? Object.values(offlinePrecacheUrls).map((url) => ({ url, revision }))
     : [],
   manifestTransforms: [
     (entries) => ({

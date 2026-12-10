@@ -41,6 +41,7 @@ describe("service worker build mode", () => {
         if (mode === "production") {
           expect(worker).not.toContain(fallbackDebugMessage);
           expect(worker).toContain("/en/offline");
+          expect(worker).toContain("/zh/offline");
         } else {
           expect(worker).toContain(fallbackDebugMessage);
           expect(worker).toContain("precacheEntries: undefined");

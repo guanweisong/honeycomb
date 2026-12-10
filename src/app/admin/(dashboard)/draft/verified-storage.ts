@@ -8,13 +8,21 @@ export function readStoredJson(key: string): unknown {
   }
 }
 
+/** Confirm that the exact serialized value survived the write. */
+export function writeVerifiedText(key: string, raw: string): boolean {
+  try {
+    window.localStorage.setItem(key, raw);
+    return window.localStorage.getItem(key) === raw;
+  } catch {
+    return false;
+  }
+}
+
 /** Durable pre-send receipts require a synchronous, exact write/readback. */
 export function writeVerifiedJson(key: string, value: unknown): boolean {
   try {
     const raw = JSON.stringify(value);
-    if (typeof raw !== "string") return false;
-    window.localStorage.setItem(key, raw);
-    return window.localStorage.getItem(key) === raw;
+    return typeof raw === "string" && writeVerifiedText(key, raw);
   } catch {
     return false;
   }

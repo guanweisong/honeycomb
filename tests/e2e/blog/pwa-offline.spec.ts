@@ -63,4 +63,35 @@ test.describe("blog pwa", () => {
     const manifestResponse = await page.goto("/en/manifest.webmanifest");
     expect(manifestResponse?.ok()).toBe(true);
   });
+  test("@regression @production Chinese offline navigation retries the original article", async ({
+    context,
+    page,
+  }) => {
+    await page.goto("/zh/list/category");
+    await expect
+      .poll(() =>
+        page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
+      )
+      .toContain("/serwist/sw.js");
+
+    const articlePath = "/zh/archives/000000000000000000000005";
+    try {
+      await context.setOffline(true);
+      await page.goto(articlePath + "?offline-retry=e2e", {
+        waitUntil: "domcontentloaded",
+      });
+      await expect(page.locator("html")).toHaveAttribute("lang", "zh");
+      await expect(
+        page.getByRole("heading", { name: "你已离线" }),
+      ).toBeVisible();
+    } finally {
+      await context.setOffline(false);
+    }
+
+    await page.getByRole("button", { name: "重试" }).click();
+    await expect(page).toHaveURL(new RegExp(articlePath + "$"));
+    await expect(
+      page.getByRole("heading", { name: "可靠浏览器门禁" }),
+    ).toBeVisible();
+  });
 });

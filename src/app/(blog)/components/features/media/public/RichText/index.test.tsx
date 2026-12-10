@@ -71,6 +71,28 @@ describe("RichText", () => {
     expect(link?.querySelector("img")?.alt).toBe("封面图");
   });
 
+  it("keeps authored alternative text instead of substituting the media name", () => {
+    render({
+      html: `<img src="${image.url}" alt="窗边的夕阳" />`,
+      images: [image],
+    });
+
+    const link = container.querySelector("a[data-pswp-width]");
+    expect(link?.querySelector("img")?.alt).toBe("窗边的夕阳");
+    expect(link?.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("keeps explicitly decorative images empty without leaving the zoom link unnamed", () => {
+    render({
+      html: `<img src="${image.url}" alt="" />`,
+      images: [image],
+    });
+
+    const link = container.querySelector("a[data-pswp-width]");
+    expect(link?.querySelector("img")?.alt).toBe("");
+    expect(link?.getAttribute("aria-label")).toBe("封面图");
+  });
+
   it("does not promote images absent from the media list to a gallery item", () => {
     render({
       html: '<p>正文</p><img src="https://cdn.example.test/missing.jpg" />',

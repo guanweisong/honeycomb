@@ -30,6 +30,7 @@ import {
   type AdminDialogState,
 } from "@/app/admin/(dashboard)/lib/action-state";
 
+import { localDraftKey } from "@/app/admin/(dashboard)/draft/local-draft-storage";
 import { useLocalDraft } from "@/app/admin/(dashboard)/draft/use-local-draft";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { can, Permission } from "@/lib/auth/permissions";
@@ -202,7 +203,7 @@ export function usePostEditor(id: string | null) {
     storageKey:
       user &&
       can(user.level, id ? Permission.postUpdate : Permission.postCreate)
-        ? `honeycomb:draft:post:${encodeURIComponent(user.id)}:${id ?? "new"}`
+        ? localDraftKey("post", user.id, id)
         : null,
     values: draftValues,
     dirty: isDirty,

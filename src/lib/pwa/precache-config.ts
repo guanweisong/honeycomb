@@ -10,4 +10,13 @@ export const pwaGlobIgnores = [
   "public/serwist/**/*",
 ] as const;
 
-export const offlinePrecacheUrl = "/en/offline";
+export const offlinePrecacheUrls = {
+  en: "/en/offline",
+  zh: "/zh/offline",
+} as const;
+
+export function offlinePrecacheUrlForPath(pathname: string) {
+  return pathname === "/zh" || pathname.startsWith("/zh/")
+    ? offlinePrecacheUrls.zh
+    : offlinePrecacheUrls.en;
+}

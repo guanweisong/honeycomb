@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  isLocalDraftWithinLimit,
+  serializeLocalDraftRecord,
+  serializeLocalDraftValue,
+} from "./local-draft-storage";
 
 type Draft<T> = { savedAt: number; values: T };
 type Options<T> = {
@@ -20,19 +25,7 @@ type Session<T> = {
   suppressed: string | null;
   timer?: ReturnType<typeof setTimeout>;
 };
-const MAX_BYTES = 1024 * 1024;
 const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
-function serialize(value: unknown): string | null {
-  try {
-    const json = JSON.stringify(value);
-    return typeof json === "string" &&
-      new TextEncoder().encode(json).length <= MAX_BYTES
-      ? json
-      : null;
-  } catch {
-    return null;
-  }
-}
 function read(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -53,7 +46,7 @@ function load<T>(
   parse: Options<T>["parse"],
 ): Draft<T> | null {
   try {
-    if (!raw || new TextEncoder().encode(raw).length > MAX_BYTES) return null;
+    if (!raw || !isLocalDraftWithinLimit(raw)) return null;
     const decoded: unknown = JSON.parse(raw);
     if (typeof decoded !== "object" || decoded === null) return null;
     const entry = decoded as Record<string, unknown>;
@@ -80,11 +73,7 @@ function flush<T>(session: Session<T>) {
     session.json === session.suppressed
   )
     return;
-  const raw = serialize({
-    version: 1,
-    savedAt: Date.now(),
-    values: JSON.parse(session.json) as unknown,
-  });
+  const raw = serializeLocalDraftRecord(JSON.parse(session.json) as unknown);
   if (!raw) return;
   try {
     // Local editing is last-writer-wins, but destructive clearing compares the exact record.
@@ -110,7 +99,7 @@ export function useLocalDraft<T>({
     key: string;
     draft: Draft<T>;
   } | null>(null);
-  const json = serialize(values);
+  const json = serializeLocalDraftValue(values);
   useEffect(() => {
     if (session.current?.key !== storageKey) {
       if (session.current) flush(session.current);
@@ -182,13 +171,13 @@ export function useLocalDraft<T>({
     (submitted: T) => {
       const current = session.current;
       if (!current || current.key !== storageKey) return;
-      const submittedJson = serialize(submitted);
+      const submittedJson = serializeLocalDraftValue(submitted);
       if (submittedJson === null) return;
       const saved = load(current.raw, parse);
       if (
         !current.pending &&
         saved &&
-        (serialize(saved.values) === submittedJson ||
+        (serializeLocalDraftValue(saved.values) === submittedJson ||
           current.json === submittedJson)
       ) {
         removeMatching(current.key, current.raw);
