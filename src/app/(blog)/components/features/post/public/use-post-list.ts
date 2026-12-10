@@ -14,18 +14,23 @@ import type { PublicPostListResult } from "@/features/post/types/post.read-model
 export default function useInfiniteQueryPostList(
   queryParams: PostListQueryInput,
   initialData?: PublicPostListResult,
+  enabled = true,
 ) {
   return useInfiniteQuery({
+    enabled,
     queryKey: ["posts", queryParams],
     queryFn: ({ pageParam }: { pageParam: PublicPostCursor | null }) =>
       trpcClient.post.index.query({ ...queryParams, cursor: pageParam }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: null,
-    initialData: initialData
-      ? { pages: [initialData], pageParams: [null] }
-      : undefined,
+    // React Query stamps initial data with the current time; defer seeding
+    // until the browser mounts so the list can still be prerendered.
+    initialData:
+      enabled && initialData
+        ? { pages: [initialData], pageParams: [null] }
+        : undefined,
     staleTime: 60 * 1000,
-    gcTime: 10 * 60 * 1000,
+    gcTime: typeof window === "undefined" ? Infinity : 10 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 }

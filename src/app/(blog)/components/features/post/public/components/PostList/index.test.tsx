@@ -1,7 +1,7 @@
 import React, { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoot, type Root } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import enMessages from "@/app/(blog)/messages/en.json";
 import zhMessages from "@/app/(blog)/messages/zh.json";
@@ -53,9 +53,11 @@ vi.mock("next/image", () => ({
 }));
 
 vi.mock("@/app/(blog)/components/features/post/public/use-post-list", () => ({
-  default: () => {
-    queryHookCalls += 1;
-    if (prerendering) throw new Error("Client query hooks must not run at build time");
+  default: (_params: unknown, _initialData: unknown, enabled?: boolean) => {
+    if (enabled !== false) queryHookCalls += 1;
+    if (prerendering && enabled !== false) {
+      throw new Error("The client query must be disabled during prerender");
+    }
     return {
       ...listState,
       fetchNextPage: (options?: { cancelRefetch: boolean }) => {
@@ -207,7 +209,7 @@ describe("PostList", () => {
       expect(link.getAttribute("data-prefetch")).toBe("true");
   });
 
-  it("renders initial cards without calling the client query during prerender", () => {
+  it("renders initial cards while the client query is disabled during prerender", () => {
     prerendering = true;
     try {
       const html = renderToStaticMarkup(
@@ -228,6 +230,25 @@ describe("PostList", () => {
     } finally {
       prerendering = false;
     }
+  });
+
+  it("keeps the server-rendered cover node when the client enables pagination", async () => {
+    const initialData = { list: posts, total: posts.length, nextCursor: null };
+    const view = (
+      <NextIntlClientProvider locale="zh" messages={zhMessages} timeZone="UTC">
+        <PostList queryParams={{ limit: 10 }} initialData={initialData} />
+      </NextIntlClientProvider>
+    );
+
+    await act(async () => root.unmount());
+    container.innerHTML = renderToString(view);
+    const cover = container.querySelector('img[alt="文章标题"]');
+    expect(cover).not.toBeNull();
+    await act(async () => {
+      root = hydrateRoot(container, view);
+    });
+
+    expect(container.querySelector('img[alt="文章标题"]')).toBe(cover);
   });
 
   it.each([

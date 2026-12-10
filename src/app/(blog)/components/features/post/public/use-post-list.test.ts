@@ -70,7 +70,11 @@ describe("public post-list pagination", () => {
 
     function Probe() {
       query = usePostList(queryParams, initialData);
-      return React.createElement("output", null, query.data?.pages[0]?.list[0]?.id);
+      return React.createElement(
+        "output",
+        null,
+        query.data?.pages[0]?.list[0]?.id,
+      );
     }
 
     await act(async () =>
@@ -83,15 +87,62 @@ describe("public post-list pagination", () => {
       ),
     );
 
-    expect(requireDefined(query).data?.pages[0]?.list[0]?.id).toBe("prefetched");
+    expect(requireDefined(query).data?.pages[0]?.list[0]?.id).toBe(
+      "prefetched",
+    );
     expect(client.getQueryData(queryKey)).toEqual({
       pages: [initialData],
       pageParams: [null],
     });
-    expect(client.getQueryState(queryKey)?.dataUpdatedAt).toBeGreaterThanOrEqual(
-      startedAt,
-    );
+    expect(
+      client.getQueryState(queryKey)?.dataUpdatedAt,
+    ).toBeGreaterThanOrEqual(startedAt);
     expect(transport.request).not.toHaveBeenCalled();
+  });
+
+  it("adopts the prefetched page on enable without fetching the first page again", async () => {
+    const queryParams = { limit: 10 };
+    const queryKey = ["posts", queryParams];
+    const initialData = page(["first"], 2, true);
+
+    function Probe({ enabled }: { enabled: boolean }) {
+      query = usePostList(queryParams, initialData, enabled);
+      return null;
+    }
+
+    async function setEnabled(enabled: boolean) {
+      await act(async () =>
+        root.render(
+          React.createElement(
+            QueryClientProvider,
+            { client },
+            React.createElement(Probe, { enabled }),
+          ),
+        ),
+      );
+    }
+
+    await setEnabled(false);
+    expect(client.getQueryData(queryKey)).toBeUndefined();
+    expect(transport.request).not.toHaveBeenCalled();
+
+    await setEnabled(true);
+    expect(client.getQueryData(queryKey)).toEqual({
+      pages: [initialData],
+      pageParams: [null],
+    });
+    expect(requireDefined(query).hasNextPage).toBe(true);
+    expect(transport.request).not.toHaveBeenCalled();
+
+    transport.request.mockResolvedValueOnce(page(["second"], 2));
+    await act(async () => {
+      await requireDefined(query).fetchNextPage();
+    });
+    expect(transport.request).toHaveBeenCalledExactlyOnceWith({
+      ...queryParams,
+      cursor: initialData.nextCursor,
+    });
+    expect(requireDefined(query).data?.pages).toHaveLength(2);
   });
 
   it("stops after an empty initial page even if its total is stale", async () => {
