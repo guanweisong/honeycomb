@@ -8,6 +8,7 @@ import {
   getCategoryRouteSegments,
 } from "@/app/(blog)/lib/category-route";
 import { cn } from "cn";
+import { skipToken } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc/client/trpc";
 import { useMounted } from "@/lib/hooks/use-mounted";
 import { BlogNavigationLink } from "@/app/(blog)/types/blog-navigation-link";
@@ -27,37 +28,32 @@ export interface MenuProps {
   flatMenuData: MenuNavigationItem[];
 }
 
-const getActiveCategories = ({
-  segments,
-  postCategoryId,
-  flatMenuData,
-}: {
-  segments: string[];
-  postCategoryId?: string;
-  flatMenuData: MenuNavigationItem[];
-}) => {
-  const allCategoryPath = `/${segments.join("/")}`;
-
-  if (segments[0] === "archives") {
+const getActiveCategories = (
+  path: string | undefined,
+  postCategoryId: string | undefined,
+  flatMenuData: MenuNavigationItem[],
+) => {
+  if (!path) return [];
+  if (path.startsWith("/archives/")) {
     if (!postCategoryId) {
-      return [allCategoryPath];
+      return [path];
     }
 
     const categorySegments = getCategoryRouteSegments({
       id: postCategoryId,
       menu: flatMenuData,
     });
-    if (!categorySegments.length) return [allCategoryPath];
+    if (!categorySegments.length) return [path];
     const categoryPath = getCategoryHref(categorySegments);
 
     return [categoryPath.split("/").slice(0, 4).join("/"), categoryPath];
   }
 
-  if (segments[0] === "list") {
-    return [allCategoryPath.split("/").slice(0, 4).join("/"), allCategoryPath];
+  if (path.startsWith("/list/")) {
+    return [path.split("/").slice(0, 4).join("/"), path];
   }
 
-  return [allCategoryPath];
+  return [path];
 };
 
 /**
@@ -66,48 +62,20 @@ const getActiveCategories = ({
  * @param {MenuProps} props - 组件属性。
  * @returns {JSX.Element} 导航菜单。
  */
-const Menu = (props: MenuProps) => {
+export default function Menu({ data, flatMenuData }: MenuProps) {
   const mounted = useMounted();
-  return mounted ? (
-    <InteractiveMenu {...props} />
-  ) : (
-    <MenuFallback data={props.data} />
-  );
-};
-
-const InteractiveMenu = (props: MenuProps) => {
-  const { data, flatMenuData } = props;
   const ref1 = useRef<HTMLUListElement>(null);
   const ref2 = useRef<HTMLButtonElement>(null);
-
-  /**
-   * 控制移动端菜单的显示与隐藏。
-   */
   const [visible, setVisible] = useState(false);
-
-  const pathname = usePathname();
-  const segments = useSelectedLayoutSegments();
-
-  /**
-   * 获取文章详情的 tRPC 查询。
-   * 用于在文章详情页时，根据文章的分类 ID 来高亮显示菜单。
-   */
-  const { data: postDetail } = trpc.post.getCategoryId.useQuery(
-    { id: segments?.[1] ?? "" },
-    { enabled: !!segments?.[1] && segments?.[0] === "archives" }, // 只有有 id 时才请求
+  const [route, setRoute] = useState<MenuRoute>();
+  const activeCategories = getActiveCategories(
+    route?.path,
+    route?.categoryId,
+    flatMenuData,
   );
 
-  const activeCategories = getActiveCategories({
-    segments: segments ?? [],
-    postCategoryId: postDetail?.categoryId,
-    flatMenuData,
-  });
-
   useEffect(() => {
-    setVisible(false);
-  }, [pathname]);
-
-  useEffect(() => {
+    if (!visible) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
       if (
@@ -120,15 +88,41 @@ const InteractiveMenu = (props: MenuProps) => {
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     return () =>
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
-  }, []);
+  }, [visible]);
 
-  /**
-   * 渲染根级菜单项；分类层级仅用于路径与高亮，不展示为子菜单。
-   * @param {BlogNavigationLink[]} data - 菜单项数据数组。
-   * @returns {JSX.Element} 渲染后的菜单列表。
-   */
-  const renderItem = (data: BlogNavigationLink[]) => {
-    return (
+  return (
+    <div
+      className="flex h-full"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && visible) {
+          setVisible(false);
+          ref2.current?.focus();
+        }
+      }}
+    >
+      <button
+        type="button"
+        disabled={!mounted}
+        ref={ref2}
+        className="flex h-9 w-9 flex-col justify-center gap-1 px-2 cursor-pointer lg:hidden absolute left-0 top-[50%] -translate-y-1/2 bg-transparent border-0"
+        onClick={() => setVisible(!visible)}
+        aria-label={visible ? "Close menu" : "Open menu"}
+        aria-expanded={visible}
+        aria-controls="mobile-menu"
+      >
+        {Array.from(new Array(3)).map((_item, index) => (
+          <div
+            key={`menu-trigger-${index}`}
+            className={cn("h-0.5 w-full bg-gray-500 transition-all", {
+              "first:translate-y-1.5 first:rotate-45 even:opacity-0 last:-translate-y-1.5 last:-rotate-45":
+                visible,
+            })}
+          />
+        ))}
+      </button>
+      {mounted && (
+        <MenuRouteObserver onRoute={setRoute} onOpenChange={setVisible} />
+      )}
       <ul
         id="mobile-menu"
         role="navigation"
@@ -173,74 +167,38 @@ const InteractiveMenu = (props: MenuProps) => {
           );
         })}
       </ul>
-    );
-  };
-  return (
-    <div
-      className="flex h-full"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && visible) {
-          setVisible(false);
-          ref2.current?.focus();
-        }
-      }}
-    >
-      <button
-        type="button"
-        ref={ref2}
-        className="flex h-9 w-9 flex-col justify-center gap-1 px-2 cursor-pointer lg:hidden absolute left-0 top-[50%] -translate-y-1/2 bg-transparent border-0"
-        onClick={() => setVisible(!visible)}
-        aria-label={visible ? "Close menu" : "Open menu"}
-        aria-expanded={visible}
-        aria-controls="mobile-menu"
-      >
-        {Array.from(new Array(3)).map((_item, index) => (
-          <div
-            key={`menu-trigger-${index}`}
-            className={cn("h-0.5 w-full bg-gray-500 transition-all", {
-              "first:translate-y-1.5 first:rotate-45 even:opacity-0 last:-translate-y-1.5 last:-rotate-45":
-                visible,
-            })}
-          />
-        ))}
-      </button>
-      {renderItem(data)}
-    </div>
-  );
-};
-
-function MenuFallback({ data }: { data: BlogNavigationLink[] }) {
-  return (
-    <div className="flex h-full">
-      <div
-        aria-hidden="true"
-        className="flex h-9 w-9 flex-col justify-center gap-1 px-2 lg:hidden absolute left-0 top-[50%] -translate-y-1/2"
-      >
-        <div className="h-0.5 w-full bg-gray-500" />
-        <div className="h-0.5 w-full bg-gray-500" />
-        <div className="h-0.5 w-full bg-gray-500" />
-      </div>
-      <ul
-        role="navigation"
-        aria-label="Main navigation"
-        className="absolute backdrop-blur bg-auto-back-gray/80 hidden lg:static lg:flex py-2 lg:py-0 lg:px-2 lg:rounded-full"
-      >
-        {data.map((item, index) => (
-          <li
-            key={`${item.link}-${index}`}
-            className="relative group lg:flex lg:items-center"
-          >
-            <Link
-              href={item.link ?? ""}
-              className="lg:relative leading-10 lg:z-20 px-4 lg:flex lg:items-center"
-            >
-              {item.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
 
-export default Menu;
+type MenuRoute = { path: string; categoryId?: string };
+
+// Keep route hooks out of the prerendered menu without replacing its DOM.
+function MenuRouteObserver({
+  onRoute,
+  onOpenChange,
+}: {
+  onRoute: (route: MenuRoute) => void;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const pathname = usePathname();
+  const segments = useSelectedLayoutSegments();
+  const path = "/" + segments.join("/");
+  const postId = segments[0] === "archives" ? segments[1] : undefined;
+  // The article supplies its category to this cache entry; do not fetch it again.
+  const { data } = trpc.post.getCategoryId.useQuery(
+    postId ? { id: postId } : skipToken,
+    { enabled: false },
+  );
+  const categoryId = postId ? data?.categoryId : undefined;
+
+  useEffect(() => {
+    onRoute({ path, categoryId });
+  }, [path, categoryId, onRoute]);
+
+  useEffect(() => {
+    onOpenChange(false);
+  }, [pathname, onOpenChange]);
+
+  return null;
+}

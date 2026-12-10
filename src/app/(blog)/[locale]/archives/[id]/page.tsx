@@ -1,3 +1,4 @@
+import { ArticleCategory } from "@/app/(blog)/components/Menu/ArticleCategory";
 import React, { Suspense, ViewTransition } from "react";
 import { TRPCError } from "@trpc/server";
 import PostInfo from "@/app/(blog)/components/features/post/public/PostInfo";
@@ -87,6 +88,7 @@ export default async function Archives(
 
   return (
     <>
+      <ArticleCategory postId={id} categoryId={category.id} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}

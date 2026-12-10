@@ -15,6 +15,8 @@ const mockPostDetail = vi.fn();
 const mockRandomPosts = vi.fn();
 const mockIncrementViews = vi.fn();
 const mockClientIncrementViews = vi.fn();
+const mockSetCategoryData = vi.fn();
+const mockUtils = { post: { getCategoryId: { setData: mockSetCategoryData } } };
 const mockComments = vi.fn();
 const mockGetPublishedPostDetailStaticParams = vi.fn();
 
@@ -70,6 +72,7 @@ vi.mock("@/app/trpc/server", () => ({
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => mockUtils,
     page: { incrementViews: { useMutation: () => ({ mutate: vi.fn() }) } },
     post: {
       incrementViews: {
@@ -211,6 +214,7 @@ describe("archives page", () => {
     ]);
     mockIncrementViews.mockReset().mockResolvedValue(undefined);
     mockClientIncrementViews.mockReset();
+    mockSetCategoryData.mockClear();
     mockComments.mockReset().mockResolvedValue({ total: 3 });
   });
 
@@ -280,6 +284,10 @@ describe("archives page", () => {
 
   it("renders article content, metadata and related posts", async () => {
     await renderArchive({ ...articleDetail });
+    expect(mockSetCategoryData).toHaveBeenCalledExactlyOnceWith(
+      { id: articleDetail.id },
+      { categoryId: "category-1" },
+    );
 
     expect(structuredData()).toEqual({
       "@context": "https://schema.org",
@@ -322,9 +330,8 @@ describe("archives page", () => {
       key === "guessWhatYouLike" ? "猜你喜欢" : key;
     const translationPending = Promise.withResolvers<typeof translation>();
     mockGetTranslations.mockReturnValue(translationPending.promise);
-    const recommendationsPending = Promise.withResolvers<
-      { id: string; title: { zh: string } }[]
-    >();
+    const recommendationsPending =
+      Promise.withResolvers<{ id: string; title: { zh: string } }[]>();
     mockRandomPosts.mockReturnValue(recommendationsPending.promise);
 
     const pending = archiveContent({ ...articleDetail });
