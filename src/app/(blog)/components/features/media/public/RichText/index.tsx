@@ -1,4 +1,7 @@
-import parse, { HTMLReactParserOptions } from "html-react-parser";
+import parse, {
+  type Element,
+  type HTMLReactParserOptions,
+} from "html-react-parser";
 import Image from "next/image";
 import type { MediaRecord as MediaEntity } from "@/features/media/types/media.record";
 import { PhotoSwipeClient } from "@/components/PhotoSwipe";
@@ -7,9 +10,34 @@ import { sanitizeRichText } from "@/lib/security/sanitize-html";
 interface Props {
   html?: string;
   images?: MediaEntity[];
+  prioritizeOpeningImage?: boolean;
 }
 
-export function RichText({ html, images = [] }: Props) {
+// Match one opening image, not the first image after a prose block or a missing image.
+function isOpeningImage(image: Element): boolean {
+  let node: Element["parent"] = image;
+  while (node) {
+    for (let previous = node.prev; previous; previous = previous.prev) {
+      if (previous.type === "comment") continue;
+      if (previous.type === "text" && !previous.data.trim()) continue;
+      return false;
+    }
+    node = node.parent;
+    if (
+      node?.type === "tag" &&
+      !["p", "div", "figure", "span"].includes(node.name)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function RichText({
+  html,
+  images = [],
+  prioritizeOpeningImage = false,
+}: Props) {
   if (!html) return null;
 
   const imageByUrl = new Map<string, MediaEntity>();
@@ -38,6 +66,7 @@ export function RichText({ html, images = [] }: Props) {
           >
             <Image
               src={image.url}
+              preload={prioritizeOpeningImage && isOpeningImage(domNode)}
               alt={alt}
               width={image.width}
               height={image.height}

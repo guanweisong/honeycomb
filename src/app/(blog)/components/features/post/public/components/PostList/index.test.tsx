@@ -297,6 +297,50 @@ describe("PostList", () => {
     expect(container.textContent).toContain(zhMessages.PostList.listEnd);
   });
 
+  it("preloads only the first valid cover after coverless and incomplete cards", async () => {
+    listState.data = {
+      pages: [
+        {
+          list: [
+            { ...posts[3], cover: makeCover("/quote.jpg") },
+            {
+              ...posts[0],
+              id: "incomplete",
+              cover: { ...makeCover("/invalid.jpg"), width: null },
+            },
+            posts[1],
+            posts[2],
+          ],
+        },
+      ],
+    };
+
+    await renderList();
+
+    expect(
+      Array.from(container.querySelectorAll('img[data-preload="true"]')).map(
+        (image) => image.getAttribute("src"),
+      ),
+    ).toEqual(["/movie.jpg"]);
+    expect(
+      container
+        .querySelector('img[src="/photo.jpg"]')
+        ?.getAttribute("data-preload"),
+    ).toBe("false");
+  });
+
+  it("does not promote a cover from an appended page", async () => {
+    listState.data = { pages: [{ list: [posts[3]] }, { list: [posts[0]] }] };
+
+    await renderList();
+
+    expect(
+      container
+        .querySelector('img[src="/article.jpg"]')
+        ?.getAttribute("data-preload"),
+    ).toBe("false");
+  });
+
   it("omits unsafe media promotion and date formatting for incomplete data", async () => {
     listState.data = {
       pages: [

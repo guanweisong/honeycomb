@@ -115,6 +115,21 @@ type PostListContentProps = Pick<
   sentinelRef?: React.RefObject<HTMLDivElement | null>;
 };
 
+function hasCardCover(item: PublicPostListItem): item is PublicPostListItem & {
+  type: Exclude<PostType, PostType.QUOTE>;
+  cover: { url: string; width: number; height: number };
+} {
+  const { type, cover } = item;
+  return (
+    (type === PostType.ARTICLE ||
+      type === PostType.MOVIE ||
+      type === PostType.PHOTOGRAPH) &&
+    Boolean(cover?.url) &&
+    cover?.width != null &&
+    cover.height != null
+  );
+}
+
 function PostListContent({
   data,
   fetchNextPage,
@@ -132,6 +147,7 @@ function PostListContent({
   const errorTranslations = useTranslations("Error");
 
   const postList = data?.pages.flatMap((page) => page?.list ?? []) ?? [];
+  const leadingCover = data?.pages[0]?.list?.find(hasCardCover);
   /**
    * 是否已加载所有文章。
    */
@@ -145,41 +161,34 @@ function PostListContent({
    * 渲染文章列表中的单个卡片。
    * 根据文章类型显示不同的布局和内容。
    * @param {PublicPostListItem} item - 文章实体。
-   * @param {number} index - 文章在列表中的索引。
    * @returns {JSX.Element} 文章卡片。
    */
-  const renderCard = (item: PublicPostListItem, index: number): JSX.Element => {
-    const isFirstItem = index === 0;
+  const renderCard = (item: PublicPostListItem): JSX.Element => {
     const movieYear = item.movieTime ? utcFormat(item.movieTime, "YYYY") : "";
-    const postType = Object.values(PostType).find((type) => type === item.type);
     return (
       <div className="bg-auto-back-gray/60" key={item.id}>
-        {postType !== undefined &&
-          postType !== PostType.QUOTE &&
-          item.cover?.url &&
-          item.cover.width != null &&
-          item.cover.height != null && (
-            <Link href={`/archives/${item.id}`} className="relative block">
-              <ViewTransition name={`postContent-${item.id}`}>
-                <Image
-                  preload={isFirstItem}
-                  src={item.cover?.url ?? ""}
-                  alt={item.title?.[locale] ?? ""}
-                  width={item.cover.width}
-                  height={item.cover.height}
-                  sizes="(max-width: 768px) 320px, 846px"
-                />
-                <span
-                  className={cn(
-                    "absolute left-2 top-2 text-white text-sm rounded py-0.5 px-1",
-                    [PostTypeBgColor[postType]],
-                  )}
-                >
-                  {typeTranslations(postType)}
-                </span>
-              </ViewTransition>
-            </Link>
-          )}
+        {hasCardCover(item) && (
+          <Link href={`/archives/${item.id}`} className="relative block">
+            <ViewTransition name={`postContent-${item.id}`}>
+              <Image
+                preload={item === leadingCover}
+                src={item.cover.url}
+                alt={item.title?.[locale] ?? ""}
+                width={item.cover.width}
+                height={item.cover.height}
+                sizes="(max-width: 768px) 320px, 846px"
+              />
+              <span
+                className={cn(
+                  "absolute left-2 top-2 text-white text-sm rounded py-0.5 px-1",
+                  [PostTypeBgColor[item.type]],
+                )}
+              >
+                {typeTranslations(item.type)}
+              </span>
+            </ViewTransition>
+          </Link>
+        )}
         <div className="p-2 lg:px-4 flex-1">
           <ViewTransition name={`postTitle-${item.id}`}>
             <Link
@@ -221,7 +230,7 @@ function PostListContent({
   return (
     <>
       <div className="flex flex-col gap-4">
-        {postList.map((item, index) => renderCard(item, index))}
+        {postList.map(renderCard)}
       </div>
       <div
         ref={sentinelRef}
