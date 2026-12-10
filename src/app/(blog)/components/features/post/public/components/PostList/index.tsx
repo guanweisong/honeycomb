@@ -44,12 +44,58 @@ export interface PostListProps {
  * @param {PostListProps} props - 组件属性。
  * @returns {JSX.Element} 文章列表。
  */
-export default function PostList(props: PostListProps): JSX.Element {
+export default function PostList({
+  queryParams,
+  initialData,
+}: PostListProps): JSX.Element {
   const mounted = useMounted();
-  return mounted ? (
-    <InteractivePostList {...props} />
-  ) : (
-    <StaticPostList initialData={props.initialData} />
+  const query = useInfiniteQueryPostList(queryParams, initialData, mounted);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const { isFetching, isError, hasNextPage, fetchNextPage } = query;
+
+  // Observe only after the client query has been enabled for these filters.
+  useEffect(() => {
+    if (
+      !mounted ||
+      !sentinel.current ||
+      isFetching ||
+      isError ||
+      !hasNextPage
+    ) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void fetchNextPage({ cancelRefetch: false });
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [mounted, isFetching, isError, hasNextPage, fetchNextPage]);
+
+  // Keep the prerendered cards in place while the query adopts the first page.
+  const initialPages = initialData
+    ? { pages: [initialData], pageParams: [null] }
+    : undefined;
+
+  return (
+    <PostListContent
+      {...query}
+      data={(mounted ? query.data : undefined) ?? initialPages}
+      hasNextPage={
+        mounted
+          ? hasNextPage || (!query.data && Boolean(initialData?.nextCursor))
+          : Boolean(initialData?.nextCursor)
+      }
+      isFetchingNextPage={mounted && query.isFetchingNextPage}
+      isFetching={mounted && isFetching}
+      isError={mounted && isError}
+      isFetchNextPageError={mounted && query.isFetchNextPageError}
+      sentinelRef={sentinel}
+    />
   );
 }
 
@@ -68,56 +114,6 @@ type PostListContentProps = Pick<
   refetch?: PostListQueryState["refetch"];
   sentinelRef?: React.RefObject<HTMLDivElement | null>;
 };
-
-function InteractivePostList(props: PostListProps): JSX.Element {
-  const query = useInfiniteQueryPostList(props.queryParams, props.initialData);
-  const sentinel = useRef<HTMLDivElement>(null);
-  const { isFetching, isError, hasNextPage, fetchNextPage } = query;
-
-  // Keep pagination observation beside the query hook so its effect runs after
-  // React Query applies updated options when the filters change.
-  useEffect(() => {
-    if (
-      !sentinel.current ||
-      isFetching ||
-      isError ||
-      !hasNextPage
-    ) {
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          void fetchNextPage({ cancelRefetch: false });
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    observer.observe(sentinel.current);
-    return () => observer.disconnect();
-  }, [isFetching, isError, hasNextPage, fetchNextPage]);
-
-  return <PostListContent {...query} sentinelRef={sentinel} />;
-}
-
-function StaticPostList({
-  initialData,
-}: Pick<PostListProps, "initialData">): JSX.Element {
-  return (
-    <PostListContent
-      data={
-        initialData
-          ? { pages: [initialData], pageParams: [null] }
-          : undefined
-      }
-      hasNextPage={Boolean(initialData?.nextCursor)}
-      isFetchingNextPage={false}
-      isFetching={false}
-      isError={false}
-      isFetchNextPageError={false}
-    />
-  );
-}
 
 function PostListContent({
   data,
