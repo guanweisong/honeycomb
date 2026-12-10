@@ -1,8 +1,8 @@
 import { MenuType } from "@/features/menu/types/menu.type";
 import React, { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoot, type Root } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 
 (
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -12,6 +12,7 @@ let pathname = "/list/category/parent/child";
 let segments = ["list", "category/parent/child"];
 let categoryId: string | undefined;
 let prerendering = false;
+const categoryQuery = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
   usePathname: () => {
@@ -32,7 +33,7 @@ vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
     post: {
       getCategoryId: {
-        useQuery: () => ({ data: categoryId ? { categoryId } : undefined }),
+        useQuery: categoryQuery,
       },
     },
   },
@@ -101,6 +102,9 @@ describe("blog menu navigation", () => {
     pathname = "/list/category/parent/child";
     segments = ["list", "category/parent/child"];
     categoryId = undefined;
+    categoryQuery.mockReset().mockImplementation(() => ({
+      data: categoryId ? { categoryId } : undefined,
+    }));
   });
 
   afterEach(async () => {
@@ -170,10 +174,32 @@ describe("blog menu navigation", () => {
       );
 
       expect(html).toContain('href="/list/category/parent"');
-      expect(html).not.toContain("<button");
+      expect(html).toContain('disabled=""');
+      expect(categoryQuery).not.toHaveBeenCalled();
     } finally {
       prerendering = false;
     }
+  });
+
+  it("retains the server-rendered menu list and links after hydration", async () => {
+    const menu = <Menu data={menuData} flatMenuData={flatMenu} />;
+    await act(async () => root.unmount());
+    container.innerHTML = renderToString(menu);
+    const navigation = container.querySelector(
+      '[aria-label="Main navigation"]',
+    );
+    const link = navigation?.querySelector("a");
+    expect(link).toBeDefined();
+
+    await act(async () => {
+      root = hydrateRoot(container, menu);
+    });
+
+    expect(container.querySelector('[aria-label="Main navigation"]')).toBe(
+      navigation,
+    );
+    expect(navigation?.querySelector("a")).toBe(link);
+    expect(container.querySelector("button")?.disabled).toBe(false);
   });
 
   it("closes the mobile menu with Escape and restores toggle focus", async () => {
@@ -246,12 +272,35 @@ describe("blog menu navigation", () => {
     categoryId = "child-id";
 
     await renderMenu();
+    expect(categoryQuery).toHaveBeenLastCalledWith(
+      { id: "post-1" },
+      { enabled: false },
+    );
 
     expect(
       container
         .querySelector('a[href="/list/category/parent"]')
         ?.getAttribute("aria-current"),
     ).toBe("page");
+  });
+
+  it("does not carry one archive's category to the next route", async () => {
+    pathname = "/archives/post-1";
+    segments = ["archives", "post-1"];
+    categoryId = "child-id";
+    await renderMenu();
+    const category = container.querySelector('a[href="/list/category/parent"]');
+    expect(category?.getAttribute("aria-current")).toBe("page");
+
+    pathname = "/archives/post-2";
+    segments = ["archives", "post-2"];
+    categoryId = undefined;
+    await renderMenu();
+    expect(category?.getAttribute("aria-current")).toBeNull();
+    expect(categoryQuery).toHaveBeenLastCalledWith(
+      { id: "post-2" },
+      { enabled: false },
+    );
   });
 
   it("does not invent a category highlight when archive detail lacks one", async () => {
