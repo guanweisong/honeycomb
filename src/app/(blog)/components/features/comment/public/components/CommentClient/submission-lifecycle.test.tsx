@@ -15,7 +15,9 @@ import {
   mockRouterRefresh,
 } from "@tests/helpers/comment-client-test-helpers";
 
-import CommentClient from "@/app/(blog)/components/features/comment/public/components/CommentClient/index";
+import CommentClient, {
+  CommentListContent,
+} from "@/app/(blog)/components/features/comment/public/components/CommentClient/index";
 
 const emptyComments = { total: 0, list: [] };
 
@@ -64,7 +66,9 @@ describe("comment draft preservation during submission", () => {
     };
     await act(async () => {
       root.render(
-        <CommentClient id="post-1" type={MenuType.CATEGORY} comments={tree} />,
+        <CommentClient id="post-1" type={MenuType.CATEGORY}>
+          <CommentListContent comments={tree} />
+        </CommentClient>,
       );
     });
     field("author").value = "Alice";
@@ -196,11 +200,9 @@ describe("comment draft preservation during submission", () => {
       mockClientEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "test-site-key";
       await act(async () =>
         root.render(
-          <CommentClient
-            id="post-1"
-            type={MenuType.CATEGORY}
-            comments={emptyComments}
-          />,
+          <CommentClient id="post-1" type={MenuType.CATEGORY}>
+            <CommentListContent comments={emptyComments} />
+          </CommentClient>,
         ),
       );
       await act(async () =>

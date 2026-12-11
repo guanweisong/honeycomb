@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { getManifest } from "@serwist/build";
-import { offlinePrecacheUrl, pwaGlobIgnores } from "@/lib/pwa/precache-config";
+import {
+  offlinePrecacheUrls,
+  offlinePrecacheUrlForPath,
+  pwaGlobIgnores,
+} from "@/lib/pwa/precache-config";
 
 let fixture = "";
 
@@ -12,6 +16,19 @@ afterEach(() => {
 });
 
 describe("PWA precache configuration", () => {
+  it("selects the precached offline document for the navigation locale", () => {
+    expect(offlinePrecacheUrls).toEqual({
+      en: "/en/offline",
+      zh: "/zh/offline",
+    });
+    expect(offlinePrecacheUrlForPath("/zh/archives/example")).toBe(
+      "/zh/offline",
+    );
+    expect(offlinePrecacheUrlForPath("/en/list/category")).toBe("/en/offline");
+    expect(offlinePrecacheUrlForPath("/zh-hant/unknown")).toBe("/en/offline");
+    expect(offlinePrecacheUrlForPath("/")).toBe("/en/offline");
+  });
+
   it("excludes screenshots, source maps and admin route assets", async () => {
     fixture = mkdtempSync(join(tmpdir(), "honeycomb-precache-"));
     const files = [
@@ -35,9 +52,12 @@ describe("PWA precache configuration", () => {
       globDirectory: fixture,
       globPatterns: ["public/**/*", ".next/**/*"],
       globIgnores: [...pwaGlobIgnores],
-      additionalPrecacheEntries: [
-        { url: offlinePrecacheUrl, revision: "test" },
-      ],
+      additionalPrecacheEntries: Object.values(offlinePrecacheUrls).map(
+        (url) => ({
+          url,
+          revision: "test",
+        }),
+      ),
     });
     const urls = result.manifestEntries?.map((entry) => entry.url) ?? [];
 
@@ -45,7 +65,9 @@ describe("PWA precache configuration", () => {
     expect(urls.filter((url) => url.includes("/admin/"))).toEqual([]);
     expect(urls).toContain("public/static/images/logo.png");
     expect(urls).toContain(".next/static/chunks/public.js");
-    expect(urls).toContain(offlinePrecacheUrl);
+    expect(urls).toEqual(
+      expect.arrayContaining(Object.values(offlinePrecacheUrls)),
+    );
     expect(urls).not.toContain("public/static/images/desktop.png");
     expect(urls).not.toContain("public/static/images/mobile.png");
     expect(urls).not.toContain(".next/static/app/admin/dashboard.js");

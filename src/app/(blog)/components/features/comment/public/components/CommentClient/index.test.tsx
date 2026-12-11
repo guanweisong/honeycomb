@@ -15,7 +15,9 @@ import {
   mockRouterRefresh,
 } from "@tests/helpers/comment-client-test-helpers";
 
-import CommentClient from "@/app/(blog)/components/features/comment/public/components/CommentClient/index";
+import CommentClient, {
+  CommentListContent,
+} from "@/app/(blog)/components/features/comment/public/components/CommentClient/index";
 
 const emptyComments = { total: 0, list: [] };
 
@@ -65,15 +67,11 @@ describe("CommentClient", () => {
 
     await act(async () => {
       root.render(
-        React.createElement(
-          React.Suspense,
-          { fallback: null },
-          React.createElement(CommentClient, {
-            id: "post-1",
-            type: MenuType.CATEGORY,
-            comments: emptyComments,
-          }),
-        ),
+        <React.Suspense fallback={null}>
+          <CommentClient id="post-1" type={MenuType.CATEGORY}>
+            <CommentListContent comments={emptyComments} />
+          </CommentClient>
+        </React.Suspense>,
       );
       await Promise.resolve();
     });
@@ -106,15 +104,11 @@ describe("CommentClient", () => {
 
     await act(async () => {
       root.render(
-        React.createElement(
-          React.Suspense,
-          { fallback: null },
-          React.createElement(CommentClient, {
-            id: "507f1f77bcf86cd799439011",
-            type: MenuType.CATEGORY,
-            comments: emptyComments,
-          }),
-        ),
+        <React.Suspense fallback={null}>
+          <CommentClient id="507f1f77bcf86cd799439011" type={MenuType.CATEGORY}>
+            <CommentListContent comments={emptyComments} />
+          </CommentClient>
+        </React.Suspense>,
       );
       await Promise.resolve();
     });
@@ -152,15 +146,11 @@ describe("CommentClient", () => {
 
     await act(async () => {
       root.render(
-        React.createElement(
-          React.Suspense,
-          { fallback: null },
-          React.createElement(CommentClient, {
-            id: "post-1",
-            type: MenuType.CATEGORY,
-            comments: emptyComments,
-          }),
-        ),
+        <React.Suspense fallback={null}>
+          <CommentClient id="post-1" type={MenuType.CATEGORY}>
+            <CommentListContent comments={emptyComments} />
+          </CommentClient>
+        </React.Suspense>,
       );
       await Promise.resolve();
     });
@@ -209,15 +199,11 @@ describe("CommentClient", () => {
 
     await act(async () => {
       root.render(
-        React.createElement(
-          React.Suspense,
-          { fallback: null },
-          React.createElement(CommentClient, {
-            id: "post-1",
-            type: MenuType.CATEGORY,
-            comments: tree,
-          }),
-        ),
+        <React.Suspense fallback={null}>
+          <CommentClient id="post-1" type={MenuType.CATEGORY}>
+            <CommentListContent comments={tree} />
+          </CommentClient>
+        </React.Suspense>,
       );
       await Promise.resolve();
     });

@@ -4,9 +4,16 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/image", () => ({
-  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
+  default: ({
+    preload,
+    ...props
+  }: React.ImgHTMLAttributes<HTMLImageElement> & { preload?: boolean }) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt={props.alt ?? ""} {...props} />
+    <img
+      alt={props.alt ?? ""}
+      {...props}
+      data-preload={String(preload ?? false)}
+    />
   ),
 }));
 
@@ -69,6 +76,70 @@ describe("RichText", () => {
       expect.arrayContaining(["noopener", "noreferrer"]),
     );
     expect(link?.querySelector("img")?.alt).toBe("封面图");
+  });
+
+  it("keeps authored alternative text instead of substituting the media name", () => {
+    render({
+      html: `<img src="${image.url}" alt="窗边的夕阳" />`,
+      images: [image],
+    });
+
+    const link = container.querySelector("a[data-pswp-width]");
+    expect(link?.querySelector("img")?.alt).toBe("窗边的夕阳");
+    expect(link?.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("keeps explicitly decorative images empty without leaving the zoom link unnamed", () => {
+    render({
+      html: `<img src="${image.url}" alt="" />`,
+      images: [image],
+    });
+
+    const link = container.querySelector("a[data-pswp-width]");
+    expect(link?.querySelector("img")?.alt).toBe("");
+    expect(link?.getAttribute("aria-label")).toBe("封面图");
+  });
+
+  it("preloads only a valid image that opens the article", () => {
+    render({
+      html:
+        '  <p><img src="' +
+        image.url +
+        '" /></p><p><img src="' +
+        image.url +
+        '" /></p>',
+      images: [image],
+      prioritizeOpeningImage: true,
+    });
+
+    expect(
+      Array.from(container.querySelectorAll("img")).map((image) =>
+        image.getAttribute("data-preload"),
+      ),
+    ).toEqual(["true", "false"]);
+  });
+
+  it.each([
+    ["a leading text block", "<p>导读</p>"],
+    [
+      "an earlier image with no media record",
+      '<img src="https://cdn.example.test/not-in-library.jpg" />',
+    ],
+  ])("does not preload an image below %s", (_name, prefix) => {
+    render({
+      html: prefix + '<p><img src="' + image.url + '" /></p>',
+      images: [image],
+      prioritizeOpeningImage: true,
+    });
+
+    expect(container.querySelector('img[data-preload="true"]')).toBeNull();
+  });
+
+  it("does not preload by default in other rich text contexts", () => {
+    render({ html: '<p><img src="' + image.url + '" /></p>', images: [image] });
+    expect(container.querySelector("img")?.getAttribute("data-preload")).toBe(
+      "false",
+    );
   });
 
   it("does not promote images absent from the media list to a gallery item", () => {

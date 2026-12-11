@@ -27,6 +27,7 @@ import { useCreationResult } from "@/app/admin/(dashboard)/draft/use-creation-re
 import { adminDetailQueryOptions } from "@/app/admin/(dashboard)/config/query-options";
 import { trpc } from "@/lib/trpc/client/trpc";
 import { toPageEditorFormValues } from "@/app/admin/(dashboard)/page/edit/components/transforms/page-editor-transforms";
+import { localDraftKey } from "@/app/admin/(dashboard)/draft/local-draft-storage";
 import { useLocalDraft } from "@/app/admin/(dashboard)/draft/use-local-draft";
 import { LocalDraftPrompt } from "@/app/admin/(dashboard)/components/LocalDraftPrompt";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
@@ -143,7 +144,7 @@ export function PageEditorPage() {
     storageKey:
       user &&
       can(user.level, id ? Permission.pageUpdate : Permission.pageCreate)
-        ? `honeycomb:draft:page:${encodeURIComponent(user.id)}:${id ?? "new"}`
+        ? localDraftKey("page", user.id, id)
         : null,
     values: draftValues,
     dirty: isDirty,

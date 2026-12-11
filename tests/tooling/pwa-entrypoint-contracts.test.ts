@@ -13,7 +13,9 @@ describe("web app manifest", () => {
     );
 
     expect(source).toContain("await connection()");
-    expect(source).toContain('import { createServerClient } from "@/app/trpc/server"');
+    expect(source).toContain(
+      'import { createServerClient } from "@/app/trpc/server"',
+    );
     expect(source).toContain("await trpc.setting.index()");
   });
 });
@@ -28,7 +30,7 @@ describe("PWA 离线可靠性", () => {
     expect(source).toContain('resolve("public/serwist/sw.js")');
   });
 
-  it("显式预缓存与导航 fallback 使用同一个离线页面", async () => {
+  it("显式预缓存与导航 fallback 共用离线语言配置", async () => {
     const buildSource = await readFile(
       join(process.cwd(), "scripts/build-serwist.ts"),
       "utf8",
@@ -43,9 +45,9 @@ describe("PWA 离线可靠性", () => {
     );
 
     expect(buildSource).toContain("injectManifest");
-    expect(buildSource).toContain("offlinePrecacheUrl");
+    expect(buildSource).toContain("Object.values(offlinePrecacheUrls)");
     expect(workerSource).toContain('from "@/lib/pwa/precache-config"');
-    expect(workerSource).toContain("serwist.matchPrecache(offlinePrecacheUrl)");
+    expect(workerSource).toContain("offlinePrecacheUrlForPath");
     expect(providerSource).toContain(
       'register("/serwist/sw.js", { scope: "/" })',
     );

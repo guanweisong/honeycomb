@@ -1,5 +1,8 @@
 import { createCreationReceiptStore } from "@/app/admin/(dashboard)/draft/creation-receipts";
-import { writeVerifiedJson } from "@/app/admin/(dashboard)/draft/verified-storage";
+import {
+  localDraftKey,
+  preserveLocalDraft,
+} from "@/app/admin/(dashboard)/draft/local-draft-storage";
 import { z } from "zod";
 import { PageFieldsSchema } from "@/features/page/schemas/page.fields.schema";
 import { PageInsertSchema } from "@/features/page/schemas/page.insert.schema";
@@ -36,6 +39,5 @@ export function preservePageDraft(
   id: string,
   values: PageDraft,
 ): boolean {
-  const key = `honeycomb:draft:page:${encodeURIComponent(userId)}:${id}`;
-  return writeVerifiedJson(key, { version: 1, savedAt: Date.now(), values });
+  return preserveLocalDraft(localDraftKey("page", userId, id), values);
 }

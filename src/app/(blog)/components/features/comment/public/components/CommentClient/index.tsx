@@ -21,8 +21,7 @@ import { useCommentSubmission } from "@/app/(blog)/components/features/comment/p
 export interface CommentClientProps {
   id: string;
   type: MenuType;
-  comments?: CommentTreeViewResponse;
-  children?: ReactNode;
+  children: ReactNode;
 }
 
 type CommentReplyHandler = (
@@ -54,7 +53,7 @@ export function CommentListContent({
   );
 }
 
-const CommentClient = ({ id, type, comments, children }: CommentClientProps) => {
+const CommentClient = ({ id, type, children }: CommentClientProps) => {
   const [replyTo, setReplyTo] = useState<CommentTreeViewModel | null>(null);
   const replyTrigger = useRef<HTMLButtonElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -88,7 +87,6 @@ const CommentClient = ({ id, type, comments, children }: CommentClientProps) => 
   return (
     <CommentReplyContext.Provider value={handleReply}>
       <div>
-        {comments ? <CommentListContent comments={comments} /> : null}
         {children}
         <Card title={t("title")}>
           <CommentForm

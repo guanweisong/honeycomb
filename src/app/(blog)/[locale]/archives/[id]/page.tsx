@@ -142,6 +142,7 @@ export default async function Archives(
               <RichText
                 html={postDetail?.content?.[locale]}
                 images={postDetail?.imagesInContent}
+                prioritizeOpeningImage={!postDetail.excerpt?.[locale]}
               />
             </div>
           </ViewTransition>
