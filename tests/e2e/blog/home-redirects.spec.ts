@@ -46,7 +46,7 @@ test.describe("blog home redirects", () => {
     });
   }
 
-  test("@regression home reaches the cookie-selected locale without JavaScript", async ({
+  test("@regression @production home reaches the cookie-selected locale without JavaScript", async ({
     browser,
     baseURL,
   }) => {
@@ -64,7 +64,9 @@ test.describe("blog home redirects", () => {
 
       expect(response?.status()).toBe(200);
       await expect(page).toHaveURL(/\/zh\/list\/category$/);
-      await expect(page.locator("main")).toBeVisible();
+      const main = page.locator("main");
+      await expect(main).toBeVisible();
+      await expect(main.locator('a[href^="/zh/archives/"]:visible').first()).toBeVisible();
       const redirect = response?.request().redirectedFrom();
       expect(new URL(redirect!.url()).pathname).toBe("/");
       expect(redirect?.redirectedFrom()).toBeNull();
