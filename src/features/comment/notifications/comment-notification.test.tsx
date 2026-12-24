@@ -1,9 +1,8 @@
-import { render } from "react-email";
 import { describe, expect, it, vi } from "vitest";
 import { CommentStatus } from "@/features/comment/types/comment.status";
 import type { NotificationComment } from "@/features/comment/types/comment.notification";
 import { getCommentTarget } from "@/features/comment/notifications/comment-notification";
-import AdminCommentEmailMessage from "@/features/comment/notifications/templates/AdminCommentEmailMessage";
+import renderAdminCommentEmail from "@/features/comment/notifications/templates/AdminCommentEmailMessage";
 
 vi.mock("@/env/client", () => ({
   clientEnv: { NEXT_PUBLIC_SITE_URL: "http://localhost:3000/blog/" },
@@ -70,11 +69,9 @@ describe("comment notification targets", () => {
     },
   );
 
-  it("keeps custom admin notification content without an empty or guessed link", async () => {
+  it("keeps custom admin notification content without an empty or guessed link", () => {
     const document = parsedEmail(
-      await render(
-        <AdminCommentEmailMessage currentComment={comment} setting={setting} />,
-      ),
+      renderAdminCommentEmail({ currentComment: comment, setting }),
     );
     expect(document.body.textContent).toContain("自定义内容收到评论");
     expect(document.body.textContent).toContain("Current comment body");
@@ -83,7 +80,7 @@ describe("comment notification targets", () => {
 
   it.each(["post", "page"] as const)(
     "retains verified target links in the %s email",
-    async (type) => {
+    (type) => {
       const targetComment: NotificationComment = {
         ...comment,
         customId: null,
@@ -99,12 +96,7 @@ describe("comment notification targets", () => {
       };
       const expectedLink = `http://localhost:3000/blog/${type === "post" ? "archives/post-1" : "pages/page-1"}`;
       const document = parsedEmail(
-        await render(
-          <AdminCommentEmailMessage
-            currentComment={targetComment}
-            setting={setting}
-          />,
-        ),
+        renderAdminCommentEmail({ currentComment: targetComment, setting }),
       );
       expect(document.querySelector("a")?.getAttribute("href")).toBe(
         expectedLink,
@@ -113,7 +105,7 @@ describe("comment notification targets", () => {
     },
   );
 
-  it("renders user content as text while retaining multiline email styles", async () => {
+  it("renders user content as text while retaining multiline email styles", () => {
     const currentComment: NotificationComment = {
       ...comment,
       customId: null,
@@ -128,13 +120,9 @@ describe("comment notification targets", () => {
     const unsafeSetting = {
       siteName: { zh: "Site <img src=x>", en: "Site" },
     };
-    const email = (
-      <AdminCommentEmailMessage
-        currentComment={currentComment}
-        setting={unsafeSetting}
-      />
+    const document = parsedEmail(
+      renderAdminCommentEmail({ currentComment, setting: unsafeSetting }),
     );
-    const document = parsedEmail(await render(email));
 
     expect(document.body.textContent).toContain(currentComment.author);
     expect(document.body.textContent).toContain(currentComment.content);

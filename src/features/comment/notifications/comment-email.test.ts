@@ -13,7 +13,7 @@ vi.mock("resend", () => ({
 vi.mock(
   "@/features/comment/notifications/templates/AdminCommentEmailMessage",
   () => ({
-    default: () => null,
+    default: () => "<html><body>synthetic comment</body></html>",
   }),
 );
 import { sendCommentEmail } from "@/features/comment/notifications/comment-email";
@@ -60,6 +60,10 @@ describe("comment email observability", () => {
 
     await sendCommentEmail(payload);
 
+    expect(sendMock.mock.calls[0]?.[0]).toMatchObject({
+      html: "<html><body>synthetic comment</body></html>",
+    });
+    expect(sendMock.mock.calls[0]?.[0]).not.toHaveProperty("react");
     expect(memory.metricEvents.map(({ name }) => name)).toEqual([
       MetricName.externalServiceOperationsTotal,
       MetricName.externalServiceOperationDurationMs,

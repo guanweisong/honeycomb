@@ -14,7 +14,7 @@ import { sendCommentEmail } from "@/features/comment/notifications/comment-email
 vi.mock(
   "@/features/comment/notifications/templates/AdminCommentEmailMessage",
   () => ({
-    default: () => null,
+    default: () => "<html><body>synthetic comment</body></html>",
   }),
 );
 const currentComment = {
@@ -166,6 +166,7 @@ describe("comment email HTTP deadlines", () => {
     const request = fetchMock.mock.calls[0]?.[1];
     expect(JSON.parse(String(request?.body))).toMatchObject({
       to: "admin@example.test",
+      html: "<html><body>synthetic comment</body></html>",
     });
     expect(notifications.getComment).toHaveBeenCalledExactlyOnceWith(
       "comment-1",

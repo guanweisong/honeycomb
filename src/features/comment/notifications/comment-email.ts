@@ -11,7 +11,7 @@ import {
   getLogger,
   observeExternalServiceOperation,
 } from "@/lib/observability/server";
-import AdminCommentEmailMessage from "@/features/comment/notifications/templates/AdminCommentEmailMessage";
+import renderAdminCommentEmail from "@/features/comment/notifications/templates/AdminCommentEmailMessage";
 import { CUSTOM_COMMENT_NOTIFICATION_TITLE } from "@/features/comment/notifications/comment-notification";
 import type {
   CommentNotification,
@@ -57,7 +57,7 @@ export async function sendCommentEmail({
         from: resendEnv.fromEmail,
         to: resendEnv.adminEmail,
         subject: `[${siteNameZh}]${currentComment.customId ? CUSTOM_COMMENT_NOTIFICATION_TITLE : "有一条新的评论"}`,
-        react: AdminCommentEmailMessage({ currentComment, setting }),
+        html: renderAdminCommentEmail({ currentComment, setting }),
       });
       if (result.error) throw new Error("Email delivery failed");
       return result.data;

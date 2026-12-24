@@ -65,3 +65,32 @@ lane is not reported green; exact-head CI remains required.
 
 Serial process tests passed: 6 files, 99 tests, including the real Oxlint
 negative fixtures and the toolchain/CI contracts.
+
+## Security follow-up (2026-12-24)
+
+The previously reported audit blockers were remediated without new exceptions:
+
+- Align Better Auth, Passkey and Drizzle adapter at 1.7.32, and align the
+  test-only Better Fetch package with the auth family's required 1.3.3. This
+  avoids two incompatible copies of the client fetch types.
+- Resolve `domutils` 4.1.2 under htmlparser2 and `es-toolkit` 1.54.0 under
+  Recharts, within their existing semver ranges. The latest published React
+  Email render chain still includes unpatched domutils 3.x. Instead of a
+  cross-major override, replace its sole administrator notification template
+  with escaped HTML and send it through the existing Resend HTML transport.
+  The recipient, subject, target links, multiline content, deadline and
+  observability contracts are unchanged. No React Email or Prettier package
+  remains in the resolved lock graph; Resend's optional React rendering peer
+  is intentionally not installed.
+- Align Next.js and `@next/third-parties` at 16.5.3, which includes the December
+  security release. Update sanitize-html to 2.18.2, semver to 7.8.6 and Sentry
+  Next.js to 11.11.0 so its own compatible glob/minimatch dependencies resolve
+  to patched lines. No package was moved to an unsupported major version.
+- Frozen install and `bun run audit:production` now report **0 findings, 0
+  exceptions**. Focused mail tests passed, including the real SDK HTTP
+  transport with a synthetic fetch. Further CI verification is required before
+  production release. Build-worker tuning remains separate from this fix.
+
+Security follow-up local checks: TS 7 type check, type-aware lint, migration
+checks, 55 targeted security/auth/content/observability test files (284/284),
+and the Next.js 16.5.3 production build (69/69 prerendered pages) passed.
