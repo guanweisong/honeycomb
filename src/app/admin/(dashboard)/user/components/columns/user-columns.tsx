@@ -6,7 +6,7 @@ import {
   userStatusOptions,
 } from "@/app/admin/(dashboard)/user/options";
 import { StatusBadge, StatusBadgeTone } from "@/components/StatusBadge";
-import { formatAdminDateTime } from "@/lib/ui/admin-date-time";
+import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
 
 export function getUserStatusPresentation(status: string) {
   const label =
@@ -51,18 +51,8 @@ export const userTableColumns: ColumnDef<UserEntity>[] = [
     accessorKey: "email",
     header: "用户邮箱",
   },
-  {
-    accessorKey: "createdAt",
-    header: "添加时间",
-    enableSorting: true,
-    cell: ({ row }) => formatAdminDateTime(row.original.createdAt),
-  },
-  {
-    accessorKey: "updatedAt",
-    header: "最后更新日期",
-    enableSorting: true,
-    cell: ({ row }) => formatAdminDateTime(row.original.updatedAt),
-  },
+  adminDateColumn<UserEntity>("createdAt", "添加时间"),
+  adminDateColumn<UserEntity>("updatedAt", "最后更新日期"),
 ];
 /**
  * 用户表格列定义、状态展示和日期格式化。

@@ -73,6 +73,9 @@ describe("DashboardPageClient query feedback", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "统计加载失败",
     );
+    expect(
+      container.querySelector('[role="alert"]')?.getAttribute("data-slot"),
+    ).toBe("alert");
     expect(container.querySelectorAll("[data-chart]")).toHaveLength(0);
     await act(async () => container.querySelector("button")?.click());
     expect(mocks.refetch).toHaveBeenCalledOnce();

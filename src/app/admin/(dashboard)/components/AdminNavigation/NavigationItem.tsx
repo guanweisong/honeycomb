@@ -5,13 +5,13 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { cn } from "cn";
 import LoadingState from "@/components/LoadingState";
+import { CollapsibleTrigger } from "@/components/ui/collapsible";
 import { usePathname } from "next/navigation";
 import type { AdminNavigationItem } from "@/app/admin/(dashboard)/components/AdminNavigation/index";
 
 export interface NavigationItemProps {
   item: AdminNavigationItem;
   openMenus: string[];
-  toggleMenu?: (path: string) => void;
   className?: string;
   isPending?: boolean;
   onNavigateStart?: (path: string) => void;
@@ -21,7 +21,6 @@ export const NavigationItem = (props: NavigationItemProps) => {
   const {
     item,
     openMenus,
-    toggleMenu,
     className = "",
     isPending = false,
     onNavigateStart,
@@ -64,16 +63,12 @@ export const NavigationItem = (props: NavigationItemProps) => {
   );
 
   return item.children ? (
-    <button
-      type="button"
-      aria-label={item.name}
-      aria-expanded={openMenus.includes(item.path)}
-      className={containerClass}
-      onClick={() => toggleMenu?.(item.path)}
-    >
-      {content}
-      {indicator}
-    </button>
+    <CollapsibleTrigger asChild>
+      <button type="button" aria-label={item.name} className={containerClass}>
+        {content}
+        {indicator}
+      </button>
+    </CollapsibleTrigger>
   ) : (
     <Link
       className={containerClass}

@@ -41,22 +41,22 @@ it("waits for withdrawal and keeps its dialog open on failure until a successful
     const confirmButton = () =>
       requireDefined(
         document.querySelector<HTMLButtonElement>(
-          '[role="dialog"] button[data-slot="button"]',
+          '[role="alertdialog"] button[data-slot="alert-dialog-action"]',
         ),
       );
     await act(async () => confirmButton().click());
     expect(submit).toHaveBeenCalledWith("DRAFT");
     expect(confirmButton().disabled).toBe(true);
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
 
     await act(async () => requireDefined(finish)(false));
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
     expect(confirmButton().disabled).toBe(false);
 
     await act(async () => confirmButton().click());
     await act(async () => requireDefined(finish)(true));
     expect(submit).toHaveBeenCalledTimes(2);
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     container.remove();

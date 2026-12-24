@@ -29,7 +29,7 @@ export const categoryActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "category.delete",
         permission: Permission.categoryDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           call: { callee: "handleDeleteItem" },
         },
@@ -39,7 +39,7 @@ export const categoryActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "category.delete-batch",
         permission: Permission.categoryDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           reference: "handleDeleteBatch",
         },

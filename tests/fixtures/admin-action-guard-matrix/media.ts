@@ -19,7 +19,7 @@ export const mediaActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "media.upload-trigger",
         permission: Permission.mediaUpload,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "fileInputRef.current?.click" },
         },
@@ -28,13 +28,14 @@ export const mediaActionGuardMatrix: readonly ActionGuardFile[] = [
     ],
   },
   {
-    sourcePath: "src/app/admin/(dashboard)/media/components/MediaGrid/index.tsx",
+    sourcePath:
+      "src/app/admin/(dashboard)/media/components/MediaGrid/index.tsx",
     actions: [
       {
         id: "media.delete",
         permission: Permission.mediaDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           call: { callee: "onDelete" },
         },

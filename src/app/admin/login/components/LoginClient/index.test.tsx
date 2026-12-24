@@ -107,6 +107,26 @@ describe("admin login page", () => {
     vi.unstubAllGlobals();
   });
 
+  it("targets the current shadcn Field slots for login spacing and error contrast", async () => {
+    await act(async () =>
+      root.render(<LoginClient setting={undefined} providers={[]} />),
+    );
+    const field = container.querySelector('[data-slot="field"]');
+    expect(field).not.toBeNull();
+    const styled = Array.from(container.querySelectorAll("div")).find(
+      (node) => node.className.includes("gap-1.5") && node.contains(field),
+    );
+    expect(styled?.classList.contains("[&_[data-slot=field]]:gap-1.5")).toBe(
+      true,
+    );
+    expect(
+      styled?.classList.contains("[&_[data-slot=field-error]]:text-red-200"),
+    ).toBe(true);
+    expect(
+      styled?.classList.contains("[&_[data-slot=field-error]]:text-left"),
+    ).toBe(true);
+  });
+
   it.each([undefined, "site-key"])(
     "loads exactly one captcha script only when enabled: %s",
     async (siteKey) => {

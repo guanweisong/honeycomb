@@ -10,9 +10,21 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import LoadingState from "@/components/LoadingState";
+import { ButtonLoadingContent } from "@/components/LoadingButton";
+import { useDialogReturnFocus } from "@/lib/hooks/use-dialog-return-focus";
 
 import {
   AlertTriangle,
@@ -76,26 +88,58 @@ export function Dialog({
     : setUncontrolledOpen;
 
   const [loading, setLoading] = React.useState(false);
+  const confirmationInFlight = React.useRef(false);
+  const returnFocus = useDialogReturnFocus();
 
   const handleOK = async () => {
-    if (!onOK) return;
+    if (!onOK || confirmationInFlight.current) return;
+    confirmationInFlight.current = true;
     setLoading(true);
     try {
       const shouldClose = await onOK();
       if (shouldClose !== false) setOpen(false);
     } finally {
+      confirmationInFlight.current = false;
       setLoading(false);
     }
   };
 
   const Icon = type ? typeIconMap[type] : null;
+  // Destructive confirmations use the standard alert semantics and explicit cancel;
+  // form/editor dialogs keep ordinary Dialog semantics.
+  const confirmation = Boolean(
+    onOK && (type === "danger" || type === "warning"),
+  );
+  const Root = confirmation ? AlertDialog : BaseDialog;
+  const Trigger = confirmation ? AlertDialogTrigger : DialogTrigger;
+  const Content = confirmation ? AlertDialogContent : DialogContent;
+  const Header = confirmation ? AlertDialogHeader : DialogHeader;
+  const Title = confirmation ? AlertDialogTitle : DialogTitle;
+  const Description = confirmation ? AlertDialogDescription : DialogDescription;
+  const Footer = confirmation ? AlertDialogFooter : DialogFooter;
+  const Action = confirmation ? AlertDialogAction : Button;
+  const onConfirmClick: React.MouseEventHandler<HTMLButtonElement> = (
+    event,
+  ) => {
+    // Radix AlertDialogAction closes by default. Wait for the business result.
+    if (confirmation) event.preventDefault();
+    if (OKProps?.onClick) OKProps.onClick(event);
+    else void handleOK();
+  };
 
   return (
-    <BaseDialog open={open} onOpenChange={setOpen} {...props}>
-      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className={className}>
+    <Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!confirmation || !confirmationInFlight.current || next)
+          setOpen(next);
+      }}
+      {...props}
+    >
+      {trigger && <Trigger asChild>{trigger}</Trigger>}
+      <Content className={className} {...(!trigger ? returnFocus : {})}>
         {(title || description) && (
-          <DialogHeader>
+          <Header>
             <div className="flex items-start gap-3">
               {Icon && (
                 <Icon
@@ -109,40 +153,44 @@ export function Dialog({
               )}
               <div className="pr-5">
                 {title && (
-                  <DialogTitle className="mt-0.5 leading-normal">
-                    {title}
-                  </DialogTitle>
+                  <Title className="mt-0.5 leading-normal">{title}</Title>
                 )}
-                {description && (
-                  <DialogDescription className="!mt-3">
-                    {description}
-                  </DialogDescription>
-                )}
+                {description ? (
+                  <Description className="!mt-3">{description}</Description>
+                ) : confirmation ? (
+                  <Description className="sr-only">
+                    请确认或取消此操作。
+                  </Description>
+                ) : null}
               </div>
             </div>
-          </DialogHeader>
+          </Header>
         )}
         {children}
         {(footer || onOK) && (
-          <DialogFooter>
+          <Footer>
             {footer}
+            {confirmation && (
+              <AlertDialogCancel disabled={loading}>取消</AlertDialogCancel>
+            )}
             {onOK && (
-              <Button
-                onClick={handleOK}
+              <Action
                 variant={type ? typeButtonVariantMap[type] : "default"}
                 {...OKProps}
+                onClick={onConfirmClick}
                 disabled={loading || OKProps?.disabled}
+                aria-busy={loading || undefined}
               >
                 {loading ? (
-                  <LoadingState variant="inline" label="处理中…" />
+                  <ButtonLoadingContent>处理中…</ButtonLoadingContent>
                 ) : (
                   OKProps?.children || "确定"
                 )}
-              </Button>
+              </Action>
             )}
-          </DialogFooter>
+          </Footer>
         )}
-      </DialogContent>
-    </BaseDialog>
+      </Content>
+    </Root>
   );
 }

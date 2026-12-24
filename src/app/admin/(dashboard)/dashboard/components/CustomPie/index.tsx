@@ -1,5 +1,6 @@
 "use client";
 
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   PieChart,
@@ -58,95 +59,107 @@ const CustomPie = ({
   loading = false,
   colors = COLORS,
 }: PieProps) => {
-  if (loading) {
-    return (
-      <div
-        className="w-[380px] p-4 bg-white rounded-lg shadow-sm border border-gray-100"
-        aria-busy="true"
-      >
-        <div className="text-center font-bold text-gray-700 mb-4">{title}</div>
-        <div
-          className="h-[200px] flex items-center gap-4"
-          data-testid="custom-pie-loading-skeleton"
-        >
-          <Skeleton className="h-36 w-36 rounded-full shrink-0" />
-          <div className="flex-1 space-y-3">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div
-                key={`custom-pie-legend-skeleton-${index}`}
-                className="flex items-center gap-3"
-              >
-                <Skeleton className="h-3 w-3 rounded-full" />
-                <Skeleton className="h-4 w-full" />
-              </div>
-            ))}
+  return (
+    <Card
+      size="sm"
+      className="w-[380px] gap-4"
+      aria-busy={loading || undefined}
+    >
+      <CardHeader>
+        <CardTitle className="text-center font-bold">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <div
+            className="h-[200px] flex items-center gap-4"
+            data-testid="custom-pie-loading-skeleton"
+          >
+            <Skeleton className="h-36 w-36 rounded-full shrink-0" />
+            <div className="flex-1 space-y-3">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div
+                  key={`custom-pie-legend-skeleton-${index}`}
+                  className="flex items-center gap-3"
+                >
+                  <Skeleton className="h-3 w-3 rounded-full" />
+                  <Skeleton className="h-4 w-full" />
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
-    );
-  }
+        ) : (
+          <PieContent data={data} colors={colors} />
+        )}
+      </CardContent>
+    </Card>
+  );
+};
 
+function PieContent({
+  data,
+  colors,
+}: {
+  data: PieProps["data"];
+  colors: string[];
+}) {
   // Preserve the query cache array while sharing one total across legend entries.
   const sortedData = [...(data || [])].sort((a, b) => b.count - a.count);
   const total = data?.reduce((sum, item) => sum + item.count, 0) || 1;
 
   return (
-    <div className="w-[380px] p-4 bg-white rounded-lg shadow-sm border border-gray-100">
-      <div className="text-center font-bold text-gray-700 mb-4">{title}</div>
-      <div className="h-[200px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart margin={{ left: 10, right: 10 }}>
-            <Pie
-              data={sortedData}
-              cx="40%"
-              cy="50%"
-              innerRadius={32}
-              outerRadius={48}
-              paddingAngle={3}
-              dataKey="count"
-              nameKey="item"
-              stroke="none"
-            >
-              {data?.map((_, index) => (
-                <Cell
-                  key={`cell-${index}`}
-                  fill={colors[index % colors.length]}
-                />
-              ))}
-            </Pie>
-            <Tooltip
-              contentStyle={{
-                borderRadius: "8px",
-                border: "none",
-                boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-              }}
-            />
-            <Legend
-              layout="vertical"
-              verticalAlign="middle"
-              align="right"
-              iconType="circle"
-              wrapperStyle={{ paddingLeft: "10px" }}
-              formatter={(value, _entry, index) => {
-                const payload = sortedData[index];
-                const percent = (((payload?.count ?? 0) / total) * 100).toFixed(
-                  0,
-                );
-                return (
-                  <span className="text-xs text-gray-600">
-                    <span className="inline-block w-16 truncate align-bottom">
-                      {value}
-                    </span>
-                    <span className="ml-2 font-medium">{percent}%</span>
+    <div className="h-[200px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart margin={{ left: 10, right: 10 }}>
+          <Pie
+            data={sortedData}
+            cx="40%"
+            cy="50%"
+            innerRadius={32}
+            outerRadius={48}
+            paddingAngle={3}
+            dataKey="count"
+            nameKey="item"
+            stroke="none"
+          >
+            {data?.map((_, index) => (
+              <Cell
+                key={`cell-${index}`}
+                fill={colors[index % colors.length]}
+              />
+            ))}
+          </Pie>
+          <Tooltip
+            contentStyle={{
+              borderRadius: "8px",
+              border: "none",
+              boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+            }}
+          />
+          <Legend
+            layout="vertical"
+            verticalAlign="middle"
+            align="right"
+            iconType="circle"
+            wrapperStyle={{ paddingLeft: "10px" }}
+            formatter={(value, _entry, index) => {
+              const payload = sortedData[index];
+              const percent = (((payload?.count ?? 0) / total) * 100).toFixed(
+                0,
+              );
+              return (
+                <span className="text-xs text-gray-600">
+                  <span className="inline-block w-16 truncate align-bottom">
+                    {value}
                   </span>
-                );
-              }}
-            />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
+                  <span className="ml-2 font-medium">{percent}%</span>
+                </span>
+              );
+            }}
+          />
+        </PieChart>
+      </ResponsiveContainer>
     </div>
   );
-};
+}
 
 export default CustomPie;

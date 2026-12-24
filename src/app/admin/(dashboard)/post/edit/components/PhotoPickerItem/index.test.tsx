@@ -6,21 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("react-hook-form", () => ({
-  useFormContext: () => ({ control: { name: "form-control" } }),
-}));
-
-vi.mock("@/components/ui/form", () => ({
-  FormField: ({ render }: { render: () => React.ReactNode }) => render(),
-  FormItem: ({
-    children,
-    className,
-  }: {
-    children: React.ReactNode;
-    className?: string;
-  }) => React.createElement("div", { className }, children),
-  FormMessage: () => React.createElement("div", { "data-testid": "message" }),
-}));
+import { FormProvider, useForm } from "react-hook-form";
 
 vi.mock("@/components/ui/button", () => ({
   Button: ({
@@ -43,7 +29,18 @@ vi.mock("next/image", () => ({
   ),
 }));
 
-import PhotoPickerItem, { type PhotoPickerItemProps } from "@/app/admin/(dashboard)/post/edit/components/PhotoPickerItem/index";
+import PhotoPickerItem, {
+  type PhotoPickerItemProps,
+} from "@/app/admin/(dashboard)/post/edit/components/PhotoPickerItem/index";
+
+function PickerHarness(props: PhotoPickerItemProps) {
+  const form = useForm({ defaultValues: { coverId: "" } });
+  return (
+    <FormProvider {...form}>
+      <PhotoPickerItem {...props} />
+    </FormProvider>
+  );
+}
 
 describe("PhotoPickerItem", () => {
   let container: HTMLDivElement;
@@ -65,7 +62,7 @@ describe("PhotoPickerItem", () => {
   async function renderPicker(cover?: PhotoPickerItemProps["cover"]) {
     await act(async () => {
       root.render(
-        React.createElement(PhotoPickerItem, {
+        React.createElement(PickerHarness, {
           cover,
           handlePhotoClear: () => actions.push("clear"),
           openPhotoPicker: () => actions.push("open"),
@@ -97,7 +94,7 @@ describe("PhotoPickerItem", () => {
   it("shows a recovered cover reference without displaying a stale image", async () => {
     await act(async () =>
       root.render(
-        <PhotoPickerItem
+        <PickerHarness
           coverId="recovered-cover"
           title="封面"
           size="1920*1080"

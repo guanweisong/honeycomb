@@ -76,7 +76,7 @@ export function PostSidebarFields({
       />
       {canCreateCategory && (
         <Button variant="outline" type="button" onClick={onCreateCategory}>
-          <Plus className="w-4 h-4 mr-1" />
+          <Plus aria-hidden="true" data-icon="inline-start" />
           新建分类
         </Button>
       )}

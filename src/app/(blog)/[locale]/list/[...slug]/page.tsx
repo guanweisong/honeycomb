@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import PostList from "@/app/(blog)/components/features/post/public/components/PostList";
-import NoData from "@/app/(blog)/[locale]/list/[...slug]/components/NoData";
+import { EmptyState } from "@/components/EmptyState";
 import { getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { Metadata } from "next";
@@ -62,9 +62,7 @@ export default async function List(
   return ListContent(props);
 }
 
-async function ListContent(
-  props: PageProps<"/[locale]/list/[...slug]">,
-) {
+async function ListContent(props: PageProps<"/[locale]/list/[...slug]">) {
   const { type, title, emptyLabel, queryParams, listResult, listHasContent } =
     await getListRouteData(props.params);
 
@@ -76,7 +74,7 @@ async function ListContent(
       {listHasContent ? (
         <PostList queryParams={queryParams} initialData={listResult} />
       ) : (
-        <NoData title={emptyLabel} />
+        <EmptyState title={emptyLabel} className="py-20" />
       )}
     </>
   );

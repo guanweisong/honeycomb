@@ -3,7 +3,8 @@ import type { ActionGuardFile } from "@tests/helpers/admin-action-guard-types";
 
 export const userActionGuardMatrix: readonly ActionGuardFile[] = [
   {
-    sourcePath: "src/app/admin/(dashboard)/user/components/UserPageShell/index.tsx",
+    sourcePath:
+      "src/app/admin/(dashboard)/user/components/UserPageShell/index.tsx",
     actions: [
       {
         id: "user.create",
@@ -29,7 +30,7 @@ export const userActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "user.delete",
         permission: Permission.userManage,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           call: { callee: "handleDeleteItem" },
         },
@@ -39,7 +40,7 @@ export const userActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "user.delete-batch",
         permission: Permission.userManage,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           reference: "handleDeleteBatch",
         },

@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { useForm } from "react-hook-form";
 import { expect, it } from "vitest";
-import { Form } from "@/components/ui/form";
+import { FormProvider } from "react-hook-form";
 import { PostType } from "@/features/post/types/post.type";
 import { PostTypeFields } from "@/app/admin/(dashboard)/post/edit/components/PostTypeFields/index";
 
@@ -14,9 +14,9 @@ function QuoteForm() {
     },
   });
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <PostTypeFields type={PostType.QUOTE} />
-    </Form>
+    </FormProvider>
   );
 }
 

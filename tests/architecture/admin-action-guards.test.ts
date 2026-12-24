@@ -580,8 +580,8 @@ describe("admin action capability guards", () => {
     expect(
       await findUnboundActionIds(linkPath, getActions(linkPath), (source) =>
         source.replace(
-          "{canDeleteLink && (\n                <Dialog",
-          "{true && (\n                <Dialog",
+          "{canDeleteLink && (\n                <DeleteConfirmation",
+          "{true && (\n                <DeleteConfirmation",
         ),
       ),
     ).toContain("link.delete-batch");

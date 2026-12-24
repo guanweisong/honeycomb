@@ -11,7 +11,7 @@ import {
 import { clientEnv } from "@/env/client";
 import { DynamicForm } from "@/components/DynamicForm";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth/client";
 import Script from "next/script";
@@ -170,7 +170,7 @@ const LoginContent = ({ setting, providers, targetUrl }: LoginClientProps) => {
         <div className="relative z-10 w-full max-w-96 my-auto text-white p-6 bg-white/20 backdrop-blur rounded">
           <h1 className="text-2xl">{setting?.siteName?.zh}</h1>
           <div className="opacity-80 mb-6">游客账号：guest 123456</div>
-          <div className="space-y-4 [&_[data-slot=form-item]]:gap-1.5 [&_input[data-slot=input]]:h-10 [&_input[data-slot=input]]:rounded-md [&_input[data-slot=input]]:border-white/20 [&_input[data-slot=input]]:bg-white/80 [&_input[data-slot=input]]:px-4 [&_input[data-slot=input]]:text-black [&_input[data-slot=input]]:shadow-none [&_input[data-slot=input]]:placeholder:text-black/45 [&_input[data-slot=input]]:focus-visible:border-white [&_input[data-slot=input]]:focus-visible:ring-white/30 [&_[data-slot=form-message]]:text-left [&_[data-slot=form-message]]:text-red-200">
+          <div className="space-y-4 [&_[data-slot=field]]:gap-1.5 [&_input[data-slot=input]]:h-10 [&_input[data-slot=input]]:rounded-md [&_input[data-slot=input]]:border-white/20 [&_input[data-slot=input]]:bg-white/80 [&_input[data-slot=input]]:px-4 [&_input[data-slot=input]]:text-black [&_input[data-slot=input]]:shadow-none [&_input[data-slot=input]]:placeholder:text-black/45 [&_input[data-slot=input]]:focus-visible:border-white [&_input[data-slot=input]]:focus-visible:ring-white/30 [&_[data-slot=field-error]]:text-left [&_[data-slot=field-error]]:text-red-200">
             <DynamicForm
               schema={LoginSchema}
               fields={[
@@ -206,7 +206,7 @@ const LoginContent = ({ setting, providers, targetUrl }: LoginClientProps) => {
               {isPasskeySupported === null ? (
                 <Skeleton className="h-11 w-full bg-white/35" />
               ) : isPasskeySupported ? (
-                <Button
+                <LoadingButton
                   type="button"
                   variant="secondary"
                   size="lg"
@@ -215,7 +215,7 @@ const LoginContent = ({ setting, providers, targetUrl }: LoginClientProps) => {
                   onClick={handlePasskeyLogin}
                 >
                   使用 Passkey 登录
-                </Button>
+                </LoadingButton>
               ) : null}
             </div>
             <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-white/70">
@@ -224,7 +224,7 @@ const LoginContent = ({ setting, providers, targetUrl }: LoginClientProps) => {
               <span className="h-px flex-1 bg-white/20" />
             </div>
             {providers.map((provider) => (
-              <Button
+              <LoadingButton
                 key={provider.id}
                 type="button"
                 variant="secondary"
@@ -232,12 +232,13 @@ const LoginContent = ({ setting, providers, targetUrl }: LoginClientProps) => {
                 className="w-full justify-center bg-black/80 px-4 text-white hover:bg-black"
                 disabled={interactiveLoginPending}
                 onClick={() => handleOAuthLogin(provider.id)}
+                loadingLabel={`使用${provider.name}登录`}
               >
                 <span className="inline-flex items-center gap-2">
                   {providerIcons[provider.id]}
                   <span>使用{provider.name}登录</span>
                 </span>
-              </Button>
+              </LoadingButton>
             ))}
           </div>
           {clientEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? (

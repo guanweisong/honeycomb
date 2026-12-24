@@ -57,8 +57,8 @@ vi.mock(
   }),
 );
 
-vi.mock("@/app/(blog)/[locale]/list/[...slug]/components/NoData", () => ({
-  default: ({ title }: { title: string }) =>
+vi.mock("@/components/EmptyState", () => ({
+  EmptyState: ({ title }: { title: string }) =>
     React.createElement("div", { "data-testid": "no-data" }, title),
 }));
 

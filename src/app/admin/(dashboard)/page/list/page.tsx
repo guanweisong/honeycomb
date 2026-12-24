@@ -2,8 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 import { pageListTableColumns } from "@/app/admin/(dashboard)/page/list/components/constants/page-list-table-columns";
-import { Pencil, Plus, Trash } from "lucide-react";
-import { Dialog } from "@/components/Dialog";
+import { Pencil, Plus } from "lucide-react";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { DynamicForm } from "@/components/DynamicForm";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
@@ -108,9 +108,7 @@ const Page = () => {
         }}
         isFetching={isFetching}
         error={isError}
-        onRetry={() => {
-          void refetch();
-        }}
+        onRetry={() => refetch()}
         columns={pageListTableColumns}
         selectableRows={canDeletePage}
         selectedRowIds={tableState.selectedRowIds}
@@ -121,24 +119,15 @@ const Page = () => {
               {canCreatePage && (
                 <Button asChild variant="outline">
                   <Link href="/admin/page/edit">
-                    <Plus />
+                    <Plus aria-hidden="true" data-icon="inline-start" />
                     添加新页面
                   </Link>
                 </Button>
               )}
               {canDeletePage && (
-                <Dialog
-                  trigger={
-                    <Button
-                      variant="outline"
-                      disabled={selectedRows.length === 0}
-                    >
-                      <Trash />
-                      批量删除
-                    </Button>
-                  }
-                  type="danger"
-                  title="确定要删除吗？"
+                <DeleteConfirmation
+                  batch
+                  disabled={selectedRows.length === 0}
                   onOK={handleDeleteBatch}
                 />
               )}
@@ -184,14 +173,8 @@ const Page = () => {
               </Button>
             )}
             {canDeletePage && (
-              <Dialog
-                trigger={
-                  <Button variant="secondary" size="sm" aria-label="删除页面">
-                    <Trash />
-                  </Button>
-                }
-                type="danger"
-                title="确定要删除吗？"
+              <DeleteConfirmation
+                ariaLabel="删除页面"
                 onOK={async () => (await handleDeleteItem([row])) === "success"}
               />
             )}

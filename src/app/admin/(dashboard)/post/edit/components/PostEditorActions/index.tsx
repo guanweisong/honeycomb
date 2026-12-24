@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
 import { Dialog } from "@/components/Dialog";
 import type { PostWithRelations } from "@/features/post/types/post.read-model";
 import { PostStatus } from "@/features/post/types/post.status";
@@ -32,13 +33,13 @@ export function PostEditorActions({
   return (
     <>
       {canUpdatePost && isEdit && isPublished && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() => submit(PostStatus.PUBLISHED)}
         >
           更新
-        </Button>
+        </LoadingButton>
       )}
       {canUpdatePost && isEdit && isPublished && (
         <Dialog
@@ -54,7 +55,7 @@ export function PostEditorActions({
         />
       )}
       {canSaveUnpublished && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() =>
@@ -62,25 +63,25 @@ export function PostEditorActions({
           }
         >
           {isAwaitingAudit ? "保存待审核" : "保存"}
-        </Button>
+        </LoadingButton>
       )}
       {(canSaveUnpublished || (canCreatePost && !isEdit)) && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() => submit(PostStatus.PUBLISHED)}
         >
           发布
-        </Button>
+        </LoadingButton>
       )}
       {canCreatePost && !isEdit && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() => submit(PostStatus.DRAFT)}
         >
           保存草稿
-        </Button>
+        </LoadingButton>
       )}
     </>
   );

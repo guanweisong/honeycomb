@@ -2,7 +2,7 @@
 
 import { CommentStatusName } from "@/features/comment/types/comment.status-name";
 import CustomPie from "@/app/admin/(dashboard)/dashboard/components/CustomPie";
-import { Button } from "@/components/ui/button";
+import { RetryAlert } from "@/components/Alert";
 import { trpc } from "@/lib/trpc/client/trpc";
 import { PostTypeName } from "@/features/post/types/post.type-name";
 import { UserLevelName } from "@/features/user/types/user.level-name";
@@ -19,24 +19,14 @@ export default function DashboardPageClient() {
     refetch,
   } = trpc.statistic.index.useQuery();
   const errorNotice = isError ? (
-    <div
-      role="alert"
-      className="w-full rounded border border-destructive/40 p-3"
-    >
-      <p>
-        {statistics
-          ? "统计刷新失败，正在显示上次的数据"
-          : "统计加载失败，请重试"}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={isFetching}
-        onClick={() => void refetch()}
-      >
-        {isFetching ? "重试中…" : "重试"}
-      </Button>
-    </div>
+    <RetryAlert
+      description={
+        statistics ? "统计刷新失败，正在显示上次的数据" : "统计加载失败，请重试"
+      }
+      retrying={isFetching}
+      retryLabel={isFetching ? "重试中…" : "重试"}
+      onRetry={() => refetch()}
+    />
   ) : null;
 
   if (isError && !statistics) {

@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Form } from "@/components/ui/form";
+import { FormProvider } from "react-hook-form";
 import { LocalDraftPrompt } from "@/app/admin/(dashboard)/components/LocalDraftPrompt";
 import { PageEditorPage } from "@/app/admin/(dashboard)/page/edit/components/PageEditorPage";
 import { usePostEditor } from "@/app/admin/(dashboard)/post/edit/components/hooks/use-post-editor";
@@ -38,22 +38,25 @@ vi.mock("@/lib/trpc/client/trpc", () => ({
 vi.mock("@/components/Editor/config/toolbar-items", () => ({
   toolbarItems: [],
 }));
-vi.mock("@/app/admin/(dashboard)/page/edit/components/PageEditorForm", async () => {
-  const actual = await vi.importActual<
-    typeof import("@/app/admin/(dashboard)/page/edit/components/PageEditorForm")
-  >("@/app/admin/(dashboard)/page/edit/components/PageEditorForm");
-  return {
-    PageEditorForm: (
-      props: React.ComponentProps<typeof actual.PageEditorForm>,
-    ) => {
-      const dirty = props.form.formState.isDirty;
-      React.useEffect(() => {
-        observed.dirty = dirty;
-      }, [dirty]);
-      return <actual.PageEditorForm {...props} />;
-    },
-  };
-});
+vi.mock(
+  "@/app/admin/(dashboard)/page/edit/components/PageEditorForm",
+  async () => {
+    const actual = await vi.importActual<
+      typeof import("@/app/admin/(dashboard)/page/edit/components/PageEditorForm")
+    >("@/app/admin/(dashboard)/page/edit/components/PageEditorForm");
+    return {
+      PageEditorForm: (
+        props: React.ComponentProps<typeof actual.PageEditorForm>,
+      ) => {
+        const dirty = props.form.formState.isDirty;
+        React.useEffect(() => {
+          observed.dirty = dirty;
+        }, [dirty]);
+        return <actual.PageEditorForm {...props} />;
+      },
+    };
+  },
+);
 
 function PostHarness() {
   const editor = usePostEditor(null);
@@ -64,7 +67,7 @@ function PostHarness() {
   return (
     <>
       <LocalDraftPrompt {...editor.draft} />
-      <Form {...editor.form}>
+      <FormProvider {...editor.form}>
         <form>
           <PostTypeFields type={editor.type} />
           <PostSidebarFields
@@ -73,7 +76,7 @@ function PostHarness() {
             photoPickerProps={editor.photoPickerProps}
           />
         </form>
-      </Form>
+      </FormProvider>
     </>
   );
 }

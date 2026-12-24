@@ -1,7 +1,9 @@
 import type * as React from "react";
 import { flexRender, type Table as TanStackTable } from "@tanstack/react-table";
 import type { CheckedState } from "radix-ui/checkbox";
-import { Button } from "@/components/ui/button";
+import { RetryAlert } from "@/components/Alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EmptyState } from "@/components/EmptyState";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
@@ -47,14 +49,18 @@ export function DataTableBody<TData>(props: DataTableBodyProps<TData>) {
             colSpan={colSpan}
             className="h-24 text-center text-muted-foreground"
           >
-            <div className="flex flex-col items-center gap-2">
-              <div>数据加载失败，请重试</div>
-              {onRetry && (
-                <Button size="sm" onClick={onRetry} disabled={isFetching}>
-                  重试
-                </Button>
-              )}
-            </div>
+            {onRetry ? (
+              <RetryAlert
+                description="数据加载失败，请重试"
+                retryLabel="重试"
+                retrying={isFetching}
+                onRetry={onRetry}
+              />
+            ) : (
+              <Alert variant="destructive">
+                <AlertDescription>数据加载失败，请重试</AlertDescription>
+              </Alert>
+            )}
           </TableCell>
         </TableRow>
       ) : table.getRowModel().rows.length === 0 ? (
@@ -63,7 +69,7 @@ export function DataTableBody<TData>(props: DataTableBodyProps<TData>) {
             colSpan={colSpan}
             className="h-24 text-center text-muted-foreground"
           >
-            {isFetching ? "" : "暂无数据"}
+            {isFetching ? null : <EmptyState title="暂无数据" />}
           </TableCell>
         </TableRow>
       ) : (

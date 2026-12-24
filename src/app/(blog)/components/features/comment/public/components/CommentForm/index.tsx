@@ -2,10 +2,15 @@
 
 import { useId, type FormEventHandler, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useMounted } from "@/lib/hooks/use-mounted";
 import type { CommentTreeViewModel } from "@/features/comment/presentation/comment-view-model";
 import type { CommentIdentity } from "@/app/(blog)/components/features/comment/public/components/hooks/use-comment-identity";
+
+const commentControlClass =
+  "block rounded-none border-x-0 border-t-0 border-b-[0.5px] border-auto-front-gray/40 px-0 shadow-none dark:bg-transparent";
 
 interface CommentFormProps {
   identity?: CommentIdentity;
@@ -69,9 +74,9 @@ export function CommentForm({
             <label className="sr-only" htmlFor={`${fieldId}-author`}>
               {t("form.name")}
             </label>
-            <input
+            <Input
               id={`${fieldId}-author`}
-              className="block border-b-[0.5px] border-auto-front-gray/40 w-full leading-10 outline-0 focus:border-teal-400 bg-transparent"
+              className={commentControlClass + " h-10"}
               type="text"
               placeholder={t("form.name")}
               name="author"
@@ -81,9 +86,9 @@ export function CommentForm({
             <label className="sr-only" htmlFor={`${fieldId}-site`}>
               {t("form.site")}
             </label>
-            <input
+            <Input
               id={`${fieldId}-site`}
-              className="block border-b-[0.5px] border-auto-front-gray/40 w-full leading-10 outline-0 focus:border-teal-400 bg-transparent"
+              className={commentControlClass + " h-10"}
               type="url"
               placeholder={t("form.site")}
               name="site"
@@ -92,9 +97,9 @@ export function CommentForm({
             <label className="sr-only" htmlFor={`${fieldId}-email`}>
               {t("form.email")}
             </label>
-            <input
+            <Input
               id={`${fieldId}-email`}
-              className="block border-b-[0.5px] border-auto-front-gray/40 w-full leading-10 outline-0 focus:border-teal-400 bg-transparent"
+              className={commentControlClass + " h-10"}
               type="email"
               placeholder={t("form.email")}
               name="email"
@@ -106,22 +111,25 @@ export function CommentForm({
         <label className="sr-only" htmlFor={`${fieldId}-content`}>
           {t("form.content")}
         </label>
-        <textarea
+        <Textarea
           id={`${fieldId}-content`}
-          className="block border-b-[0.5px]  border-auto-front-gray/40 w-full leading-6 pt-2 outline-0 focus:border-teal-400 mb-2 bg-transparent"
+          className={
+            commentControlClass + " field-sizing-fixed leading-6 pt-2 mb-2"
+          }
           placeholder={t("form.content")}
           name="content"
           required
           maxLength={200}
           rows={4}
         />
-        <Button
+        <LoadingButton
           type="submit"
-          disabled={!mounted || isPending}
+          disabled={!mounted}
+          loading={isPending}
           className="cursor-pointer"
         >
           {t("form.submit")}
-        </Button>
+        </LoadingButton>
       </form>
     </>
   );

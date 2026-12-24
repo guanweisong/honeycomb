@@ -145,6 +145,9 @@ describe("SettingClient", () => {
       await act(async () => submit(container));
       expect(mocks.getTitle()).toBe("本地");
       expect(container.textContent).toContain("读取最新设置供核对");
+      expect(
+        container.querySelector('[role="alert"]')?.getAttribute("data-slot"),
+      ).toBe("alert");
       await act(async () => submit(container));
       expect(mocks.update).toHaveBeenCalledOnce();
     },

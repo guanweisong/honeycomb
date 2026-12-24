@@ -29,7 +29,7 @@ export const tagActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "tag.delete",
         permission: Permission.tagDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           call: { callee: "handleDeleteItem" },
         },
@@ -39,7 +39,7 @@ export const tagActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "tag.delete-batch",
         permission: Permission.tagDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           reference: "handleDeleteBatch",
         },

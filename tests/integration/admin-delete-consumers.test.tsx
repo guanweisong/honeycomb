@@ -166,11 +166,16 @@ describe.each([
           : within(container).getByRole("button", { name: deleteLabel });
       await act(async () => trigger.click());
       const confirm = () =>
-        within(within(document.body).getByRole("dialog")).getByRole("button", {
-          name: "确定",
-        });
+        within(within(document.body).getByRole("alertdialog")).getByRole(
+          "button",
+          {
+            name: "确定",
+          },
+        );
       await act(async () => confirm().click());
-      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(
+        document.body.querySelector('[role="alertdialog"]'),
+      ).not.toBeNull();
       expect(batch.disabled).toBe(false);
       await act(async () => confirm().click());
       const input =
@@ -178,7 +183,7 @@ describe.each([
           ? { items: [{ id, expectedVersion: 3 }] }
           : { ids: [id] };
       expect(mocks.destroy.mock.calls).toEqual([[input], [input]]);
-      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
       if (mode === "batch") expect(batch.disabled).toBe(true);
     },
   );

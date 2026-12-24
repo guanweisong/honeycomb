@@ -16,6 +16,8 @@ import {
 import { Permission } from "@/lib/auth/permissions";
 import { MenuType } from "@/features/menu/types/menu.type";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
+import { RetryAlert } from "@/components/Alert";
 import { Checkbox } from "@/components/Checkbox";
 import { Tabs } from "@/components/Tabs";
 import LoadingState from "@/components/LoadingState";
@@ -83,15 +85,12 @@ function MenuEditor() {
               content: (
                 <div className="overflow-y-auto bg-gray-50 py-2">
                   {categoryError && (
-                    <div role="alert">
-                      分类加载失败。
-                      <Button
-                        disabled={categoryFetching}
-                        onClick={() => void retryCategory()}
-                      >
-                        重试加载分类
-                      </Button>
-                    </div>
+                    <RetryAlert
+                      description="分类加载失败。"
+                      retrying={categoryFetching}
+                      onRetry={() => retryCategory()}
+                      retryLabel="重试加载分类"
+                    />
                   )}
                   {categoryLoading && !categoryList?.list?.length ? (
                     <LoadingState variant="region" />
@@ -128,17 +127,16 @@ function MenuEditor() {
               content: (
                 <div className="overflow-y-auto bg-gray-50 py-2">
                   {pageError && (
-                    <div role="alert">
-                      {pageList?.list?.length
-                        ? "部分页面未加载。"
-                        : "页面加载失败。"}
-                      <Button
-                        disabled={pageFetching}
-                        onClick={() => void retryPages()}
-                      >
-                        重试加载页面
-                      </Button>
-                    </div>
+                    <RetryAlert
+                      description={
+                        pageList?.list?.length
+                          ? "部分页面未加载。"
+                          : "页面加载失败。"
+                      }
+                      retrying={pageFetching}
+                      onRetry={() => retryPages()}
+                      retryLabel="重试加载页面"
+                    />
                   )}
                   {pageLoading && !pageList?.list?.length ? (
                     <LoadingState variant="region" />
@@ -177,8 +175,10 @@ function MenuEditor() {
             : "请先从左侧选择菜单"}
         </div>
         {canUpdateMenu && (
-          <Button
+          <LoadingButton
             onClick={submit}
+            loading={loading}
+            loadingLabel="保存"
             disabled={
               loading ||
               blocked ||
@@ -187,22 +187,23 @@ function MenuEditor() {
             }
             className="mb-1 mt-2"
           >
-            <Save /> 保存
-          </Button>
+            <Save aria-hidden="true" data-icon="inline-start" /> 保存
+          </LoadingButton>
         )}
         {!hasBaseline && menuError && (
-          <div role="alert">
-            菜单读取失败，请重试后再编辑。
-            <Button disabled={menuFetching} onClick={() => void refetchMenu()}>
-              重试加载菜单
-            </Button>
-          </div>
+          <RetryAlert
+            description="菜单读取失败，请重试后再编辑。"
+            retrying={menuFetching}
+            onRetry={() => refetchMenu()}
+            retryLabel="重试加载菜单"
+          />
         )}
         {blocked && (
-          <div role="alert">
-            保存发生冲突或结果未知，请先核对服务器。
-            <Button onClick={reviewLatest}>读取最新菜单供核对</Button>
-          </div>
+          <RetryAlert
+            description="保存发生冲突或结果未知，请先核对服务器。"
+            onRetry={reviewLatest}
+            retryLabel="读取最新菜单供核对"
+          />
         )}
         {latest && (
           <div>

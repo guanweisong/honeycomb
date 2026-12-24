@@ -74,6 +74,7 @@ describe("SessionSettings", () => {
     expect(container.querySelector("h2")).toBeNull();
     expect(container.textContent).toContain("Mac 设备");
     expect(container.textContent).toContain("Android 设备");
+    expect(container.querySelector('ul > li[data-slot="item"]')).not.toBeNull();
 
     await act(async () => {
       container

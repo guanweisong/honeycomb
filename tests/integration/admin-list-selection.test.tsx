@@ -184,7 +184,9 @@ describe.each(["link", "page"] as const)(
         [filter]: "new target",
       });
       await act(async () => button("批量删除").click());
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(
+        document.querySelector('[role="dialog"], [role="alertdialog"]'),
+      ).toBeNull();
       expect(mocks.destroy).not.toHaveBeenCalled();
       expect(
         container
@@ -218,7 +220,9 @@ describe.each(["link", "page"] as const)(
         expect(checkbox.disabled).toBe(true);
       }
       await act(async () => button("批量删除").click());
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(
+        document.querySelector('[role="dialog"], [role="alertdialog"]'),
+      ).toBeNull();
       expect(mocks.destroy).not.toHaveBeenCalled();
     });
 

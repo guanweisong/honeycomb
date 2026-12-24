@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasUpdateFields } from "@/lib/validation/validation";
 import { IdSchema } from "@/lib/validation/id.schema";
 import { CommentStatus } from "@/features/comment/types/comment.status";
 import {
@@ -21,12 +22,4 @@ export const CommentUpdateSchema = z
     status: z.nativeEnum(CommentStatus).optional(),
   })
   .strict()
-  .refine(
-    (input) =>
-      input.author !== undefined ||
-      input.content !== undefined ||
-      input.email !== undefined ||
-      input.site !== undefined ||
-      input.status !== undefined,
-    "至少修改一个字段",
-  );
+  .refine(hasUpdateFields, "至少修改一个字段");

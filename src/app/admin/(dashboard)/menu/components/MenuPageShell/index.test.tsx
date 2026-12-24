@@ -2,7 +2,10 @@ import { MenuType } from "@/features/menu/types/menu.type";
 import React, { act, type CSSProperties } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
-import type { MenuEntityTree, SortableMenuNode } from "@/app/admin/(dashboard)/menu/components/menu-transforms";
+import type {
+  MenuEntityTree,
+  SortableMenuNode,
+} from "@/app/admin/(dashboard)/menu/components/menu-transforms";
 
 let canUpdateMenu = false;
 const queryMocks = vi.hoisted(
@@ -174,6 +177,9 @@ describe("MenuPageShell", () => {
       (button) => button.textContent === "重试加载分类",
     );
     expect(categoryRetry).toBeDefined();
+    expect(
+      categoryRetry?.closest('[role="alert"]')?.getAttribute("data-slot"),
+    ).toBe("alert");
     await act(async () => categoryRetry?.click());
     expect(queryMocks.retryCategory).toHaveBeenCalledOnce();
     const pageTab = Array.from(container.querySelectorAll('[role="tab"]')).find(
@@ -188,6 +194,9 @@ describe("MenuPageShell", () => {
     const pageRetry = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent === "重试加载页面",
     );
+    expect(
+      pageRetry?.closest('[role="alert"]')?.getAttribute("data-slot"),
+    ).toBe("alert");
     await act(async () => pageRetry?.click());
     expect(queryMocks.retryPage).toHaveBeenCalledOnce();
     expect(queryMocks.refetch).not.toHaveBeenCalled();
@@ -231,6 +240,9 @@ describe("MenuPageShell", () => {
       container.querySelectorAll<HTMLButtonElement>("button"),
     ).find((button) => button.textContent === "重试加载菜单");
     expect(retry).toBeDefined();
+    expect(retry?.closest('[role="alert"]')?.getAttribute("data-slot")).toBe(
+      "alert",
+    );
     await act(async () => retry?.click());
     expect(queryMocks.refetch).toHaveBeenCalledOnce();
     queryMocks.menuFetching = true;

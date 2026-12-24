@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import CategoryFormDialog from "@/app/admin/(dashboard)/components/CategoryFormDialog";
 import categoryListTableColumns from "@/app/admin/(dashboard)/post/category/components/category-list-table-columns";
-import { Pencil, Plus, Trash } from "lucide-react";
-import { Dialog } from "@/components/Dialog";
+import { Pencil, Plus } from "lucide-react";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import { toast } from "sonner";
@@ -106,9 +106,7 @@ const Category = () => {
         maxHeightRem={12}
         isFetching={isFetching}
         error={isError}
-        onRetry={() => {
-          void refetch();
-        }}
+        onRetry={() => refetch()}
         selectableRows={canDeleteCategory}
         selectedRowIds={tableState.selectedRowIds}
         onSelectedRowIdsChange={tableState.setSelectedRowIds}
@@ -116,23 +114,14 @@ const Category = () => {
           <div className="flex gap-1">
             {canCreateCategory && (
               <Button onClick={handleAddNew} variant="outline">
-                <Plus />
+                <Plus aria-hidden="true" data-icon="inline-start" />
                 添加新分类
               </Button>
             )}
             {canDeleteCategory && (
-              <Dialog
-                trigger={
-                  <Button
-                    variant="outline"
-                    disabled={selectedRows.length === 0}
-                  >
-                    <Trash />
-                    批量删除
-                  </Button>
-                }
-                type="danger"
-                title="确定要删除吗？"
+              <DeleteConfirmation
+                batch
+                disabled={selectedRows.length === 0}
                 onOK={handleDeleteBatch}
               />
             )}
@@ -151,14 +140,8 @@ const Category = () => {
               </Button>
             )}
             {canDeleteCategory && (
-              <Dialog
-                trigger={
-                  <Button variant="secondary" size="sm" aria-label="删除分类">
-                    <Trash />
-                  </Button>
-                }
-                type="danger"
-                title="确定要删除吗？"
+              <DeleteConfirmation
+                ariaLabel="删除分类"
                 onOK={() => handleDeleteItem([row.id])}
               />
             )}

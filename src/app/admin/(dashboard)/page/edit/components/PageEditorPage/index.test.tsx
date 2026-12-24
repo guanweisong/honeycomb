@@ -290,7 +290,7 @@ describe("PageEditorPage", () => {
       await clickHeader(transition);
       if (initial === PageStatus.PUBLISHED) {
         const confirm = document.querySelector<HTMLButtonElement>(
-          '[role="dialog"] button[data-slot="button"]',
+          '[role="alertdialog"] button[data-slot="alert-dialog-action"]',
         );
         expect(confirm).not.toBeNull();
         await act(async () => confirm?.click());

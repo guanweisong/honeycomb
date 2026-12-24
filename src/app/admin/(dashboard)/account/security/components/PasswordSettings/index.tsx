@@ -4,7 +4,8 @@ import { useRef } from "react";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { useAccountMutation } from "@/app/admin/(dashboard)/account/security/components/use-account-mutation";
 import { authClient } from "@/lib/auth/client";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
 const PasswordSettings = () => {
@@ -49,7 +50,7 @@ const PasswordSettingsPanel = () => {
         </p>
       </div>
       <form ref={formRef} className="space-y-3" onSubmit={changePassword}>
-        <input
+        <Input
           data-testid="current-password-input"
           name="currentPassword"
           aria-label="当前密码"
@@ -59,7 +60,7 @@ const PasswordSettingsPanel = () => {
           placeholder="当前密码"
           className="h-10 w-full rounded-md border px-3 text-sm"
         />
-        <input
+        <Input
           data-testid="new-password-input"
           name="newPassword"
           aria-label="新密码"
@@ -70,7 +71,7 @@ const PasswordSettingsPanel = () => {
           placeholder="新密码（至少 6 位）"
           className="h-10 w-full rounded-md border px-3 text-sm"
         />
-        <input
+        <Input
           data-testid="confirm-password-input"
           name="confirmPassword"
           aria-label="确认新密码"
@@ -81,13 +82,14 @@ const PasswordSettingsPanel = () => {
           placeholder="确认新密码"
           className="h-10 w-full rounded-md border px-3 text-sm"
         />
-        <Button
+        <LoadingButton
           data-testid="change-password-button"
           type="submit"
-          disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingLabel="修改中..."
         >
-          {isSubmitting ? "修改中..." : "修改密码"}
-        </Button>
+          修改密码
+        </LoadingButton>
       </form>
     </section>
   );

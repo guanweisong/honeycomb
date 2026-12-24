@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
 import { Dialog } from "@/components/Dialog";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
@@ -26,13 +27,13 @@ export function PageEditorActionButtons({
   return (
     <>
       {canUpdatePage && isEdit && isPublished && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() => onSubmit(PageStatus.PUBLISHED)}
         >
           更新
-        </Button>
+        </LoadingButton>
       )}
       {canUpdatePage && isEdit && isPublished && (
         <Dialog
@@ -47,31 +48,31 @@ export function PageEditorActionButtons({
         />
       )}
       {canUpdatePage && isEdit && isDraft && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() => onSubmit(PageStatus.DRAFT)}
         >
           保存
-        </Button>
+        </LoadingButton>
       )}
       {((canUpdatePage && isEdit && isDraft) || (canCreatePage && !isEdit)) && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() => onSubmit(PageStatus.PUBLISHED)}
         >
           发布
-        </Button>
+        </LoadingButton>
       )}
       {canCreatePage && !isEdit && (
-        <Button
+        <LoadingButton
           type="button"
           disabled={loading}
           onClick={() => onSubmit(PageStatus.DRAFT)}
         >
           保存草稿
-        </Button>
+        </LoadingButton>
       )}
     </>
   );

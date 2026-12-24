@@ -2,6 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
   CalendarDay,
+  getDefaultClassNames,
   type ChevronProps,
   type DayButtonProps,
   type RootProps,
@@ -95,6 +96,15 @@ describe("Calendar", () => {
       ).toBe(true);
     },
   );
+
+  it("preserves the day picker default month grid class", () => {
+    render({ mode: "single" });
+    const grid = container.querySelector("table");
+    expect(grid?.classList.contains(getDefaultClassNames().month_grid)).toBe(
+      true,
+    );
+    expect(grid?.classList.contains("border-collapse")).toBe(true);
+  });
 
   it("updates locale and month formatting without remounting day buttons", () => {
     const formatMonthDropdown = vi.fn(() => "Custom month");

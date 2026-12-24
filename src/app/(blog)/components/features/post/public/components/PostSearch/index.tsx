@@ -18,6 +18,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { RetryAlert } from "@/components/Alert";
+import { EmptyState } from "@/components/EmptyState";
+import LoadingState from "@/components/LoadingState";
 import { useMounted } from "@/lib/hooks/use-mounted";
 
 /** Mount only while open, so closing discards the query and cancels pending work. */
@@ -78,30 +81,25 @@ function SearchContent({ onNavigate }: { onNavigate: () => void }) {
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
         aria-busy={loading}
       >
-        <div
-          role="status"
-          aria-live="polite"
-          className="text-sm text-muted-foreground"
-        >
-          {!keyword
-            ? t("hint")
-            : loading
-              ? t("loading")
-              : result.isError
-                ? t("error")
-                : result.data?.length === 0
-                  ? t("empty")
-                  : null}
-        </div>
-        {ready && !loading && result.isError && (
-          <Button
-            variant="outline"
-            className="mt-3"
-            onClick={() => void result.refetch()}
+        {loading ? (
+          <LoadingState variant="inline" label={t("loading")} />
+        ) : !keyword ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="text-sm text-muted-foreground"
           >
-            {t("retry")}
-          </Button>
-        )}
+            {t("hint")}
+          </div>
+        ) : ready && result.isError ? (
+          <RetryAlert
+            description={t("error")}
+            retryLabel={t("retry")}
+            onRetry={() => result.refetch()}
+          />
+        ) : result.data?.length === 0 ? (
+          <EmptyState title={t("empty")} className="items-start text-left" />
+        ) : null}
         {ready && !loading && !result.isError && result.data && (
           <ul className="space-y-2" aria-label={t("results")}>
             {result.data.map((post) => (

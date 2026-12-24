@@ -86,9 +86,7 @@ export default function PostListClient() {
         columns={postListTableColumns}
         isFetching={isFetching}
         error={isError}
-        onRetry={() => {
-          void refetch();
-        }}
+        onRetry={() => refetch()}
         selectableRows={canDeletePost}
         selectedRowIds={tableState.selectedRowIds}
         onSelectedRowIdsChange={tableState.setSelectedRowIds}
@@ -98,7 +96,8 @@ export default function PostListClient() {
               {canCreatePost && (
                 <Button asChild variant="outline">
                   <Link href="/admin/post/edit">
-                    <Plus /> 添加新文章
+                    <Plus aria-hidden="true" data-icon="inline-start" />{" "}
+                    添加新文章
                   </Link>
                 </Button>
               )}
@@ -115,7 +114,7 @@ export default function PostListClient() {
                     )
                   }
                 >
-                  <Trash /> 批量删除
+                  <Trash aria-hidden="true" data-icon="inline-start" /> 批量删除
                 </Button>
               )}
             </div>

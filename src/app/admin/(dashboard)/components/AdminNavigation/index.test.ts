@@ -113,5 +113,18 @@ describe("AdminNavigation", () => {
     });
 
     expect(container.textContent).toContain("文章");
+    const trigger = container.querySelector<HTMLButtonElement>("button");
+    const controlledId = trigger?.getAttribute("aria-controls");
+    expect(controlledId).toBeTruthy();
+    const content = document.getElementById(controlledId ?? "");
+    expect(
+      content?.querySelector('a[href="/admin/content/posts"]'),
+    ).not.toBeNull();
+    expect(trigger?.getAttribute("aria-expanded")).toBe("true");
+    await act(async () => trigger?.click());
+    expect(trigger?.getAttribute("aria-expanded")).toBe("false");
+    expect(
+      container.querySelector('a[href="/admin/content/posts"]'),
+    ).toBeNull();
   });
 });

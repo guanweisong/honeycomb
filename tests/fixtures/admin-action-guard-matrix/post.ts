@@ -30,7 +30,7 @@ export const postActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "post-tags.create-tag",
         permission: Permission.tagCreate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "createNewTag" },
         },
@@ -46,7 +46,7 @@ export const postActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "post-editor.create",
         permission: Permission.postCreate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "submit", argument: "PostStatus.DRAFT" },
           label: "保存草稿",
@@ -58,7 +58,7 @@ export const postActionGuardMatrix: readonly ActionGuardFile[] = [
         when: { name: "isEdit", value: false },
         permission: Permission.postCreate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "submit", argument: "PostStatus.PUBLISHED" },
           label: "发布",
@@ -69,7 +69,7 @@ export const postActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "post-editor.update",
         permission: Permission.postUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "submit", argument: "PostStatus.TO_AUDIT" },
         },
@@ -79,7 +79,7 @@ export const postActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "post-editor.update-published",
         permission: Permission.postUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "submit", argument: "PostStatus.PUBLISHED" },
           label: "更新",
@@ -91,7 +91,7 @@ export const postActionGuardMatrix: readonly ActionGuardFile[] = [
         when: { name: "isEdit", value: true },
         permission: Permission.postUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "submit", argument: "PostStatus.PUBLISHED" },
           label: "发布",

@@ -143,6 +143,24 @@ describe("CustomPie", () => {
     expect(mockPie).not.toHaveBeenCalled();
   });
 
+  it("preserves the shadcn card and heading when loading finishes", async () => {
+    await act(async () => root.render(<CustomPie title="文章" loading />));
+    const card = container.querySelector('[data-slot="card"]');
+    const title = container.querySelector('[data-slot="card-title"]');
+    expect(card).not.toBeNull();
+    expect(title?.textContent).toBe("文章");
+    expect(card?.getAttribute("aria-busy")).toBe("true");
+    await act(async () =>
+      root.render(<CustomPie title="文章" data={[{ item: "A", count: 1 }]} />),
+    );
+    expect(container.querySelector('[data-slot="card"]')).toBe(card);
+    expect(container.querySelector('[data-slot="card-title"]')).toBe(title);
+    expect(card?.getAttribute("aria-busy")).not.toBe("true");
+    expect(
+      card?.querySelector('[data-testid="custom-pie-chart"]'),
+    ).not.toBeNull();
+  });
+
   it("renders the chart with data sorted by count descending", async () => {
     await act(async () => {
       root.render(

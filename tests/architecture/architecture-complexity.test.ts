@@ -53,7 +53,6 @@ describe("架构复杂度治理", () => {
       "src/lib/trpc/capability-procedure-matrix-data.ts",
       "src/lib/trpc/capability-procedure-matrix-fixtures.ts",
       "src/lib/trpc/capability-procedure-matrix-test-helpers.ts",
-      "src/components/ui/card.tsx",
       "src/app/admin/constants/admin-action-guard-matrix.ts",
       "src/features/comment/domain/index.ts",
       "src/features/page/domain/index.ts",
@@ -85,6 +84,19 @@ describe("架构复杂度治理", () => {
     expect(obsoleteFiles).toEqual([]);
     // schemas/ now owns real definitions. The feature-folder-structure gate
     // rejects forwarding exports structurally instead of blacklisting these paths.
+  });
+
+  it("重新引入的官方 Card 必须有真实生产消费者", async () => {
+    const consumers = (
+      await Promise.all(
+        sourceFiles(sourceRoot).map(async (path) =>
+          (await imports(readFileSync(path, "utf8"), path)).includes(
+            "@/components/ui/card",
+          ),
+        ),
+      )
+    ).filter(Boolean);
+    expect(consumers.length).toBeGreaterThan(0);
   });
 
   it("依赖清单只声明真实直接消费者并显式列出测试工具", () => {

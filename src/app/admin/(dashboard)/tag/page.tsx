@@ -7,9 +7,9 @@ import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Dialog } from "@/components/Dialog";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { DynamicForm } from "@/components/DynamicForm";
-import { Pencil, Plus, Trash } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { TagListQuerySchema } from "@/features/tag/schemas/tag.list.schema";
 import TagFormDialog from "@/app/admin/(dashboard)/tag/components/TagFormDialog";
 import { trpc } from "@/lib/trpc/client/trpc";
@@ -109,9 +109,7 @@ const Tag = () => {
           }}
           isFetching={isFetching}
           error={isError}
-          onRetry={() => {
-            void refetch();
-          }}
+          onRetry={() => refetch()}
           selectableRows={canDeleteTag}
           selectedRowIds={tableState.selectedRowIds}
           onSelectedRowIdsChange={tableState.setSelectedRowIds}
@@ -120,23 +118,14 @@ const Tag = () => {
               <div className="flex gap-1">
                 {canCreateTag && (
                   <Button onClick={handleAddNew} variant="outline">
-                    <Plus />
+                    <Plus aria-hidden="true" data-icon="inline-start" />
                     添加新标签
                   </Button>
                 )}
                 {canDeleteTag && (
-                  <Dialog
-                    trigger={
-                      <Button
-                        variant="outline"
-                        disabled={selectedRows.length === 0}
-                      >
-                        <Trash />
-                        批量删除
-                      </Button>
-                    }
-                    type="danger"
-                    title="确定要删除吗？"
+                  <DeleteConfirmation
+                    batch
+                    disabled={selectedRows.length === 0}
                     onOK={handleDeleteBatch}
                   />
                 )}
@@ -178,14 +167,8 @@ const Tag = () => {
                 </Button>
               )}
               {canDeleteTag && (
-                <Dialog
-                  trigger={
-                    <Button variant="secondary" size="sm" aria-label="删除标签">
-                      <Trash />
-                    </Button>
-                  }
-                  type="danger"
-                  title="确定要删除吗？"
+                <DeleteConfirmation
+                  ariaLabel="删除标签"
                   onOK={async () =>
                     (await handleDeleteItem([row.id])) === "success"
                   }

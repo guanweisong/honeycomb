@@ -33,6 +33,7 @@ vi.mock("next/link", () => ({
     ),
 }));
 
+import { Collapsible } from "@/components/ui/collapsible";
 import { NavigationItem } from "@/app/admin/(dashboard)/components/AdminNavigation/NavigationItem";
 
 describe("NavigationItem", () => {
@@ -69,11 +70,17 @@ describe("NavigationItem", () => {
     const toggleMenu = vi.fn();
     await act(async () => {
       root.render(
-        React.createElement(NavigationItem, {
-          item: { name: "内容", path: "/admin/content", children: [] },
-          openMenus: [],
-          toggleMenu,
-        }),
+        React.createElement(
+          Collapsible,
+          {
+            open: false,
+            onOpenChange: (open) => toggleMenu("/admin/content", open),
+          },
+          React.createElement(NavigationItem, {
+            item: { name: "内容", path: "/admin/content", children: [] },
+            openMenus: [],
+          }),
+        ),
       );
     });
     const button = container.querySelector<HTMLButtonElement>("button");
@@ -81,12 +88,8 @@ describe("NavigationItem", () => {
     expect(button?.getAttribute("aria-expanded")).toBe("false");
     button?.focus();
     expect(document.activeElement).toBe(button);
-    await act(async () =>
-      container.firstElementChild?.dispatchEvent(
-        new MouseEvent("click", { bubbles: true }),
-      ),
-    );
-    expect(toggleMenu).toHaveBeenCalledWith("/admin/content");
+    await act(async () => button?.click());
+    expect(toggleMenu).toHaveBeenCalledWith("/admin/content", true);
   });
 
   it("uses adaptive prefetch for leaf navigation", async () => {

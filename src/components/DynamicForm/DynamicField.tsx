@@ -1,14 +1,13 @@
 "use client";
 
 import React from "react";
-import { useFormContext, type ControllerRenderProps } from "react-hook-form";
 import {
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from "@/components/ui/form";
+  Controller,
+  useFormContext,
+  type ControllerFieldState,
+  type ControllerRenderProps,
+} from "react-hook-form";
+import { Field, FieldLabel, FieldError } from "@/components/ui/field";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { FieldControl } from "@/components/DynamicForm/FieldControl";
@@ -26,23 +25,44 @@ export function DynamicField(field: FieldConfig) {
   const renderField = (
     name: string,
     controllerField: ControllerRenderProps<Record<string, unknown>, string>,
-  ) => (
-    <>
-      <FormControl>
+    fieldState: ControllerFieldState,
+    showLabel: boolean,
+  ) => {
+    const controlId = `${labelId}-${name}`;
+    const errorId = `${controlId}-error`;
+    const message = fieldState.error?.message;
+    return (
+      <Field
+        className="gap-2"
+        data-invalid={fieldState.invalid}
+        data-disabled={field.disabled}
+      >
+        {showLabel && field.label && (
+          <FieldLabel
+            id={labelId}
+            htmlFor={controlId}
+            className={field.labelHidden ? "sr-only" : undefined}
+          >
+            {field.label}
+          </FieldLabel>
+        )}
         <FieldControl
           field={field}
           name={name}
           controllerField={controllerField}
+          id={controlId}
+          aria-invalid={fieldState.invalid}
+          aria-describedby={message ? errorId : undefined}
           aria-labelledby={field.label ? labelId : undefined}
         />
-      </FormControl>
-      <FormMessage />
-    </>
-  );
+        <FieldError id={errorId}>{message}</FieldError>
+      </Field>
+    );
+  };
 
   if (field.multiLang) {
     return (
-      <FormItem key={field.name}>
+      <Field className="gap-2" key={field.name}>
         <Tabs defaultValue="zh">
           <div className="flex justify-between">
             <Label
@@ -71,37 +91,32 @@ export function DynamicField(field: FieldConfig) {
           </div>
           {supportedLangs.map((lang) => (
             <TabsContent key={lang} value={lang}>
-              <FormField
+              <Controller
                 control={form.control}
                 name={`${field.name}.${lang}`}
-                render={({ field: controllerField }) =>
-                  renderField(`${field.name}.${lang}`, controllerField)
+                render={({ field: controllerField, fieldState }) =>
+                  renderField(
+                    `${field.name}.${lang}`,
+                    controllerField,
+                    fieldState,
+                    false,
+                  )
                 }
               />
             </TabsContent>
           ))}
         </Tabs>
-      </FormItem>
+      </Field>
     );
   }
 
   return (
-    <FormField
+    <Controller
       control={form.control}
       name={field.name}
-      render={({ field: controllerField }) => (
-        <FormItem key={field.name}>
-          {field.label && (
-            <FormLabel
-              id={labelId}
-              className={field.labelHidden ? "sr-only" : undefined}
-            >
-              {field.label}
-            </FormLabel>
-          )}
-          {renderField(field.name, controllerField)}
-        </FormItem>
-      )}
+      render={({ field: controllerField, fieldState }) =>
+        renderField(field.name, controllerField, fieldState, true)
+      }
     />
   );
 }

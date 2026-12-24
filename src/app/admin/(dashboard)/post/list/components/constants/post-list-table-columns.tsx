@@ -7,7 +7,7 @@ import {
 } from "@/app/admin/(dashboard)/post/options";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getStatusBadgeTone } from "@/components/StatusBadge/status-tone";
-import { formatAdminDateTime } from "@/lib/ui/admin-date-time";
+import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
 import { publicationStatusToneMap } from "@/app/admin/(dashboard)/post/list/components/publication-status-tone";
 
 /**
@@ -104,36 +104,8 @@ export const postListTableColumns: ColumnDef<AdminPostListItem>[] = [
       );
     },
   },
-  {
-    accessorKey: "createdAt",
-    header: "发表时间",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染发表时间的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      const value = row.original.createdAt;
-      return (
-        <span className="whitespace-nowrap">{formatAdminDateTime(value)}</span>
-      );
-    },
-  },
-  {
-    accessorKey: "updatedAt",
-    header: "最后更新日期",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染最后更新日期的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      const value = row.original.updatedAt;
-      return (
-        <span className="whitespace-nowrap">{formatAdminDateTime(value)}</span>
-      );
-    },
-  },
+  adminDateColumn<AdminPostListItem>("createdAt", "发表时间"),
+  adminDateColumn<AdminPostListItem>("updatedAt", "最后更新日期"),
   {
     accessorKey: "views",
     header: "点击量",

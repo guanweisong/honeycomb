@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 
 export type LoadingStateVariant = "page" | "region" | "inline";
@@ -31,7 +31,12 @@ export default function LoadingState({
     <span className={visuallyHiddenLabel ? "sr-only" : undefined}>{label}</span>
   );
   const spinner = (
-    <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+    <Spinner
+      className="shrink-0"
+      aria-hidden="true"
+      role={undefined}
+      aria-label={undefined}
+    />
   );
 
   if (resolvedVariant === "inline") {

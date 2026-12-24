@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasUpdateFields } from "@/lib/validation/validation";
 import { IdSchema } from "@/lib/validation/id.schema";
 import {
   PostFieldsSchema,
@@ -39,11 +40,4 @@ export const PostUpdateSchema = PostFieldsSchema.partial()
       ),
     "不能同时修改和删除同一语言",
   )
-  .refine(
-    (value) =>
-      Object.entries(value).some(
-        ([key, field]) =>
-          key !== "id" && key !== "expectedVersion" && field !== undefined,
-      ),
-    "至少修改一个字段",
-  );
+  .refine(hasUpdateFields, "至少修改一个字段");

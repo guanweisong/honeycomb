@@ -1,5 +1,5 @@
 import type { UseFormReturn } from "react-hook-form";
-import { Form } from "@/components/ui/form";
+import { FormProvider } from "react-hook-form";
 import { DynamicField } from "@/components/DynamicForm/DynamicField";
 import type { PageEditorValues } from "@/app/admin/(dashboard)/page/edit/components/page-draft";
 import { pageTemplateOptions } from "@/app/admin/(dashboard)/page/options";
@@ -8,7 +8,7 @@ type PageEditorFormProps = { form: UseFormReturn<PageEditorValues> };
 
 export function PageEditorForm({ form }: PageEditorFormProps) {
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <form className="lg:flex lg:gap-8">
         <div className="lg:flex-1 flex flex-col gap-3 mb-3">
           <DynamicField
@@ -35,7 +35,7 @@ export function PageEditorForm({ form }: PageEditorFormProps) {
           />
         </div>
       </form>
-    </Form>
+    </FormProvider>
   );
 }
 /**

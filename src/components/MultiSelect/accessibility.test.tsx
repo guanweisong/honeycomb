@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MultiSelect } from "@/components/MultiSelect/index";
-it("names real filter checkboxes, disables unavailable values, and toggles once per click", async () => {
+it("uses the official checked CommandItem without nested interactive controls, and toggles once", async () => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -34,18 +34,29 @@ it("names real filter checkboxes, disables unavailable values, and toggles once 
       ),
     );
     await act(async () => container.querySelector("button")?.click());
-    const checkbox = document.body.querySelector<HTMLButtonElement>(
-      '[role="checkbox"][aria-label="二"]',
+    const selected = document.body.querySelector<HTMLElement>(
+      '[role="option"][data-value="one"]',
     );
-    expect(checkbox).not.toBeNull();
-    await act(async () => checkbox?.click());
-    expect(onChange.mock.calls).toEqual([[["one", "two"]]]);
-    const disabled = document.body.querySelector<HTMLButtonElement>(
-      '[role="checkbox"][aria-label="禁用"]',
+    const second = document.body.querySelector<HTMLElement>(
+      '[role="option"][data-value="two"]',
     );
-    expect(disabled?.disabled).toBe(true);
+    const disabled = document.body.querySelector<HTMLElement>(
+      '[role="option"][data-value="disabled"]',
+    );
+    expect(selected?.getAttribute("data-checked")).toBe("true");
+    expect(selected?.getAttribute("aria-label")).toBe("一（已选中）");
+    expect(second?.getAttribute("data-checked")).toBe("false");
+    expect(second?.getAttribute("aria-label")).toBe("二（未选中）");
+    expect(
+      document.querySelector('[role="option"] [role="checkbox"]'),
+    ).toBeNull();
+    await act(async () => selected?.click());
+    expect(onChange.mock.calls).toEqual([[[]]]);
+    await act(async () => second?.click());
+    expect(onChange.mock.calls).toEqual([[[]], [["one", "two"]]]);
+    expect(disabled?.getAttribute("aria-disabled")).toBe("true");
     await act(async () => disabled?.click());
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(2);
   } finally {
     await act(async () => root.unmount());
     container.remove();

@@ -4,7 +4,7 @@ import { renderCategoryTitleByDepth } from "@/app/admin/(dashboard)/post/edit/co
 import type { CategoryListItem as CategoryEntity } from "@/features/category/types/category.record";
 import { StatusBadge, StatusBadgeTone } from "@/components/StatusBadge";
 import { getStatusBadgeTone } from "@/components/StatusBadge/status-tone";
-import { formatAdminDateTime } from "@/lib/ui/admin-date-time";
+import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
 
 /**
  * 分类列表的表格列定义。
@@ -61,35 +61,7 @@ const categoryListTableColumns: ColumnDef<CategoryEntity>[] = [
       );
     },
   },
-  {
-    accessorKey: "createdAt",
-    header: "添加时间",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染创建时间的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      const value = row.original.createdAt;
-      return (
-        <span className="whitespace-nowrap">{formatAdminDateTime(value)}</span>
-      );
-    },
-  },
-  {
-    accessorKey: "updatedAt",
-    header: "最后更新日期",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染最后更新日期的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      const value = row.original.updatedAt;
-      return (
-        <span className="whitespace-nowrap">{formatAdminDateTime(value)}</span>
-      );
-    },
-  },
+  adminDateColumn<CategoryEntity>("createdAt", "添加时间"),
+  adminDateColumn<CategoryEntity>("updatedAt", "最后更新日期"),
 ];
 export default categoryListTableColumns;

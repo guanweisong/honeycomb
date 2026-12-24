@@ -10,16 +10,16 @@ import { DynamicForm } from "@/components/DynamicForm/index";
 const nativeForm = vi.hoisted(() => ({
   submit: undefined as (() => Promise<void>) | undefined,
 }));
-vi.mock("@/components/ui/form", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/ui/form")>();
+vi.mock("react-hook-form", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-hook-form")>();
   return {
     ...actual,
-    Form: (props: React.ComponentProps<typeof actual.Form>) => {
+    FormProvider: (props: React.ComponentProps<typeof actual.FormProvider>) => {
       if (
         React.isValidElement<{ onSubmit: () => Promise<void> }>(props.children)
       )
         nativeForm.submit = props.children.props.onSubmit;
-      return React.createElement(actual.Form, props);
+      return React.createElement(actual.FormProvider, props);
     },
   };
 });
@@ -98,7 +98,7 @@ describe("DynamicForm", () => {
             fields: [{ name: "title", type: "text" }],
             defaultValues: { title: "Draft" },
             onSubmit,
-            submitProps: { children: "保存" },
+            submitProps: { children: "保存", disabled: false },
           }),
         );
       });
@@ -115,6 +115,10 @@ describe("DynamicForm", () => {
       expect(onSubmit).toHaveBeenCalledWith({ title: "Draft" });
       expect(button.disabled).toBe(true);
       expect(button.textContent).toContain("处理中...");
+      expect(button.getAttribute("aria-busy")).toBe("true");
+      expect(
+        button.querySelector('[data-slot="spinner"][data-icon="inline-start"]'),
+      ).not.toBeNull();
       await act(async () => {
         pending.resolve();
         await submission;
@@ -166,7 +170,7 @@ describe("DynamicForm", () => {
   });
 
   it.each([true, false])(
-    "preserves explicit submitProps.disabled=%s while pending",
+    "disables during submission and restores explicit submitProps.disabled=%s afterward",
     async (disabled) => {
       const schema = z.object({ title: z.string() });
       const pending = Promise.withResolvers<void>();
@@ -188,7 +192,7 @@ describe("DynamicForm", () => {
       const button = container.querySelector<HTMLButtonElement>(
         'button[type="submit"]',
       );
-      expect(button?.disabled).toBe(disabled);
+      expect(button?.disabled).toBe(true);
       expect(button?.textContent).toContain("处理中...");
       await act(async () => {
         pending.resolve();
@@ -197,6 +201,42 @@ describe("DynamicForm", () => {
       expect(button?.disabled).toBe(disabled);
     },
   );
+
+  it("accepts only one form submission while the previous request is pending", async () => {
+    const pending = Promise.withResolvers<void>();
+    const onSubmit = vi.fn(() => pending.promise);
+    await act(async () =>
+      root.render(
+        React.createElement(DynamicForm, {
+          schema: z.object({ title: z.string() }),
+          fields: [{ name: "title", type: "text" }],
+          defaultValues: { title: "Draft" },
+          onSubmit,
+        }),
+      ),
+    );
+    // Invoke the real form handler twice, independent of button state.
+    // The second event must not start another resolver or mutation.
+    let first: Promise<void> | undefined;
+    let second: Promise<void> | undefined;
+    await act(async () => {
+      first = nativeForm.submit?.();
+      second = nativeForm.submit?.();
+    });
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')
+        ?.disabled,
+    ).toBe(true);
+    await act(async () => {
+      pending.resolve();
+      await Promise.all([first, second]);
+    });
+    expect(
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')
+        ?.disabled,
+    ).toBe(false);
+  });
 
   it("resets fields when async default values arrive", async () => {
     const schema = z.object({ title: z.string() });

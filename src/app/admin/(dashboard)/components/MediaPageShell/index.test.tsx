@@ -647,7 +647,7 @@ describe("MediaPageShell", () => {
       expect(toastMocks.success).not.toHaveBeenCalled();
       expect(toastMocks.error).not.toHaveBeenCalled();
       expect(onSelect).toHaveBeenLastCalledWith(undefined);
-      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     },
   );
 
@@ -722,7 +722,9 @@ describe("MediaPageShell", () => {
       expect(confirmDelete).toBeDefined();
       await act(async () => confirmDelete?.click());
       if (outcome !== "success")
-        expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+        expect(
+          document.body.querySelector('[role="alertdialog"]'),
+        ).not.toBeNull();
       await act(async () =>
         Array.from(container.querySelectorAll("button"))
           .find((button) => button.textContent === "confirm picker")

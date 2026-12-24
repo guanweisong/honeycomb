@@ -183,14 +183,16 @@ describe("LinkPageShell", () => {
           ),
         );
       await act(async () => confirm().click());
-      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(
+        document.body.querySelector('[role="alertdialog"]'),
+      ).not.toBeNull();
       expect(batch.disabled).toBe(false);
       await act(async () => confirm().click());
       expect(trpcMocks.mutateAsync.mock.calls).toEqual([
         [{ ids: ["link-1"] }],
         [{ ids: ["link-1"] }],
       ]);
-      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
       if (mode === "batch") expect(batch.disabled).toBe(true);
     },
   );

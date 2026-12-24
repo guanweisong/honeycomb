@@ -3,13 +3,14 @@ import type { ActionGuardFile } from "@tests/helpers/admin-action-guard-types";
 
 export const menuActionGuardMatrix: readonly ActionGuardFile[] = [
   {
-    sourcePath: "src/app/admin/(dashboard)/menu/components/MenuPageShell/index.tsx",
+    sourcePath:
+      "src/app/admin/(dashboard)/menu/components/MenuPageShell/index.tsx",
     actions: [
       {
         id: "menu.update",
         permission: Permission.menuUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           reference: "submit",
         },

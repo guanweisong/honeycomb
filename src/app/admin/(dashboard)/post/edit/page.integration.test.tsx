@@ -177,7 +177,7 @@ describe("post confirmed state in the real layout header", () => {
     await act(async () =>
       requireDefined(
         document.querySelector<HTMLButtonElement>(
-          '[role="dialog"] button[data-slot="button"]',
+          '[role="alertdialog"] button[data-slot="alert-dialog-action"]',
         ),
       ).click(),
     );

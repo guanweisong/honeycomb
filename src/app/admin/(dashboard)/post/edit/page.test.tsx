@@ -43,8 +43,11 @@ vi.mock(
     },
   }),
 );
-vi.mock("@/components/ui/form", () => ({
-  Form: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+vi.mock("react-hook-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-hook-form")>()),
+  FormProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 vi.mock("@/app/admin/(dashboard)/post/edit/components/PostTypeFields", () => ({
