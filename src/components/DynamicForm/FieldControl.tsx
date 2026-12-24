@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { cn } from "cn";
+import { Button } from "@/components/ui/button";
 import LoadingState from "@/components/LoadingState";
 import type { FieldConfig } from "@/components/DynamicForm/types";
 
@@ -120,21 +120,32 @@ export function FieldControl({
       return (
         <Popover>
           <PopoverTrigger asChild>
-            <Input
+            <Button
               {...commonProps}
-              readOnly
-              value={date ? format(date, "yyyy-MM-dd") : ""}
-              placeholder={field.placeholder}
-              className={cn(
-                "w-full cursor-pointer text-left",
-                isDisabled && "opacity-50",
-              )}
-            />
+              type="button"
+              variant="outline"
+              data-empty={!date}
+              className="w-full cursor-pointer justify-start font-normal data-[empty=true]:text-muted-foreground"
+            >
+              {date ? format(date, "yyyy-MM-dd") : "请选择时间"}
+            </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar
               mode="single"
               locale={zhCN}
+              captionLayout="dropdown"
+              navLayout="after"
+              startMonth={
+                new Date(Math.min(1800, date?.getFullYear() ?? 1800), 0)
+              }
+              endMonth={
+                new Date(Math.max(2100, date?.getFullYear() ?? 2100), 11)
+              }
+              labels={{
+                labelMonthDropdown: () => "选择月份",
+                labelYearDropdown: () => "选择年份",
+              }}
               selected={date}
               defaultMonth={date}
               onSelect={(date) => controllerField.onChange(date?.toISOString())}

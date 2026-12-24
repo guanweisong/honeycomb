@@ -87,12 +87,7 @@ export function PostSidebarFields({
 
       {type === PostType.MOVIE && (
         <>
-          <DynamicField
-            label="上映年代"
-            name="movieTime"
-            type="calendar"
-            placeholder="请选择上映时间"
-          />
+          <DynamicField label="上映年代" name="movieTime" type="calendar" />
           <PostTagField
             postId={postId ?? ""}
             title="导演"
@@ -123,12 +118,7 @@ export function PostSidebarFields({
             placeholder="请填写地址"
             multiLang
           />
-          <DynamicField
-            label="拍摄时间"
-            name="galleryTime"
-            type="calendar"
-            placeholder="请选择拍摄时间"
-          />
+          <DynamicField label="拍摄时间" name="galleryTime" type="calendar" />
           <PostTagField
             postId={postId ?? ""}
             title="照片风格"

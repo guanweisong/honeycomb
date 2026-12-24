@@ -61,7 +61,7 @@ const fieldCases: { type: FieldConfig["type"]; selector: string }[] = [
   { type: "textarea", selector: "textarea" },
   { type: "select", selector: "button[role=combobox]" },
   { type: "radio", selector: "[role=radiogroup]" },
-  { type: "calendar", selector: "input" },
+  { type: "calendar", selector: "button[aria-haspopup=dialog]" },
   { type: "richText", selector: ".tiptap[contenteditable]" },
 ];
 
