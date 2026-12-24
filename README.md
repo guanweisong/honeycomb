@@ -4,9 +4,9 @@
 
 一个基于 Next.js 16 + tRPC + Drizzle ORM 构建的现代化 Serverless 全栈 CMS 系统，实现了端到端类型安全。
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.5.0-black?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5.3-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.3.1-blue?style=flat-square&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0.3-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.1.2-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
 </div>
@@ -150,7 +150,7 @@ UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_rest_token
 CSP_REPORT_ONLY=true
 ```
 
-生产启动时会校验核心变量和已启用集成的完整性；缺失、空值或 URL/邮箱格式错误会让进程立即失败。错误信息只列出变量名和原因，不回显秘密值。`next build` 不执行生产启动校验；文章与独立页面详情的 `generateStaticParams` 会在构建时读取已发布内容 ID，因此构建环境必须配置可访问数据库的 `TURSO_URL` 和 `TURSO_TOKEN`。CI 构建使用独占本地 fixture。
+生产启动时会校验核心变量和已启用集成的完整性；缺失、空值或 URL/邮箱格式错误会让进程立即失败。错误信息只列出变量名和原因，不回显秘密值。`next build` 不执行生产启动校验；文章与独立页面详情的 `generateStaticParams` 在构建时分别读取最近更新的一条已发布记录，为中英文生成参数；无已发布记录时使用会被详情 ID 校验拒绝的占位参数。其余详情在访问时按需生成并缓存，而不是全量预渲染。构建仍须配置可访问数据库的 `TURSO_URL` 和 `TURSO_TOKEN`。CI 构建使用独占本地 fixture。
 
 R2、Turnstile、Resend、OAuth Provider 与 Upstash 是可选集成：完全不配置即关闭；一旦配置其中一项，就必须补齐同组变量。生产环境中，Upstash 缺失、超时或故障时，通用 API 代理会 fail-open 放行请求以保持可用；评论创建等具有独立限流的入口仍会 fail-closed 拒绝请求，返回 `503`。生产部署应完整配置 Upstash，以启用通用 API 限流和这些受保护的写入入口。
 
@@ -210,10 +210,10 @@ bun run build        # 构建生产版本
 bun run start        # 启动生产服务器
 
 # 代码质量
-bun run lint             # Oxlint 类型感知检查
+bun run lint             # Oxlint 类型感知检查（TSRS 后端）
 bun run lint:fix         # 自动修复可修复的 Oxlint 问题
 bun run format           # Oxfmt 格式化
-bun run check-types      # TypeScript 类型检查
+bun run check-types      # Next 路由类型生成 + TSRS 类型检查
 
 # 测试
 bun run test             # 运行测试（监听模式）

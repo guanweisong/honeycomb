@@ -22,7 +22,7 @@
 
 ### 由 Bun 显式启动项目 CLI
 
-为 Next.js、Vitest、ESLint、Prettier、Drizzle Kit、Husky、OpenSpec 和 Playwright CLI 使用 `bun run --bun` 或 `bunx --bun`；项目脚本中已经直接使用 Bun 的入口保持不变。这样可以避免包管理器选择 Node 启动 CLI。
+为 Next.js、Vitest、TSRS、Oxlint、Oxfmt、Drizzle Kit、Husky、OpenSpec 和 Playwright CLI 使用 `bun run --bun` 或 `bunx --bun`；项目脚本中已经直接使用 Bun 的入口保持不变。这样可以避免包管理器选择 Node 启动 CLI。
 
 ### 本地和 CI 固定 Bun，Vercel 单独声明 Bun runtime
 
