@@ -1,6 +1,7 @@
 // @vitest-environment node
 
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { describe, expect, it } from "vitest";
 import { sourceFile, sourceFiles } from "@tests/helpers/source-files";
 import {
@@ -23,8 +24,8 @@ function displayExports(source: ts.SourceFile): string[] {
     }
     if (
       !ts.canHaveModifiers(statement) ||
-      !ts
-        .getModifiers(statement)
+      !statement
+        .getModifiers()
         ?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
     )
       return [];
@@ -46,8 +47,8 @@ const featureCatalogs = () =>
       /\/rules\/[^/]+\.ts$/.test(path),
   );
 
-function presentationImports(path: string, source: string) {
-  return moduleDependencies(source, path).flatMap(({ specifier }) => {
+async function presentationImports(path: string, source: string) {
+  return (await moduleDependencies(source, path)).flatMap(({ specifier }) => {
     const target = localModulePath(path, specifier);
     return target &&
       (/^src\/components\//.test(target) ||
@@ -59,8 +60,8 @@ function presentationImports(path: string, source: string) {
 }
 
 describe("feature catalog and display boundaries", () => {
-  it("recognizes display declarations and named re-exports", () => {
-    const source = ts.createSourceFile(
+  it("recognizes display declarations and named re-exports", async () => {
+    const source = await parseSourceFile(
       "catalog.ts",
       [
         'export enum PostStatusName { DRAFT = "草稿" }',
@@ -68,8 +69,6 @@ describe("feature catalog and display boundaries", () => {
         'export { MenuTypeName } from "./menu";',
         'export enum PostStatus { DRAFT = "DRAFT" }',
       ].join("\n"),
-      ts.ScriptTarget.Latest,
-      true,
     );
     expect(displayExports(source)).toEqual([
       "PostStatusName",
@@ -78,20 +77,26 @@ describe("feature catalog and display boundaries", () => {
     ]);
   });
 
-  it("keeps display options out of reusable business catalogs and rules", () => {
+  it("keeps display options out of reusable business catalogs and rules", async () => {
     const files = featureCatalogs();
     expect(files.length).toBeGreaterThan(10);
     expect(
       files.filter((path) => path.includes("/rules/")).length,
     ).toBeGreaterThan(0);
     expect(
-      files.flatMap((path) =>
-        displayExports(sourceFile(path)).map((name) => `${path}: ${name}`),
-      ),
+      (
+        await Promise.all(
+          files.map(async (path) =>
+            displayExports(await sourceFile(path)).map(
+              (name) => `${path}: ${name}`,
+            ),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
-  it("prevents business contracts and operations from depending on presentation", () => {
+  it("prevents business contracts and operations from depending on presentation", async () => {
     const catalogs = featureCatalogs();
     const files = sourceFiles("src/features").filter(
       (path) =>
@@ -101,32 +106,39 @@ describe("feature catalog and display boundaries", () => {
     );
     expect(files.length).toBeGreaterThan(catalogs.length);
     expect(
-      files.flatMap((path) => presentationImports(path, sourceFile(path).text)),
+      (
+        await Promise.all(
+          files.map(
+            async (path) =>
+              await presentationImports(path, (await sourceFile(path)).text),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
-  it("rejects display enum dependencies from concrete server paths and re-exports", () => {
+  it("rejects display enum dependencies from concrete server paths and re-exports", async () => {
     const path = "src/features/post/server/post-commands.ts";
     expect(
-      presentationImports(
+      await presentationImports(
         path,
         'import { PostStatusName } from "../types/post.status-name";',
       ),
     ).toHaveLength(1);
     expect(
-      presentationImports(
+      await presentationImports(
         path,
         'export { Align } from "../types/post-info.align.ts";',
       ),
     ).toHaveLength(1);
     expect(
-      presentationImports(
+      await presentationImports(
         path,
         'import { PageStatusName } from "@/features/page/types/page.status-name.ts";',
       ),
     ).toHaveLength(1);
     expect(
-      presentationImports(
+      await presentationImports(
         path,
         'import { PostStatus } from "../types/post.status";',
       ),

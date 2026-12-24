@@ -84,7 +84,7 @@
 
 ### 环境要求
 
-- Bun 1.4.4（项目运行时与包管理器版本；与 `packageManager` 和 CI 一致）
+- Bun 1.5.0（本地运行时与包管理器版本；与 `packageManager` 和 CI 一致。Vercel Functions 暂用其支持的 Bun 1.4.x）
 - Turso 账号
 - Cloudflare 账号（可选，用于 R2 和 Turnstile）
 - Resend 账号（可选，用于邮件服务）

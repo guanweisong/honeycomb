@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from "node:fs";
 import tailwindcss from "@tailwindcss/postcss";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import postcss from "postcss";
 import { beforeAll, describe, expect, it } from "vitest";
 const css = postcss.parse(readFileSync("src/app/styles/globals.css", "utf8"));
@@ -43,11 +44,9 @@ describe("compiled UI animation contract", () => {
     for (const file of readdirSync("src/components/ui").filter((file) =>
       file.endsWith(".tsx"),
     )) {
-      const source = ts.createSourceFile(
+      const source = await parseSourceFile(
         file,
         readFileSync(`src/components/ui/${file}`, "utf8"),
-        ts.ScriptTarget.Latest,
-        true,
         ts.ScriptKind.TSX,
       );
       function visit(node: ts.Node) {
@@ -57,7 +56,7 @@ describe("compiled UI animation contract", () => {
               candidates.add(candidate);
           }
         }
-        ts.forEachChild(node, visit);
+        node.forEachChild(visit);
       }
       visit(source);
     }

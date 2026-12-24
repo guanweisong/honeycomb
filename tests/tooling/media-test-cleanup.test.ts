@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
 import { sourceFile } from "@tests/helpers/source-files";
 
-it("closes the competing media test client even if pending deletion rejects", () => {
-  const file = sourceFile(
+it("closes the competing media test client even if pending deletion rejects", async () => {
+  const file = await sourceFile(
     "src/features/media/server/registration.integration.test.ts",
   );
   const protectedCloses: ts.TryStatement[] = [];
@@ -15,7 +15,7 @@ it("closes the competing media test client even if pending deletion rejects", ()
       !node.finallyBlock.getText().includes("await deletion;")
     )
       protectedCloses.push(node);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(file);
   expect(protectedCloses).toHaveLength(1);

@@ -1,6 +1,7 @@
 // @vitest-environment node
 
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { typeMemberName } from "@tests/helpers/typescript-source";
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PublicCommentBaseSchema } from "@/features/comment/schemas/comment.public.schema";
@@ -34,8 +35,8 @@ describe("唯一事实源架构门禁", () => {
     ["src/features/tag/types/tag.insert.ts", "TagInsert"],
     ["src/features/tag/types/tag.update.ts", "TagUpdate"],
     ["src/features/comment/types/comment.insert.ts", "PublicCommentInput"],
-  ])("%s 的 %s 必须引用或推导，不重写字段", (path, name) => {
-    const declaration = sourceFile(path).statements.find(
+  ])("%s 的 %s 必须引用或推导，不重写字段", async (path, name) => {
+    const declaration = (await sourceFile(path)).statements.find(
       (node) =>
         (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) &&
         node.name.text === name,
@@ -53,22 +54,26 @@ describe("唯一事实源架构门禁", () => {
       "LinkListInput",
       "LinkListQueryInput",
     ],
-    ["src/app/admin/(dashboard)/menu/components/menu-transforms.ts", "MenuSaveItem", "MenuInput"],
+    [
+      "src/app/admin/(dashboard)/menu/components/menu-transforms.ts",
+      "MenuSaveItem",
+      "MenuInput",
+    ],
     [
       "src/features/post/server/post-translations.ts",
       "PostTranslationInput",
       "PostFields",
     ],
-  ])("%s 的 %s 引用已有权威输入", (path, name, authority) => {
-    const declaration = sourceFile(path).statements.find(
+  ])("%s 的 %s 引用已有权威输入", async (path, name, authority) => {
+    const declaration = (await sourceFile(path)).statements.find(
       (node) => ts.isTypeAliasDeclaration(node) && node.name.text === name,
     );
     expect(declaration).toBeDefined();
     expect(declaration?.getText()).toContain(authority);
   });
 
-  it("LinkRecord uses a fixed positive field projection without exposing its table", () => {
-    const file = sourceFile("src/features/link/types/link.record.ts");
+  it("LinkRecord uses a fixed positive field projection without exposing its table", async () => {
+    const file = await sourceFile("src/features/link/types/link.record.ts");
     const declarations = file.statements.filter(
       (node) =>
         ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node),
@@ -110,16 +115,16 @@ describe("唯一事实源架构门禁", () => {
     expect(
       status &&
         ts.isTypeLiteralNode(status) &&
-        status.members.map((member) => member.name?.getText(file)),
+        status.members.map((member) => typeMemberName(member)),
     ).toEqual(["status"]);
   });
 
-  it("Setting 与 Menu 写入类型由 Feature schema 推导", () => {
+  it("Setting 与 Menu 写入类型由 Feature schema 推导", async () => {
     for (const path of [
       "src/features/setting/types/setting.patch.ts",
       "src/features/menu/types/menu.write.ts",
     ]) {
-      const handwrittenWriteTypes = sourceFile(path).statements.filter(
+      const handwrittenWriteTypes = (await sourceFile(path)).statements.filter(
         (node) =>
           ts.isTypeAliasDeclaration(node) &&
           ["SettingUpdate", "MenuInput"].includes(node.name.text) &&
@@ -134,9 +139,9 @@ describe("唯一事实源架构门禁", () => {
     }
   });
 
-  it("MenuItem 不允许任意字符串索引扩张读模型", () => {
-    const declaration = sourceFile(
-      "src/features/menu/types/menu.list.ts",
+  it("MenuItem 不允许任意字符串索引扩张读模型", async () => {
+    const declaration = (
+      await sourceFile("src/features/menu/types/menu.list.ts")
     ).statements.find(
       (node) =>
         ts.isInterfaceDeclaration(node) && node.name.text === "MenuItem",
@@ -149,17 +154,17 @@ describe("唯一事实源架构门禁", () => {
     }
   });
 
-  it("评论写用例只依赖统一的 invalidate(plan) 端口", () => {
-    const file = sourceFile(
-      "src/features/comment/server/comment-commands.ts",
+  it("评论写用例只依赖统一的 invalidate(plan) 端口", async () => {
+    const file = (
+      await sourceFile("src/features/comment/server/comment-commands.ts")
     ).getFullText();
     expect(file).not.toMatch(/invalidateContent|invalidateAll/);
     expect(file).toMatch(/invalidator\.invalidate\(/);
   });
 
-  it("评论读写适配共享单个记录映射", () => {
+  it("评论读写适配共享单个记录映射", async () => {
     for (const kind of ["query", "command"]) {
-      const file = sourceFile(
+      const file = await sourceFile(
         `src/features/comment/server/comment-${kind}-repository.ts`,
       );
       expect(
@@ -174,8 +179,8 @@ describe("唯一事实源架构门禁", () => {
     }
   });
 
-  it("评论通知适配不重写完整评论字段映射", () => {
-    const file = sourceFile(
+  it("评论通知适配不重写完整评论字段映射", async () => {
+    const file = await sourceFile(
       "src/features/comment/server/comment-notification-repository.ts",
     );
     const violations: string[] = [];
@@ -191,20 +196,20 @@ describe("唯一事实源架构门禁", () => {
         )
           violations.push(node.getText());
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     }
     visit(file);
     expect(violations).toEqual([]);
   });
 
-  it("文章列表消费者不再次定义结果字段", () => {
+  it("文章列表消费者不再次定义结果字段", async () => {
     for (const path of [
       "src/app/(blog)/components/features/post/public/use-post-list.ts",
       "src/app/(blog)/components/features/post/public/components/PostList/index.tsx",
     ]) {
       expect(
-        sourceFile(path)
-          .statements.filter(
+        (await sourceFile(path)).statements
+          .filter(
             (node) =>
               ts.isTypeAliasDeclaration(node) &&
               node.name.text === "PostIndexOutput",
@@ -228,8 +233,8 @@ describe("唯一事实源架构门禁", () => {
       'PageProps<"/[locale]/archives/[id]">',
     ],
     ["src/app/admin/login/page.tsx", 'PageProps<"/admin/login">'],
-  ])("%s 页面入口使用 Next.js 路由类型", (path, expectedType) => {
-    const file = sourceFile(path);
+  ])("%s 页面入口使用 Next.js 路由类型", async (path, expectedType) => {
+    const file = await sourceFile(path);
     const page = file.statements.find(
       (node) =>
         ts.isFunctionDeclaration(node) &&
@@ -243,13 +248,13 @@ describe("唯一事实源架构门禁", () => {
     }
   });
 
-  it("博客元数据生成器使用 Next.js 路由类型", () => {
+  it("博客元数据生成器使用 Next.js 路由类型", async () => {
     for (const path of [
       "src/app/(blog)/[locale]/pages/[id]/page.tsx",
       "src/app/(blog)/[locale]/list/[...slug]/page.tsx",
       "src/app/(blog)/[locale]/archives/[id]/page.tsx",
     ]) {
-      const aliases = sourceFile(path).statements.filter(
+      const aliases = (await sourceFile(path)).statements.filter(
         (node) =>
           ts.isTypeAliasDeclaration(node) &&
           node.name.text === "GenerateMetadataProps",
@@ -258,13 +263,15 @@ describe("唯一事实源架构门禁", () => {
         aliases.map((node) => node.getText()),
         path,
       ).toEqual([]);
-      expect(sourceFile(path).getFullText(), path).toMatch(/PageProps<"\//);
+      expect((await sourceFile(path)).getFullText(), path).toMatch(
+        /PageProps<"\//,
+      );
     }
   });
 
-  it("动态博客布局使用 Next.js LayoutProps", () => {
+  it("动态博客布局使用 Next.js LayoutProps", async () => {
     const path = "src/app/(blog)/[locale]/layout.tsx";
-    const file = sourceFile(path);
+    const file = await sourceFile(path);
     const layout = file.statements.find(
       (node) =>
         ts.isFunctionDeclaration(node) &&
@@ -280,8 +287,8 @@ describe("唯一事实源架构门禁", () => {
     }
   });
 
-  it("后台公共交互参数只维护一份反馈字段", () => {
-    const actionState = sourceFile(
+  it("后台公共交互参数只维护一份反馈字段", async () => {
+    const actionState = await sourceFile(
       "src/app/admin/(dashboard)/lib/action-state.ts",
     );
     const runOptions = actionState.statements.find(
@@ -296,14 +303,16 @@ describe("唯一事实源架构门禁", () => {
       );
       expect(
         runOptions.members
-          .map((member) => member.name?.getText(actionState))
+          .map((member) => typeMemberName(member))
           .filter((name) =>
             ["refetch", "notifySuccess", "notifyError"].includes(name ?? ""),
           ),
       ).toEqual([]);
     }
 
-    const menuActions = sourceFile("src/app/admin/(dashboard)/menu/menu-actions.ts");
+    const menuActions = await sourceFile(
+      "src/app/admin/(dashboard)/menu/menu-actions.ts",
+    );
     const submitOptions = menuActions.statements.find(
       (node) =>
         ts.isInterfaceDeclaration(node) &&
@@ -319,8 +328,8 @@ describe("唯一事实源架构门禁", () => {
     }
   });
 
-  it("编辑器状态不依赖具体弹窗组件的 Props", () => {
-    const editor = sourceFile(
+  it("编辑器状态不依赖具体弹窗组件的 Props", async () => {
+    const editor = await sourceFile(
       "src/app/admin/(dashboard)/post/edit/components/hooks/use-post-editor.tsx",
     );
     const modalPropImports = editor.statements
@@ -332,9 +341,9 @@ describe("唯一事实源架构门禁", () => {
     expect(modalPropImports).toEqual([]);
   });
 
-  it("评论基础设施不保留旧的公开 DTO 包装器", () => {
-    const declarations = sourceFile(
-      "src/features/comment/server/comment-dto.ts",
+  it("评论基础设施不保留旧的公开 DTO 包装器", async () => {
+    const declarations = (
+      await sourceFile("src/features/comment/server/comment-dto.ts")
     ).statements.filter(
       (node) =>
         ts.isFunctionDeclaration(node) && node.name?.text === "toPublicComment",
@@ -342,19 +351,21 @@ describe("唯一事实源架构门禁", () => {
     expect(declarations.map((node) => node.getText())).toEqual([]);
   });
 
-  it("媒体上传 schema 导出语义明确的 MediaUploadFile 类型", () => {
-    const aliases = sourceFile(
-      "src/features/media/types/media.upload.ts",
+  it("媒体上传 schema 导出语义明确的 MediaUploadFile 类型", async () => {
+    const aliases = (
+      await sourceFile("src/features/media/types/media.upload.ts")
     ).statements.filter(ts.isTypeAliasDeclaration);
     expect(aliases.map((node) => node.name.text)).toContain("MediaUploadFile");
     expect(aliases.map((node) => node.name.text)).not.toContain("MediaEntity");
   });
 
-  it("后台与公开评论使用显式不同名称", () => {
-    const names = sourceFile(
-      "src/features/comment/presentation/comment-view-model.ts",
-    )
-      .statements.filter(ts.isTypeAliasDeclaration)
+  it("后台与公开评论使用显式不同名称", async () => {
+    const names = (
+      await sourceFile(
+        "src/features/comment/presentation/comment-view-model.ts",
+      )
+    ).statements
+      .filter(ts.isTypeAliasDeclaration)
       .map((node) => node.name.text);
     expect(names).toContain("AdminCommentViewModel");
     expect(names).toContain("PublicCommentViewModel");

@@ -2,10 +2,9 @@
 
 - `bun run check-types` and local PR verification use TSRS 7.1.0, which
   ports TypeScript 7.1.2. Next's default build CLI still uses the official
-  TypeScript 7.1.2 package, with its build-time checks enabled. The separate
-  official `@typescript/typescript6` package supplies the JavaScript AST
-  API used by existing architecture tests; it is not used to check or
-  build the application.
+  TypeScript 7.1.2 package, with its build-time checks enabled. Architecture
+  tests use its native asynchronous compiler API and syntax tree utilities;
+  the separate TypeScript 6 package is no longer required.
 - `bun run lint` runs Oxlint with the TSRS type-aware backend, retaining
   the five explicit `no-unsafe-*` rules, React effect and mutation rules,
   production console boundary, exact exceptions, and the migrated Next.js,
@@ -27,8 +26,9 @@
   configuration files are removed. React Email's rendering dependency still
   declares Prettier transitively; removing that would require changing the
   production mail renderer and is out of scope.
-- Keep Bun 1.4.4, Next.js, runtime behavior, production configuration, unit
-  coverage thresholds and browser tests unchanged. The CI and local hook use
+- Pin local and CI Bun to 1.5.0; keep Vercel Functions at its supported
+  1.4.x runtime. Keep Next.js, runtime behavior, production configuration,
+  unit coverage thresholds and browser tests unchanged. The CI and local hook use
   the same package lint entry point. Routine build checks are not disabled.
 
 ## Local benchmark (single comparison, 2026-12-24 UTC)

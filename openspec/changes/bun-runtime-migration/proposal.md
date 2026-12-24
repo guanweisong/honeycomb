@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- 通过 Bun 执行 Next.js、测试、质量检查及其他项目 CLI，并固定本地和 CI 使用 Bun 1.4.4。
+- 通过 Bun 执行 Next.js、测试、质量检查及其他项目 CLI，并固定本地和 CI 使用 Bun 1.5.0。
 - 移除 Node.js engine 和 CI 的 Node 安装步骤；把仍直接调用 `node` 的脚本入口改为 Bun。
 - 为 Vercel 配置 Bun runtime，并更新环境要求与原生模块运行说明。
 - 保留 Next.js、第三方依赖及源码中的 `node:*` 兼容 API，不改变应用 API 和数据库行为。

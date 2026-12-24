@@ -8,18 +8,20 @@ import { sourceFiles } from "@tests/helpers/source-files";
 
 const sourceRoot = join(process.cwd(), "src");
 
-function imports(source: string, path = "module.ts"): string[] {
+async function imports(source: string, path = "module.ts"): Promise<string[]> {
   return [
     ...new Set(
-      moduleDependencies(source, path).map(({ specifier }) => specifier),
+      (await moduleDependencies(source, path)).map(
+        ({ specifier }) => specifier,
+      ),
     ),
   ];
 }
 
 describe("架构复杂度治理", () => {
-  it("scans actual module syntax without treating comments or text as dependencies", () => {
+  it("scans actual module syntax without treating comments or text as dependencies", async () => {
     expect(
-      imports(`
+      await imports(`
       // import "@radix-ui/react-fake-comment";
       const example = 'from "@radix-ui/react-fake-string"';
       import type { T } from "@radix-ui/react-types";
@@ -130,12 +132,18 @@ describe("架构复杂度治理", () => {
     expect(manifest.main).toBeUndefined();
   });
 
-  it("Radix primitives 统一通过 radix-ui 聚合包导入", () => {
-    const violations = sourceFiles(sourceRoot).flatMap((path) =>
-      imports(readFileSync(path, "utf8"), path)
-        .filter((specifier) => /^@radix-ui\/react-/.test(specifier))
-        .map((specifier) => `${relative(process.cwd(), path)} -> ${specifier}`),
-    );
+  it("Radix primitives 统一通过 radix-ui 聚合包导入", async () => {
+    const violations = (
+      await Promise.all(
+        sourceFiles(sourceRoot).map(async (path) =>
+          (await imports(readFileSync(path, "utf8"), path))
+            .filter((specifier) => /^@radix-ui\/react-/.test(specifier))
+            .map(
+              (specifier) => `${relative(process.cwd(), path)} -> ${specifier}`,
+            ),
+        ),
+      )
+    ).flat();
 
     expect(violations).toEqual([]);
   });

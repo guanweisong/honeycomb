@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { builtinModules } from "node:module";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 
 export interface ModuleDependency {
   specifier: string;
@@ -17,20 +18,18 @@ const dependencyCache = new Map<
 const maxCachedSources = 1024;
 
 /** Include re-exports, dynamic imports and require, not only static imports. */
-export function moduleDependencies(
+export async function moduleDependencies(
   source: string,
   path = "module.ts",
-): ModuleDependency[] {
+): Promise<ModuleDependency[]> {
   const cached = dependencyCache.get(path);
   if (cached?.source === source)
     return cached.dependencies.map((dependency) => ({ ...dependency }));
 
   const result: ModuleDependency[] = [];
-  const file = ts.createSourceFile(
+  const file = await parseSourceFile(
     path,
     source,
-    ts.ScriptTarget.Latest,
-    true,
     path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   function visit(node: ts.Node) {
@@ -43,7 +42,7 @@ export function moduleDependencies(
       result.push({
         specifier: node.moduleSpecifier.text,
         typeOnly: Boolean(
-          clause?.isTypeOnly ||
+          clause?.phaseModifier === ts.SyntaxKind.TypeKeyword ||
           (!clause?.name &&
             bindings &&
             ts.isNamedImports(bindings) &&
@@ -71,7 +70,7 @@ export function moduleDependencies(
       ts.isImportEqualsDeclaration(node) &&
       ts.isExternalModuleReference(node.moduleReference) &&
       node.moduleReference.expression &&
-      ts.isStringLiteralLike(node.moduleReference.expression)
+      ts.isStringLiteralLikeNode(node.moduleReference.expression)
     ) {
       result.push({
         specifier: node.moduleReference.expression.text,
@@ -90,10 +89,10 @@ export function moduleDependencies(
           node.expression.text === "require"))
     ) {
       const argument = node.arguments[0];
-      if (argument && ts.isStringLiteralLike(argument))
+      if (argument && ts.isStringLiteralLikeNode(argument))
         result.push({ specifier: argument.text, typeOnly: false });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(file);
   dependencyCache.delete(path);
@@ -134,36 +133,36 @@ export function resolveSourceModule(
 }
 
 /** Follow runtime edges only: type imports must not contaminate browser bundles. */
-export function runtimeDependencyViolations(
+export async function runtimeDependencyViolations(
   entry: string,
-  forbidden: (path: string, source: string) => boolean,
-): string[] {
+  forbidden: (path: string, source: string) => boolean | Promise<boolean>,
+): Promise<string[]> {
   const visited = new Set<string>();
   const violations = new Set<string>();
-  function visit(path: string) {
+  async function visit(path: string) {
     if (visited.has(path)) return;
     visited.add(path);
     const source = readFileSync(path, "utf8");
-    if (path !== entry && forbidden(path, source)) {
+    if (path !== entry && (await forbidden(path, source))) {
       violations.add(`${entry} -> ${path}`);
       return;
     }
-    for (const dependency of moduleDependencies(source, path)) {
+    for (const dependency of await moduleDependencies(source, path)) {
       if (dependency.typeOnly) continue;
       const target = resolveSourceModule(path, dependency.specifier);
-      if (target) visit(target);
+      if (target) await visit(target);
     }
   }
-  visit(entry);
+  await visit(entry);
   return [...violations].sort();
 }
 
 /** Exact reviewed type edge, shared by both persistence-boundary checks. */
-export function isReviewedLinkTableTypeDependency(
+export async function isReviewedLinkTableTypeDependency(
   path: string,
   dependency: ModuleDependency,
   source: string,
-): boolean {
+): Promise<boolean> {
   const target = "src/lib/db/schema/link";
   if (
     path !== "src/features/link/types/link.record.ts" ||
@@ -173,12 +172,12 @@ export function isReviewedLinkTableTypeDependency(
     return false;
   // A matching import cannot hide a second export/import-type edge to the table.
   if (
-    moduleDependencies(source, path).filter(
+    (await moduleDependencies(source, path)).filter(
       (edge) => localModulePath(path, edge.specifier) === target,
     ).length !== 1
   )
     return false;
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const file = await parseSourceFile(path, source);
   // Only the LinkRecord declaration is public; exporting its imported table is not.
   if (file.statements.some(ts.isExportDeclaration)) return false;
   return file.statements.some((node) => {
@@ -191,7 +190,7 @@ export function isReviewedLinkTableTypeDependency(
     const clause = node.importClause;
     const bindings = clause?.namedBindings;
     if (
-      !clause?.isTypeOnly ||
+      clause?.phaseModifier !== ts.SyntaxKind.TypeKeyword ||
       clause.name ||
       !bindings ||
       !ts.isNamedImports(bindings) ||
@@ -203,35 +202,45 @@ export function isReviewedLinkTableTypeDependency(
   });
 }
 
-export function isContractForbidden(
+export async function isContractForbidden(
   path: string,
   source: string,
   includeTypeOnly = false,
 ) {
-  return (
+  if (
     /\/(?:server|admin|public|components|notifications|presentation)(?:\/|\.tsx?$)/.test(
       path,
     ) ||
-    /^src\/lib\/(?:db|trpc)\//.test(path) ||
-    moduleDependencies(source, path).some(({ specifier, typeOnly }) => {
-      // Reviewed fixed-field projection only; not a types/ or DB allowance.
-      if (
-        isReviewedLinkTableTypeDependency(path, { specifier, typeOnly }, source)
+    /^src\/lib\/(?:db|trpc)\//.test(path)
+  )
+    return true;
+  for (const { specifier, typeOnly } of await moduleDependencies(
+    source,
+    path,
+  )) {
+    // Reviewed fixed-field projection only; not a types/ or DB allowance.
+    if (
+      await isReviewedLinkTableTypeDependency(
+        path,
+        { specifier, typeOnly },
+        source,
       )
-        return false;
-      return (
-        (includeTypeOnly || !typeOnly) &&
-        (/^(?:react|next(?:\/|$)|@trpc\/|drizzle-orm|drizzle-zod|node:|bun:|@libsql\/|@aws-sdk\/|@sentry\/node|resend$|better-auth$|server-only$)/.test(
-          specifier,
+    )
+      continue;
+    if (
+      (includeTypeOnly || !typeOnly) &&
+      (/^(?:react|next(?:\/|$)|@trpc\/|drizzle-orm|drizzle-zod|node:|bun:|@libsql\/|@aws-sdk\/|@sentry\/node|resend$|better-auth$|server-only$)/.test(
+        specifier,
+      ) ||
+        builtinModules.includes(specifier) ||
+        /^(?:src\/(?:app|components)\/|src\/lib\/(?:db|trpc)\/)|\/(?:server|admin|public|notifications)(?:\/|$)|(?:\/|\.)router$/.test(
+          localModulePath(path, specifier) ?? "",
         ) ||
-          builtinModules.includes(specifier) ||
-          /^(?:src\/(?:app|components)\/|src\/lib\/(?:db|trpc)\/)|\/(?:server|admin|public|notifications)(?:\/|$)|(?:\/|\.)router$/.test(
-            localModulePath(path, specifier) ?? "",
-          ) ||
-          /(?:\/server(?:\/|$)|\/router$|^@\/lib\/(?:db|trpc)\/|^@\/components\/|\/admin\/|\/public\/)/.test(
-            specifier,
-          ))
-      );
-    })
-  );
+        /(?:\/server(?:\/|$)|\/router$|^@\/lib\/(?:db|trpc)\/|^@\/components\/|\/admin\/|\/public\/)/.test(
+          specifier,
+        ))
+    )
+      return true;
+  }
+  return false;
 }

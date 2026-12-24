@@ -201,6 +201,9 @@ describe("quality workflow", () => {
     expect(packageJson.devDependencies.oxlint).toBeDefined();
     expect(packageJson.devDependencies.tsrs).toMatch(/^7\./);
     expect(packageJson.devDependencies["oxlint-tsgolint"]).toBeUndefined();
+    expect(
+      packageJson.devDependencies["@typescript/typescript6"],
+    ).toBeUndefined();
     expect(packageJson.scripts["check-types"]).toBe(
       "bun run --bun next typegen && bun run --bun tsrs --noEmit",
     );

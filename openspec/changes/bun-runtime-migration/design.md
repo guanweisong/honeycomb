@@ -2,7 +2,7 @@
 
 仓库当前使用 Bun 安装依赖和运行部分 TypeScript 脚本，但 Next.js、测试与其他 CLI 可能由包管理器选择默认 runtime 启动；`package.json` 仍声明 Node.js engine，CI 也额外安装 Node.js。目标是让本地、CI 和 Vercel 生产进程统一使用 Bun，同时保持 Next.js 与第三方依赖的 Node 兼容接口。
 
-约束包括：保持 Next.js、依赖版本、API、数据库 schema 和 Sharp 图片处理策略不变；本地与 CI 固定 Bun 1.4.4；Vercel 配置使用其支持的 Bun 主版本范围。项目已有 `node:*` 导入、`@types/node`、Next.js `nodejs` 标识和 Vitest `node` 环境，它们描述兼容接口或框架环境，不代表启动 Node 进程。
+约束包括：保持 Next.js、依赖版本、API、数据库 schema 和 Sharp 图片处理策略不变；本地与 CI 固定 Bun 1.5.0；Vercel Functions 暂时保留其支持的 Bun 1.4.x 次版本范围。项目已有 `node:*` 导入、`@types/node`、Next.js `nodejs` 标识和 Vitest `node` 环境，它们描述兼容接口或框架环境，不代表启动 Node 进程。
 
 ## Goals / Non-Goals
 
@@ -26,7 +26,7 @@
 
 ### 本地和 CI 固定 Bun，Vercel 单独声明 Bun runtime
 
-保留 `packageManager: "bun@1.4.4"` 和 CI 的 Bun 版本，删除 `engines.node` 及 `actions/setup-node`。在 `vercel.json` 设置 `bunVersion: "1.4.x"`，让 Vercel 管理 1.4 次版本线中的补丁版本，并继续使用当前安装及构建命令。
+保留 `packageManager: "bun@1.5.0"` 和 CI 的 Bun 版本，删除 `engines.node` 及 `actions/setup-node`。在 `vercel.json` 设置 `bunVersion: "1.4.x"`，让 Vercel 管理 1.4 次版本线中的补丁版本，并继续使用当前安装及构建命令。
 
 ### 保留 Node 兼容接口
 

@@ -1,6 +1,8 @@
 // @vitest-environment node
 
-import ts from "@typescript/typescript6";
+import { filterAsync } from "@tests/helpers/typescript-source";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sourceFile, sourceFiles } from "@tests/helpers/source-files";
@@ -25,23 +27,31 @@ function isEnumModule(file: ts.SourceFile): boolean {
   return file.statements.length === 1 && !!first && ts.isEnumDeclaration(first);
 }
 
-function isRuntimeCatalog(path: string): boolean {
+async function isRuntimeCatalog(path: string): Promise<boolean> {
   return (
     runtimeCatalogs.has(relative(featuresRoot, path)) ||
-    isEnumModule(sourceFile(path))
+    isEnumModule(await sourceFile(path))
   );
 }
 
-function schemaTypeViolations(path: string, source: string): string[] {
-  return moduleDependencies(source, path).flatMap(({ specifier }) => {
-    const target = resolveSourceModule(path, specifier);
-    if (!target) return [];
-    const absolute = resolve(target);
-    if (!/^[^/]+\/types\//.test(relative(featuresRoot, absolute))) return [];
-    return isDisplayContract(target) || !isRuntimeCatalog(absolute)
-      ? [`${relative(featuresRoot, path)} -> ${specifier}`]
-      : [];
-  });
+async function schemaTypeViolations(
+  path: string,
+  source: string,
+): Promise<string[]> {
+  return (
+    await Promise.all(
+      (await moduleDependencies(source, path)).map(async ({ specifier }) => {
+        const target = resolveSourceModule(path, specifier);
+        if (!target) return [];
+        const absolute = resolve(target);
+        if (!/^[^/]+\/types\//.test(relative(featuresRoot, absolute)))
+          return [];
+        return isDisplayContract(target) || !(await isRuntimeCatalog(absolute))
+          ? [`${relative(featuresRoot, path)} -> ${specifier}`]
+          : [];
+      }),
+    )
+  ).flat();
 }
 
 function exportedTypes(file: ts.SourceFile): string[] {
@@ -78,7 +88,7 @@ function isPureTypeStatement(node: ts.Statement): boolean {
     const clause = node.importClause;
     return (
       !!clause &&
-      (clause.isTypeOnly ||
+      (clause.phaseModifier === ts.SyntaxKind.TypeKeyword ||
         (!clause.name &&
           !!clause.namedBindings &&
           ts.isNamedImports(clause.namedBindings) &&
@@ -96,18 +106,13 @@ function isPureTypeStatement(node: ts.Statement): boolean {
   return false;
 }
 
-function parse(source: string): ts.SourceFile {
-  return ts.createSourceFile(
-    "fixture.ts",
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-  );
+async function parse(source: string): Promise<ts.SourceFile> {
+  return await parseSourceFile("fixture.ts", source);
 }
 
 describe("Feature schema/type ownership", () => {
-  it("catalog例外仅允许无导入的字面量常量，不可隐藏schema或服务端实现", () => {
-    const file = sourceFile(
+  it("catalog例外仅允许无导入的字面量常量，不可隐藏schema或服务端实现", async () => {
+    const file = await sourceFile(
       resolve(featuresRoot, "media/types/media.upload-policy.ts"),
     );
     function isLiteral(node: ts.Expression): boolean {
@@ -138,111 +143,133 @@ describe("Feature schema/type ownership", () => {
     ).toBe(true);
   });
 
-  it("新目录中的枚举模块不被误判为DTO，混合schema仍被拒绝", () => {
-    expect(isEnumModule(parse('export enum Status { READY = "READY" }'))).toBe(
-      true,
-    );
+  it("新目录中的枚举模块不被误判为DTO，混合schema仍被拒绝", async () => {
+    expect(
+      isEnumModule(await parse('export enum Status { READY = "READY" }')),
+    ).toBe(true);
     expect(
       isEnumModule(
-        parse(
+        await parse(
           'export enum Status { READY = "READY" } export const Schema = {};',
         ),
       ),
     ).toBe(false);
     expect(
-      parse('export enum Status { READY = "READY" }').statements.every(
+      (await parse('export enum Status { READY = "READY" }')).statements.every(
         isPureTypeStatement,
       ),
     ).toBe(false);
   });
 
-  it("运行时schema不导出静态类型，内部辅助类型不受影响", () => {
+  it("运行时schema不导出静态类型，内部辅助类型不受影响", async () => {
     expect(schemaPaths.length).toBeGreaterThan(0);
     expect(
       schemaPaths.filter((path) => path.includes("/schemas/")).length,
     ).toBeGreaterThan(0);
     expect(
-      schemaPaths.flatMap((path) =>
-        exportedTypes(sourceFile(path)).map(
-          (name) => `${relative(featuresRoot, path)}:${name}`,
-        ),
-      ),
+      (
+        await Promise.all(
+          schemaPaths.map(async (path) =>
+            exportedTypes(await sourceFile(path)).map(
+              (name) => `${relative(featuresRoot, path)}:${name}`,
+            ),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
-  it("types中的DTO文件仅包含类型声明和显式type-only依赖", () => {
+  it("types中的DTO文件仅包含类型声明和显式type-only依赖", async () => {
     expect(typePaths.length).toBeGreaterThan(0);
     expect(
-      typePaths
-        .filter((path) => !isRuntimeCatalog(path))
-        .flatMap((path) =>
-          sourceFile(path)
-            .statements.filter((node) => !isPureTypeStatement(node))
-            .map((node) => `${relative(featuresRoot, path)}:${node.getText()}`),
-        ),
+      (
+        await Promise.all(
+          (
+            await filterAsync(
+              typePaths,
+              async (path) => !(await isRuntimeCatalog(path)),
+            )
+          ).map(async (path) =>
+            (await sourceFile(path)).statements
+              .filter((node) => !isPureTypeStatement(node))
+              .map(
+                (node) => `${relative(featuresRoot, path)}:${node.getText()}`,
+              ),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
-  it("schema可以引用中立枚举和catalog，但不能反向依赖派生类型或展示枚举", () => {
+  it("schema可以引用中立枚举和catalog，但不能反向依赖派生类型或展示枚举", async () => {
     expect(
-      schemaPaths.flatMap((path) =>
-        schemaTypeViolations(path, sourceFile(path).text),
-      ),
+      (
+        await Promise.all(
+          schemaPaths.map(
+            async (path) =>
+              await schemaTypeViolations(path, (await sourceFile(path)).text),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
-  it("拒绝跨模块 DTO、展示枚举和显式扩展名依赖", () => {
+  it("拒绝跨模块 DTO、展示枚举和显式扩展名依赖", async () => {
     const path = resolve(featuresRoot, "post/schemas/post.insert.schema.ts");
     expect(
-      schemaTypeViolations(
+      await schemaTypeViolations(
         path,
         'import type { UserRecord } from "@/features/user/types/user.record";',
       ),
     ).toHaveLength(1);
     expect(
-      schemaTypeViolations(
+      await schemaTypeViolations(
         path,
         'import { PageStatusName } from "@/features/page/types/page.status-name.ts";',
       ),
     ).toHaveLength(1);
     expect(
-      schemaTypeViolations(
+      await schemaTypeViolations(
         path,
         'import { PageStatus } from "@/features/page/types/page.status.ts";',
       ),
     ).toEqual([]);
   });
 
-  it("门禁识别声明及转导出，允许schema内部辅助类型", () => {
+  it("门禁识别声明及转导出，允许schema内部辅助类型", async () => {
     expect(
-      exportedTypes(parse("type Internal = string; export const Schema = {};")),
+      exportedTypes(
+        await parse("type Internal = string; export const Schema = {};"),
+      ),
     ).toEqual([]);
     expect(
       exportedTypes(
-        parse("export type Output = string; export interface Input {}"),
+        await parse("export type Output = string; export interface Input {}"),
       ),
     ).toEqual(["Output", "Input"]);
     expect(
-      exportedTypes(parse('export type { Output } from "./types";')),
+      exportedTypes(await parse('export type { Output } from "./types";')),
     ).toHaveLength(1);
     expect(
       exportedTypes(
-        parse("type Output = string; export { Output as Renamed };"),
+        await parse("type Output = string; export { Output as Renamed };"),
       ),
     ).toEqual(["Renamed"]);
     expect(
-      exportedTypes(parse('export { type Output } from "./types";')),
+      exportedTypes(await parse('export { type Output } from "./types";')),
     ).toEqual(["Output"]);
   });
 
-  it("门禁拒绝types中的运行时schema和隐式值依赖", () => {
+  it("门禁拒绝types中的运行时schema和隐式值依赖", async () => {
     expect(
-      parse(
-        'import type { z } from "zod"; export type Output = string;',
+      (
+        await parse(
+          'import type { z } from "zod"; export type Output = string;',
+        )
       ).statements.every(isPureTypeStatement),
     ).toBe(true);
     expect(
-      parse('import { type z } from "zod";').statements.every(
+      (await parse('import { type z } from "zod";')).statements.every(
         isPureTypeStatement,
       ),
     ).toBe(true);
@@ -252,9 +279,10 @@ describe("Feature schema/type ownership", () => {
       "export const Schema = {};",
       'export { Schema } from "./schema";',
     ]) {
-      expect(parse(source).statements.every(isPureTypeStatement), source).toBe(
-        false,
-      );
+      expect(
+        (await parse(source)).statements.every(isPureTypeStatement),
+        source,
+      ).toBe(false);
     }
   });
 });

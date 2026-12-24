@@ -11,13 +11,13 @@ import { describe, expect, it } from "vitest";
 import { sourceFile, sourceFiles } from "@tests/helpers/source-files";
 
 describe("sourceFiles", () => {
-  it("parses a TypeScript source file from disk", () => {
+  it("parses a TypeScript source file from disk", async () => {
     const directory = mkdtempSync(join(tmpdir(), "honeycomb-source-file-"));
     try {
       const path = join(directory, "module.ts");
       writeFileSync(path, "export const value = 1;\n");
 
-      expect(sourceFile(path).statements).toHaveLength(1);
+      expect((await sourceFile(path)).statements).toHaveLength(1);
     } finally {
       rmSync(directory, { recursive: true });
     }

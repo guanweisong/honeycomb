@@ -1,6 +1,7 @@
 // @vitest-environment node
 
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { sourceFile } from "@tests/helpers/source-files";
@@ -10,7 +11,7 @@ function enumNames(file: ts.SourceFile) {
   const names: string[] = [];
   function visit(node: ts.Node) {
     if (ts.isEnumDeclaration(node)) names.push(node.name.text);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(file);
   return names;
@@ -29,7 +30,7 @@ describe("feature responsibility folders", () => {
   const features = featureInventory("src/features");
   const files = features.flatMap(({ files }) => files);
 
-  it("does not restore flat contract/server entries or compatibility barrels", () => {
+  it("does not restore flat contract/server entries or compatibility barrels", async () => {
     expect(features.length).toBeGreaterThan(0);
     for (const { name } of features)
       for (const entry of [
@@ -56,13 +57,17 @@ describe("feature responsibility folders", () => {
     ).toBeGreaterThan(0);
     expect(contracts.filter((path) => path.endsWith("/index.ts"))).toEqual([]);
     expect(
-      contracts.flatMap((path) =>
-        sourceFile(path)
-          .statements.filter(
-            (node) => ts.isExportDeclaration(node) && node.moduleSpecifier,
-          )
-          .map(() => path),
-      ),
+      (
+        await Promise.all(
+          contracts.map(async (path) =>
+            (await sourceFile(path)).statements
+              .filter(
+                (node) => ts.isExportDeclaration(node) && node.moduleSpecifier,
+              )
+              .map(() => path),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
 
     const featureUi = files.filter((path) => {
@@ -72,27 +77,39 @@ describe("feature responsibility folders", () => {
         (path.endsWith(".tsx") && !path.includes("/notifications/"))
       )
         return true;
-      return /^\s*["']use client["']/m.test(readFileSync(path, "utf8")) ||
+      return (
+        /^\s*["']use client["']/m.test(readFileSync(path, "utf8")) ||
         /from\s+["'](?:react|next\/navigation|@tanstack\/react-query|@trpc\/react-query|@\/lib\/trpc\/client(?:\/trpc)?)["']/.test(
           readFileSync(path, "utf8"),
-        );
+        )
+      );
     });
     expect(featureUi).toEqual([]);
   });
 
-  it("keeps every feature enum in its own types file", () => {
+  it("keeps every feature enum in its own types file", async () => {
     expect(
-      files.flatMap((path) => enumNames(sourceFile(path))).length,
+      (
+        await Promise.all(
+          files.map(async (path) => enumNames(await sourceFile(path))),
+        )
+      ).flat().length,
     ).toBeGreaterThan(0);
     expect(
-      files.flatMap((path) => enumViolations(path, sourceFile(path))),
+      (
+        await Promise.all(
+          files.map(async (path) =>
+            enumViolations(path, await sourceFile(path)),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
-  it("rejects enums hidden in UI files or combined in one types file", () => {
-    const parse = (text: string) =>
-      ts.createSourceFile("fixture.ts", text, ts.ScriptTarget.Latest, true);
-    const one = parse('export enum State { READY = "READY" }');
+  it("rejects enums hidden in UI files or combined in one types file", async () => {
+    const parse = async (text: string) =>
+      await parseSourceFile("fixture.ts", text);
+    const one = await parse('export enum State { READY = "READY" }');
     expect(
       enumViolations("src/features/future/types/future.state.ts", one),
     ).toEqual([]);
@@ -102,7 +119,7 @@ describe("feature responsibility folders", () => {
     expect(
       enumViolations(
         "src/features/future/types/enums.ts",
-        parse("enum A { X } enum B { Y }"),
+        await parse("enum A { X } enum B { Y }"),
       ),
     ).toHaveLength(1);
   });

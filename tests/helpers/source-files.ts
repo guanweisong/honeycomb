@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 
 export interface SourceFileOptions {
   exclude?: (path: string) => boolean;
@@ -8,13 +9,8 @@ export interface SourceFileOptions {
 }
 
 /** Parses a TypeScript source file from disk for structural assertions. */
-export function sourceFile(path: string): ts.SourceFile {
-  return ts.createSourceFile(
-    path,
-    readFileSync(path, "utf8"),
-    ts.ScriptTarget.Latest,
-    true,
-  );
+export async function sourceFile(path: string): Promise<ts.SourceFile> {
+  return await parseSourceFile(path, readFileSync(path, "utf8"));
 }
 
 /** Stable filesystem enumeration; do not follow directory symlinks. */

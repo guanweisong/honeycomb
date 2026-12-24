@@ -3,7 +3,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { describe, expect, it, vi } from "vitest";
 import { requireDefined } from "@tests/helpers/require-defined";
 import {
@@ -11,38 +12,33 @@ import {
   runtimeDependencyViolations,
 } from "@tests/helpers/architecture-imports";
 
-vi.mock("@typescript/typescript6", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@typescript/typescript6")>();
-  return {
-    ...actual,
-    default: {
-      ...actual,
-      createSourceFile: vi.fn(actual.createSourceFile),
-    },
-  };
+vi.mock("@tests/helpers/typescript-source", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@tests/helpers/typescript-source")>();
+  return { ...actual, parseSourceFile: vi.fn(actual.parseSourceFile) };
 });
 
 describe("dependency scan reuse", () => {
-  it("parses unchanged source once without sharing mutable results", () => {
+  it("parses unchanged source once without sharing mutable results", async () => {
     const source = 'import { value } from "./shared";';
-    const parses = vi.mocked(ts.createSourceFile);
+    const parses = vi.mocked(parseSourceFile);
     parses.mockClear();
-    const first = moduleDependencies(source, "reuse.ts");
+    const first = await moduleDependencies(source, "reuse.ts");
     expect(first).toEqual([{ specifier: "./shared", typeOnly: false }]);
     requireDefined(first[0]).specifier = "./mutated";
     first.push({ specifier: "./extra", typeOnly: true });
-    expect(moduleDependencies(source, "reuse.ts")).toEqual([
+    expect(await moduleDependencies(source, "reuse.ts")).toEqual([
       { specifier: "./shared", typeOnly: false },
     ]);
     expect(parses).toHaveBeenCalledTimes(1);
   });
 
-  it("reparses changes at the same path and retains import order and kinds", () => {
-    expect(moduleDependencies('import "./before";', "changed.ts")).toEqual([
-      { specifier: "./before", typeOnly: false },
-    ]);
+  it("reparses changes at the same path and retains import order and kinds", async () => {
     expect(
-      moduleDependencies(
+      await moduleDependencies('import "./before";', "changed.ts"),
+    ).toEqual([{ specifier: "./before", typeOnly: false }]);
+    expect(
+      await moduleDependencies(
         [
           'import type { T } from "./types";',
           'export { value } from "./after";',
@@ -59,51 +55,51 @@ describe("dependency scan reuse", () => {
     ]);
   });
 
-  it("does not reuse a parse across different file kinds", () => {
+  it("does not reuse a parse across different file kinds", async () => {
     const source = "const view = <View />;";
-    const parses = vi.mocked(ts.createSourceFile);
+    const parses = vi.mocked(parseSourceFile);
     parses.mockClear();
-    moduleDependencies(source, "kind.ts");
-    moduleDependencies(source, "kind.tsx");
+    await moduleDependencies(source, "kind.ts");
+    await moduleDependencies(source, "kind.tsx");
     expect(parses).toHaveBeenCalledTimes(2);
-    expect(parses.mock.calls.map((call) => call[4])).toEqual([
+    expect(parses.mock.calls.map((call) => call[2])).toEqual([
       ts.ScriptKind.TS,
       ts.ScriptKind.TSX,
     ]);
   });
 
-  it("evicts old parses rather than retaining every fixture forever", () => {
+  it("evicts old parses rather than retaining every fixture forever", async () => {
     const source = 'import "./bounded";';
-    moduleDependencies(source, "evicted.ts");
+    await moduleDependencies(source, "evicted.ts");
     for (let index = 0; index < 1024; index++)
-      moduleDependencies(source, `bounded-${index}.ts`);
-    const parses = vi.mocked(ts.createSourceFile);
+      await moduleDependencies(source, `bounded-${index}.ts`);
+    const parses = vi.mocked(parseSourceFile);
     parses.mockClear();
-    expect(moduleDependencies(source, "evicted.ts")).toEqual([
+    expect(await moduleDependencies(source, "evicted.ts")).toEqual([
       { specifier: "./bounded", typeOnly: false },
     ]);
     expect(parses).toHaveBeenCalledTimes(1);
   });
 
-  it("observes dependency edits and deleted files between graph scans", () => {
+  it("observes dependency edits and deleted files between graph scans", async () => {
     const directory = mkdtempSync(join(tmpdir(), "honeycomb-dependency-scan-"));
     try {
       const entry = join(directory, "entry.ts");
       const dependency = join(directory, "dependency.ts");
       writeFileSync(entry, 'import "./dependency";');
       writeFileSync(dependency, 'import "safe:ok";');
-      const forbidden = (path: string, source: string) =>
-        moduleDependencies(source, path).some(
+      const forbidden = async (path: string, source: string) =>
+        (await moduleDependencies(source, path)).some(
           ({ specifier }) => specifier === "node:fs",
         );
-      expect(runtimeDependencyViolations(entry, forbidden)).toEqual([]);
+      expect(await runtimeDependencyViolations(entry, forbidden)).toEqual([]);
       // Same-size edits must invalidate even when timestamp precision is coarse.
       writeFileSync(dependency, 'import "node:fs";');
-      expect(runtimeDependencyViolations(entry, forbidden)).toEqual([
+      expect(await runtimeDependencyViolations(entry, forbidden)).toEqual([
         `${entry} -> ${relative(process.cwd(), dependency)}`,
       ]);
       rmSync(dependency);
-      expect(runtimeDependencyViolations(entry, forbidden)).toEqual([]);
+      expect(await runtimeDependencyViolations(entry, forbidden)).toEqual([]);
     } finally {
       rmSync(directory, { recursive: true });
     }

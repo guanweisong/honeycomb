@@ -2,7 +2,7 @@
 
 ### Requirement: 项目工具链由 Bun 执行
 
-项目 MUST 将 Bun 1.4.4 固定为本地和 CI 的 JavaScript runtime 与包管理器。项目 CLI 和自动化工作流 MUST 通过 Bun 启动，并且项目 MUST NOT 要求安装 Node.js engine 或在 CI 安装 Node.js。
+项目 MUST 将 Bun 1.5.0 固定为本地和 CI 的 JavaScript runtime 与包管理器。项目 CLI 和自动化工作流 MUST 通过 Bun 启动，并且项目 MUST NOT 要求安装 Node.js engine 或在 CI 安装 Node.js。
 
 #### Scenario: 本地执行项目命令
 
