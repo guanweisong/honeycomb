@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
   experimental: {
     // Two workers balance prerender throughput and memory on Vercel's 2-core build machine.
     cpus: 2,
+    staticGenerationMaxConcurrency: 12,
     agentUpgrade: "latest",
     globalNotFound: true,
     // Reuse visited dynamic route segments in the in-memory client router cache.
