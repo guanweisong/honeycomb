@@ -150,11 +150,17 @@ test.describe("blog search", () => {
       "000000000000000000000005",
     );
     const result = dialog.getByRole("link", { name: /可靠浏览器门禁/ });
+    const input = dialog.getByRole("searchbox");
     try {
-      await dialog.getByRole("searchbox").fill("确定性浏览器测试内容");
+      await input.fill("确定性浏览器测试内容");
+      await expect(input).toHaveValue("确定性浏览器测试内容");
       await expect(result).toBeVisible();
     } catch (error) {
-      console.log("Mobile Chinese search failure:", diagnostics.summary());
+      console.log("Mobile Chinese search failure:", {
+        ...diagnostics.summary(),
+        inputValue: await input.inputValue().catch(() => null),
+        dialogText: await dialog.innerText().catch(() => null),
+      });
       throw error;
     } finally {
       diagnostics.stop();

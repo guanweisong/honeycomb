@@ -240,6 +240,24 @@ describe("public blog search", () => {
     },
   );
 
+  it("searches from a native input event even when the value was already tracked", async () => {
+    await open();
+    await act(async () => {
+      // The browser exposed the entered text and emitted input, but React's
+      // change detection sometimes skipped it in a fresh mobile dialog.
+      input().value = "确定性浏览器测试内容";
+      input().dispatchEvent(
+        new InputEvent("input", { bubbles: true, inputType: "insertText" }),
+      );
+    });
+    await advanceTime();
+    await advanceTime(10);
+    expect(search).toHaveBeenCalledExactlyOnceWith(
+      { query: "确定性浏览器测试内容", locale: "zh" },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
   it("debounces current-language queries and displays only safe result text and localized links", async () => {
     search.mockResolvedValue([
       {

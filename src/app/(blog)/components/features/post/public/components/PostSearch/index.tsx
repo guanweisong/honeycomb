@@ -73,7 +73,7 @@ function SearchContent({ onNavigate }: { onNavigate: () => void }) {
         maxLength={100}
         placeholder={t("placeholder")}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onInput={(event) => setValue(event.currentTarget.value)}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
       />
