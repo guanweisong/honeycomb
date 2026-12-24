@@ -2,7 +2,7 @@
 
 ## 当前架构与开发入口
 
-当前修复范围和本地验证见[工程审查后续修复](../openspec/changes/fix-engineering-audit-follow-up/tasks.md)。使用 `openspec list` 查看活动变更，使用 `openspec status --change <名称>` 核对单项状态。
+早期工程审查修复范围和本地验证见[工程审查后续修复](../openspec/changes/fix-engineering-audit-follow-up/tasks.md)。使用 `openspec list` 查看活动变更，使用 `openspec status --change <名称>` 核对单项状态。
 
 较早的维护工作见[2026-10-28 精简处置台账](../openspec/changes/simplify-maintainability-audit/disposition.md)及[活动变更收尾核对](../openspec/changes/simplify-maintainability-audit/change-status.md)；它们不代表当前提交 CI 或发布完成。
 
@@ -13,6 +13,7 @@
 - [减法版历史实施与验收](reduced-architecture-results.md)：当时范围和验证证据；顶部标明后续媒体方案与冻结提交 CI。
 - [全仓审查实施账本](full-audit-implementation-ledger.json)与[实施计划](superpowers/plans/2026-10-21-full-audit-implementation.md)：74项结论的逐项处理状态。
 - [逐文件复审建议实施](skill-reaudit-implementation.md)与[51项处置账本](skill-reaudit-implementation-ledger.json)：本轮验证、边界和待测项。
+- [TS 7 与 Oxc 工具链迁移](ts7-oxc-tooling.md)：当前 TSRS、Bun、lint/format 配置及按提交记录的性能与安全验证。
 - [测试指南](../tests/README.md)：architecture、tooling、integration 分组、相邻业务测试和 E2E 命令。
 - [OpenSpec 主规格](../openspec/specs/)记录现行行为，[目录归属变更](../openspec/changes/refine-directory-ownership/proposal.md)保留当时的迁移范围与验收。
 

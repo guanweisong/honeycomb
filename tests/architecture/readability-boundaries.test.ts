@@ -9,17 +9,21 @@ import {
 } from "@tests/helpers/architecture-imports";
 
 describe("direct reading paths and contract ownership", () => {
-  it("consumers reach feature-owned contracts without a central forwarding layer", () => {
+  it("consumers reach feature-owned contracts without a central forwarding layer", async () => {
     expect(existsSync("src/features/contracts")).toBe(false);
-    const violations = sourceFiles("src").flatMap((path) =>
-      moduleDependencies(readFileSync(path, "utf8"), path)
-        .filter(({ specifier }) =>
-          localModulePath(path, specifier)?.startsWith(
-            "src/features/contracts",
-          ),
-        )
-        .map(({ specifier }) => `${path} -> ${specifier}`),
-    );
+    const violations = (
+      await Promise.all(
+        sourceFiles("src").map(async (path) =>
+          (await moduleDependencies(readFileSync(path, "utf8"), path))
+            .filter(({ specifier }) =>
+              localModulePath(path, specifier)?.startsWith(
+                "src/features/contracts",
+              ),
+            )
+            .map(({ specifier }) => `${path} -> ${specifier}`),
+        ),
+      )
+    ).flat();
     expect(violations).toEqual([]);
   });
 

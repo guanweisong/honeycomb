@@ -2,13 +2,13 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
 import { createValidFileMatcher } from "next/dist/server/lib/find-page-file";
 import { moduleDependencies } from "@tests/helpers/architecture-imports";
 import { filesInDirectory, sourceFile } from "@tests/helpers/source-files";
 
-function directives(path: string) {
-  return sourceFile(path).statements.flatMap((node) =>
+async function directives(path: string) {
+  return (await sourceFile(path)).statements.flatMap((node) =>
     ts.isExpressionStatement(node) && ts.isStringLiteral(node.expression)
       ? [node.expression.text]
       : [],
@@ -39,10 +39,7 @@ describe("component ownership", () => {
         "src/app/admin/(dashboard)/_components",
         "src/app/admin/(dashboard)/components",
       ],
-      [
-        "src/app/admin/login/_components",
-        "src/app/admin/login/components",
-      ],
+      ["src/app/admin/login/_components", "src/app/admin/login/components"],
       [
         "src/app/(blog)/components/NoData",
         "src/app/(blog)/[locale]/list/[...slug]/components/NoData/index.tsx",
@@ -68,7 +65,10 @@ describe("component ownership", () => {
         "src/features/media/components",
         "src/app/admin/(dashboard)/components/EditorMediaProvider/index.tsx",
       ],
-      ["src/features/media/shared", "src/app/admin/(dashboard)/media/components/media-query.ts"],
+      [
+        "src/features/media/shared",
+        "src/app/admin/(dashboard)/media/components/media-query.ts",
+      ],
     ] as const;
     for (const [previous, current] of moves) {
       expect(existsSync(previous), previous).toBe(false);
@@ -113,24 +113,24 @@ describe("component ownership", () => {
     expect(filesInDirectory(directory).filter(isAppRouterPage)).toEqual([]);
   });
 
-  it("preserves server-compatible cards and the explicit interactive entry", () => {
-    expect(directives("src/components/SectionCard/index.tsx")).not.toContain(
-      "use client",
-    );
-    expect(directives("src/components/MultiLangText/index.tsx")).toContain(
-      "use client",
-    );
+  it("preserves server-compatible cards and the explicit interactive entry", async () => {
     expect(
-      existsSync("src/app/admin/(dashboard)/components/features"),
-    ).toBe(false);
+      await directives("src/components/SectionCard/index.tsx"),
+    ).not.toContain("use client");
+    expect(
+      await directives("src/components/MultiLangText/index.tsx"),
+    ).toContain("use client");
+    expect(existsSync("src/app/admin/(dashboard)/components/features")).toBe(
+      false,
+    );
     for (const owner of ["category", "media", "page", "post"])
-      expect(
-        existsSync(`src/app/admin/(dashboard)/components/${owner}`),
-      ).toBe(false);
+      expect(existsSync(`src/app/admin/(dashboard)/components/${owner}`)).toBe(
+        false,
+      );
     const provider =
       "src/app/admin/(dashboard)/components/EditorMediaProvider/index.tsx";
     expect(
-      moduleDependencies(readFileSync(provider, "utf8"), provider),
+      await moduleDependencies(readFileSync(provider, "utf8"), provider),
     ).toContainEqual({
       specifier: "@/components/Editor/media-picker",
       typeOnly: false,
@@ -139,9 +139,12 @@ describe("component ownership", () => {
 
   it.each(["post", "page"])(
     "keeps %s publication display in app and tied to its own state contract",
-    (feature) => {
+    async (feature) => {
       const path = `src/app/admin/(dashboard)/${feature}/list/components/publication-status-tone.ts`;
-      const dependencies = moduleDependencies(readFileSync(path, "utf8"), path);
+      const dependencies = await moduleDependencies(
+        readFileSync(path, "utf8"),
+        path,
+      );
       expect(dependencies).toContainEqual({
         specifier: `@/features/${feature}/types/${feature}.status`,
         typeOnly: false,

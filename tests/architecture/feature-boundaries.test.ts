@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { filterAsync } from "@tests/helpers/typescript-source";
 import { describe, expect, it } from "vitest";
 import {
   readFileSync,
@@ -10,7 +11,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { sourceFiles } from "@tests/helpers/source-files";
 import {
   isContractForbidden,
@@ -36,26 +38,27 @@ const appUiFiles = appFiles.filter(
 );
 const routers = featureFiles.filter(isFeatureRouter);
 
-function featureUiDependencyViolations(path: string, source: string) {
-  if (!/^src\/app\/.*(?:\/components\/|\/page\.tsx$)/.test(path))
-    return [];
-  return moduleDependencies(source, path)
+async function featureUiDependencyViolations(path: string, source: string) {
+  if (!/^src\/app\/.*(?:\/components\/|\/page\.tsx$)/.test(path)) return [];
+  return (await moduleDependencies(source, path))
     .filter(
       ({ specifier }) =>
         /^drizzle-/.test(specifier) ||
         /^src\/lib\/db(?:\/|$)/.test(localModulePath(path, specifier) ?? "") ||
-        (
-          /^src\/app\/admin\/\(dashboard\)\/(?:components\/(?:EditorMediaProvider|MediaPageShell|PhotoPicker)|media\/components)\//.test(
-            path,
-          ) && specifier.includes("lib/trpc/outputs")
-        ),
+        (/^src\/app\/admin\/\(dashboard\)\/(?:components\/(?:EditorMediaProvider|MediaPageShell|PhotoPicker)|media\/components)\//.test(
+          path,
+        ) &&
+          specifier.includes("lib/trpc/outputs")),
     )
     .map(({ specifier }) => `${path} -> ${specifier}`);
 }
 
 /** Inspect values actually mounted in appRouter, not merely imported routers. */
-function composedRouters(source: string, path = "src/app/trpc/router.ts") {
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+async function composedRouters(
+  source: string,
+  path = "src/app/trpc/router.ts",
+) {
+  const file = await parseSourceFile(path, source);
   const imports = new Map<string, { specifier: string; imported: string }>();
   for (const statement of file.statements) {
     if (
@@ -65,7 +68,11 @@ function composedRouters(source: string, path = "src/app/trpc/router.ts") {
       continue;
     const clause = statement.importClause;
     const bindings = clause?.namedBindings;
-    if (clause?.isTypeOnly || !bindings || !ts.isNamedImports(bindings))
+    if (
+      clause?.phaseModifier === ts.SyntaxKind.TypeKeyword ||
+      !bindings ||
+      !ts.isNamedImports(bindings)
+    )
       continue;
     for (const binding of bindings.elements) {
       if (!binding.isTypeOnly)
@@ -118,7 +125,7 @@ function composedRouters(source: string, path = "src/app/trpc/router.ts") {
         mounted.push(target);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(file);
   if (!found || mounted.length === 0)
@@ -126,16 +133,16 @@ function composedRouters(source: string, path = "src/app/trpc/router.ts") {
   return mounted.sort();
 }
 
-function mutationBoundaryViolations(path: string, source: string) {
+async function mutationBoundaryViolations(path: string, source: string) {
   const feature = path.match(/^src\/features\/([^/]+)\//)?.[1];
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const file = await parseSourceFile(path, source);
   const operations = new Set<string>();
   for (const statement of file.statements) {
     if (
       !ts.isImportDeclaration(statement) ||
       !ts.isStringLiteral(statement.moduleSpecifier) ||
       !statement.importClause ||
-      statement.importClause.isTypeOnly
+      statement.importClause.phaseModifier === ts.SyntaxKind.TypeKeyword
     )
       continue;
     const target = localModulePath(path, statement.moduleSpecifier.text);
@@ -169,7 +176,7 @@ function mutationBoundaryViolations(path: string, source: string) {
           operations.has(child.expression.text)
         )
           callsOperation = true;
-        ts.forEachChild(child, inspect);
+        child.forEachChild(inspect);
       }
       if (handler) inspect(handler);
       if (!callsOperation)
@@ -177,7 +184,7 @@ function mutationBoundaryViolations(path: string, source: string) {
           `${path}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
         );
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(file);
   return violations;
@@ -235,26 +242,26 @@ describe("feature-owned business boundaries", () => {
     }
   });
 
-  it("mounts every discovered feature router in the actual root composition", () => {
+  it("mounts every discovered feature router in the actual root composition", async () => {
     expect(routers.length).toBeGreaterThan(0);
     expect(
-      composedRouters(readFileSync("src/app/trpc/router.ts", "utf8")),
+      await composedRouters(readFileSync("src/app/trpc/router.ts", "utf8")),
     ).toEqual(routers.toSorted());
   });
 
-  it("detects imported but unmounted routers and rejects vacuous or opaque composition", () => {
+  it("detects imported but unmounted routers and rejects vacuous or opaque composition", async () => {
     const imports = [
       'import { createTRPCRouter } from "../../lib/trpc/core";',
       'import { postRouter as posts } from "@/features/post/router";',
       'import { tagRouter } from "@/features/tag/router";',
     ].join("\n");
     expect(
-      composedRouters(
+      await composedRouters(
         `${imports} export const appRouter = createTRPCRouter({ posts });`,
       ),
     ).toEqual(["src/features/post/router.ts"]);
     expect(
-      composedRouters(
+      await composedRouters(
         `${imports} export const appRouter = createTRPCRouter({ posts, tags: tagRouter });`,
       ),
     ).toEqual(["src/features/post/router.ts", "src/features/tag/router.ts"]);
@@ -265,30 +272,34 @@ describe("feature-owned business boundaries", () => {
       `${imports} export const appRouter = createTRPCRouter({ posts: missing });`,
       `${imports} import type { userRouter } from "@/features/user/router"; export const appRouter = createTRPCRouter({ userRouter });`,
     ]) {
-      expect(() => composedRouters(source)).toThrow();
+      await expect(composedRouters(source)).rejects.toThrow();
     }
   });
 
-  it("does not recreate packages, central contracts or artificial layered directories", () => {
+  it("does not recreate packages, central contracts or artificial layered directories", async () => {
     const retired =
       /\/(?:application|domain|infrastructure|interfaces|contracts)\/|(?:-use-cases|-command-handlers|\/service)\.ts$/;
     expect(featureFiles.filter((path) => retired.test(path))).toEqual([]);
     expect(
-      routers.flatMap((path) =>
-        moduleDependencies(readFileSync(path, "utf8"), path)
-          .filter(({ specifier }) =>
-            /^src\/features\/[^/]+\/service$/.test(
-              localModulePath(path, specifier) ?? "",
-            ),
-          )
-          .map(({ specifier }) => `${path} -> ${specifier}`),
-      ),
+      (
+        await Promise.all(
+          routers.map(async (path) =>
+            (await moduleDependencies(readFileSync(path, "utf8"), path))
+              .filter(({ specifier }) =>
+                /^src\/features\/[^/]+\/service$/.test(
+                  localModulePath(path, specifier) ?? "",
+                ),
+              )
+              .map(({ specifier }) => `${path} -> ${specifier}`),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
-  it("detects a mutation bypassing its feature server operation", () => {
+  it("detects a mutation bypassing its feature server operation", async () => {
     expect(
-      mutationBoundaryViolations(
+      await mutationBoundaryViolations(
         "src/features/post/router.ts",
         [
           'import { createPost } from "./server/post-commands";',
@@ -297,7 +308,7 @@ describe("feature-owned business boundaries", () => {
       ),
     ).toEqual(["src/features/post/router.ts:2"]);
     expect(
-      mutationBoundaryViolations(
+      await mutationBoundaryViolations(
         "src/features/post/router.ts",
         [
           'import { createPost } from "./server/post-commands";',
@@ -307,12 +318,20 @@ describe("feature-owned business boundaries", () => {
     ).toEqual([]);
   });
 
-  it("keeps all mutations behind feature-owned server operations without prescribing their internal call chain", () => {
+  it("keeps all mutations behind feature-owned server operations without prescribing their internal call chain", async () => {
     expect(routers.length).toBeGreaterThan(0);
     expect(
-      routers.flatMap((path) =>
-        mutationBoundaryViolations(path, readFileSync(path, "utf8")),
-      ),
+      (
+        await Promise.all(
+          routers.map(
+            async (path) =>
+              await mutationBoundaryViolations(
+                path,
+                readFileSync(path, "utf8"),
+              ),
+          ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
@@ -331,47 +350,59 @@ describe("feature-owned business boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("shares contracts directly without importing another feature's transport or app composition", () => {
-    const violations = featureFiles.flatMap((path) =>
-      moduleDependencies(readFileSync(path, "utf8"), path).flatMap(
-        ({ specifier }) => {
-          const target = localModulePath(path, specifier);
-          return target &&
-            (/^src\/app(?:\/|$)/.test(target) ||
-              /^src\/features\/[^/]+\/(?:[^/]+\.)?router$/.test(target))
-            ? [`${path} -> ${specifier}`]
-            : [];
-        },
-      ),
-    );
+  it("shares contracts directly without importing another feature's transport or app composition", async () => {
+    const violations = (
+      await Promise.all(
+        featureFiles.map(async (path) =>
+          (await moduleDependencies(readFileSync(path, "utf8"), path)).flatMap(
+            ({ specifier }) => {
+              const target = localModulePath(path, specifier);
+              return target &&
+                (/^src\/app(?:\/|$)/.test(target) ||
+                  /^src\/features\/[^/]+\/(?:[^/]+\.)?router$/.test(target))
+                ? [`${path} -> ${specifier}`]
+                : [];
+            },
+          ),
+        ),
+      )
+    ).flat();
     expect(violations).toEqual([]);
   });
 
-  it("keeps business schemas, types, rules and catalogs independent of runtime/UI/persistence modules", () => {
+  it("keeps business schemas, types, rules and catalogs independent of runtime/UI/persistence modules", async () => {
     const contracts = featureFiles.filter(isPureContract);
     expect(contracts.filter(isAuthoritativeContract).length).toBeGreaterThan(0);
     expect(
       contracts.filter((path) => path.includes("/rules/")).length,
     ).toBeGreaterThan(0);
-    const violations = contracts.flatMap((path) => {
-      return [
-        ...(/\/(?:schemas|types|rules)\/[^/]+\.ts$/.test(path) &&
-        /\b(?:Headers|Request|Response|FormData|TRPCError)\b/.test(
-          readFileSync(path, "utf8"),
-        )
-          ? [path]
-          : []),
-        // Public contracts also cannot expose forbidden framework/ORM types.
-        ...(isContractForbidden(path, readFileSync(path, "utf8"), true)
-          ? [path]
-          : []),
-        ...runtimeDependencyViolations(path, isContractForbidden),
-      ];
-    });
+    const violations = (
+      await Promise.all(
+        contracts.map(async (path) => {
+          return [
+            ...(/\/(?:schemas|types|rules)\/[^/]+\.ts$/.test(path) &&
+            /\b(?:Headers|Request|Response|FormData|TRPCError)\b/.test(
+              readFileSync(path, "utf8"),
+            )
+              ? [path]
+              : []),
+            // Public contracts also cannot expose forbidden framework/ORM types.
+            ...((await isContractForbidden(
+              path,
+              readFileSync(path, "utf8"),
+              true,
+            ))
+              ? [path]
+              : []),
+            ...(await runtimeDependencyViolations(path, isContractForbidden)),
+          ];
+        }),
+      )
+    ).flat();
     expect(violations).toEqual([]);
   });
 
-  it("detects providers, runtime operations and wildcard business exports hidden in data contracts", () => {
+  it("detects providers, runtime operations and wildcard business exports hidden in data contracts", async () => {
     const source = [
       'export { CurrentUserProvider } from "@/app/admin/(dashboard)/providers/use-current-user";',
       'export { getCurrentUser } from "./server/user-queries";',
@@ -380,11 +411,15 @@ describe("feature-owned business boundaries", () => {
       'export type { CurrentUserRecord } from "./types";',
     ].join("\n");
     expect(
-      source
-        .split("\n")
-        .filter((statement) =>
-          isContractForbidden("src/features/user/schema.ts", statement, true),
-        ),
+      await filterAsync(
+        source.split("\n"),
+        async (statement) =>
+          await isContractForbidden(
+            "src/features/user/schema.ts",
+            statement,
+            true,
+          ),
+      ),
     ).toEqual([
       'export { CurrentUserProvider } from "@/app/admin/(dashboard)/providers/use-current-user";',
       'export { getCurrentUser } from "./server/user-queries";',
@@ -399,10 +434,10 @@ describe("feature-owned business boundaries", () => {
     "./audit.router",
   ])(
     "rejects relative runtime and type-only contract edges to %s",
-    (specifier) => {
+    async (specifier) => {
       for (const prefix of ["export", "export type"])
         expect(
-          isContractForbidden(
+          await isContractForbidden(
             "src/features/user/schema.ts",
             `${prefix} { Value } from "${specifier}";`,
             true,
@@ -411,27 +446,27 @@ describe("feature-owned business boundaries", () => {
     },
   );
 
-  it("allows only the reviewed LinkRecord type-only table dependency", () => {
+  it("allows only the reviewed LinkRecord type-only table dependency", async () => {
     for (const specifier of [
       "@/lib/db/schema/link",
       "../../../lib/db/schema/link",
     ]) {
       expect(
-        isContractForbidden(
+        await isContractForbidden(
           "src/features/link/types/link.record.ts",
           `import type { link } from "${specifier}";`,
           true,
         ),
       ).toBe(false);
       expect(
-        isContractForbidden(
+        await isContractForbidden(
           "src/features/link/types/link.record.ts",
           `import { link } from "${specifier}";`,
           true,
         ),
       ).toBe(true);
       expect(
-        isContractForbidden(
+        await isContractForbidden(
           "src/features/link/types/link.insert.ts",
           `import type { link } from "${specifier}";`,
           true,
@@ -445,7 +480,7 @@ describe("feature-owned business boundaries", () => {
       "../../../lib/db/schema",
     ]) {
       expect(
-        isContractForbidden(
+        await isContractForbidden(
           "src/features/link/types/link.record.ts",
           `import type { Value } from "${target}";`,
           true,
@@ -464,9 +499,9 @@ describe("feature-owned business boundaries", () => {
     'import type { link } from "@/lib/db/schema/link"; export type { link } from "@/lib/db/schema/link";',
   ])(
     "rejects table type outlets outside the reviewed named import: %s",
-    (source) => {
+    async (source) => {
       expect(
-        isContractForbidden(
+        await isContractForbidden(
           "src/features/link/types/link.record.ts",
           source,
           true,
@@ -475,7 +510,7 @@ describe("feature-owned business boundaries", () => {
     },
   );
 
-  it("keeps the reviewed link table closure free of reverse feature dependencies", () => {
+  it("keeps the reviewed link table closure free of reverse feature dependencies", async () => {
     const pending = ["src/lib/db/schema/link.ts"];
     const visited = new Set<string>();
     const violations: string[] = [];
@@ -484,7 +519,7 @@ describe("feature-owned business boundaries", () => {
       if (!path || visited.has(path)) continue;
       visited.add(path);
       // Include type-only edges: runtime-only traversal cannot detect type cycles.
-      for (const dependency of moduleDependencies(
+      for (const dependency of await moduleDependencies(
         readFileSync(path, "utf8"),
         path,
       )) {
@@ -499,26 +534,26 @@ describe("feature-owned business boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("rejects forbidden types on public contracts without contaminating helper runtime edges", () => {
+  it("rejects forbidden types on public contracts without contaminating helper runtime edges", async () => {
     const source = 'import type { SQL } from "drizzle-orm";';
     expect(
-      isContractForbidden("src/features/example/types.ts", source, true),
+      await isContractForbidden("src/features/example/types.ts", source, true),
     ).toBe(true);
-    expect(isContractForbidden("src/features/example/helper.ts", source)).toBe(
-      false,
-    );
+    expect(
+      await isContractForbidden("src/features/example/helper.ts", source),
+    ).toBe(false);
   });
 
   it.each(["node:fs", "fs", "drizzle-orm", "react", "next/headers"])(
     "rejects a pure contract reaching %s through an ordinary helper",
-    (specifier) => {
+    async (specifier) => {
       const root = mkdtempSync(join(tmpdir(), "contract-boundary-"));
       try {
         expect(
           isPureContract("src/features/example/rules/example-rule.ts"),
         ).toBe(true);
         expect(
-          isContractForbidden(
+          await isContractForbidden(
             "src/features/example/rules/example-rule.ts",
             `import "${specifier}";`,
           ),
@@ -530,53 +565,58 @@ describe("feature-owned business boundaries", () => {
         writeFileSync(entry, 'export { value } from "../helper";');
         writeFileSync(helper, `import "${specifier}"; export const value = 1;`);
         expect(
-          runtimeDependencyViolations(entry, isContractForbidden),
+          await runtimeDependencyViolations(entry, isContractForbidden),
         ).toHaveLength(1);
 
         writeFileSync(helper, "export const value = 1;");
-        expect(runtimeDependencyViolations(entry, isContractForbidden)).toEqual(
-          [],
-        );
+        expect(
+          await runtimeDependencyViolations(entry, isContractForbidden),
+        ).toEqual([]);
 
         writeFileSync(
           helper,
           `import type { Value } from "${specifier}"; export const value = 1;`,
         );
-        expect(runtimeDependencyViolations(entry, isContractForbidden)).toEqual(
-          [],
-        );
+        expect(
+          await runtimeDependencyViolations(entry, isContractForbidden),
+        ).toEqual([]);
 
         writeFileSync(
           helper,
           `import "${specifier}"; export type Value = number;`,
         );
         writeFileSync(entry, 'export type { Value } from "../helper";');
-        expect(runtimeDependencyViolations(entry, isContractForbidden)).toEqual(
-          [],
-        );
+        expect(
+          await runtimeDependencyViolations(entry, isContractForbidden),
+        ).toEqual([]);
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
     },
   );
 
-  it("keeps all non-server feature files independent of persistence models", () => {
+  it("keeps all non-server feature files independent of persistence models", async () => {
     expect(
-      featureFiles
-        .filter((path) => !/\/server(?:\/|\.ts$)/.test(path))
-        .flatMap((path) =>
-          moduleDependencies(readFileSync(path, "utf8"), path)
-            .filter(
-              (dependency) =>
-                /lib\/db\/schema|drizzle-zod/.test(dependency.specifier) &&
-                !isReviewedLinkTableTypeDependency(
-                  path,
-                  dependency,
-                  readFileSync(path, "utf8"),
-                ),
-            )
-            .map(({ specifier }) => `${path} -> ${specifier}`),
-        ),
+      (
+        await Promise.all(
+          featureFiles
+            .filter((path) => !/\/server(?:\/|\.ts$)/.test(path))
+            .map(async (path) =>
+              (
+                await filterAsync(
+                  await moduleDependencies(readFileSync(path, "utf8"), path),
+                  async (dependency) =>
+                    /lib\/db\/schema|drizzle-zod/.test(dependency.specifier) &&
+                    !(await isReviewedLinkTableTypeDependency(
+                      path,
+                      dependency,
+                      readFileSync(path, "utf8"),
+                    )),
+                )
+              ).map(({ specifier }) => `${path} -> ${specifier}`),
+            ),
+        )
+      ).flat(),
     ).toEqual([]);
   });
 
@@ -591,10 +631,26 @@ describe("feature-owned business boundaries", () => {
       "@/lib/db/schema/post",
       true,
     ],
-    ["src/features/post/shared/server.ts", "../../../lib/db/schema/post", false],
-    ["src/app/admin/(dashboard)/post/edit/components/server.ts", "@/lib/db/schema/post", true],
-    ["src/app/admin/(dashboard)/post/edit/components/server.ts", "drizzle-orm", true],
-    ["src/app/admin/(dashboard)/media/components/media-query.ts", "@/lib/trpc/outputs", true],
+    [
+      "src/features/post/shared/server.ts",
+      "../../../lib/db/schema/post",
+      false,
+    ],
+    [
+      "src/app/admin/(dashboard)/post/edit/components/server.ts",
+      "@/lib/db/schema/post",
+      true,
+    ],
+    [
+      "src/app/admin/(dashboard)/post/edit/components/server.ts",
+      "drizzle-orm",
+      true,
+    ],
+    [
+      "src/app/admin/(dashboard)/media/components/media-query.ts",
+      "@/lib/trpc/outputs",
+      true,
+    ],
     [
       "src/app/admin/(dashboard)/media/components/MediaGrid/index.tsx",
       "@/lib/trpc/outputs",
@@ -605,8 +661,16 @@ describe("feature-owned business boundaries", () => {
       "@/features/media/types/media.record",
       false,
     ],
-    ["src/app/admin/(dashboard)/post/edit/components/server.ts", "../types", false],
-    ["src/app/(blog)/components/features/post/public/server/query.ts", "../../types", false],
+    [
+      "src/app/admin/(dashboard)/post/edit/components/server.ts",
+      "../types",
+      false,
+    ],
+    [
+      "src/app/(blog)/components/features/post/public/server/query.ts",
+      "../../types",
+      false,
+    ],
     [
       "src/features/post/server/queries.ts",
       "../../../lib/db/schema/post",
@@ -614,10 +678,10 @@ describe("feature-owned business boundaries", () => {
     ],
   ] as const)(
     "checks UI database edges from %s to %s",
-    (path, specifier, forbidden) => {
+    async (path, specifier, forbidden) => {
       for (const prefix of ["import", "import type"])
         expect(
-          featureUiDependencyViolations(
+          await featureUiDependencyViolations(
             path,
             `${prefix} { Model } from "${specifier}";`,
           ),
@@ -625,15 +689,23 @@ describe("feature-owned business boundaries", () => {
     },
   );
 
-  it("keeps app UI independent of ORM/database contracts", () => {
+  it("keeps app UI independent of ORM/database contracts", async () => {
     expect(
       appUiFiles.filter((path) =>
         path.startsWith("src/app/admin/(dashboard)/media/components"),
       ).length,
     ).toBeGreaterThan(0);
-    const violations = appUiFiles.flatMap((path) =>
-      featureUiDependencyViolations(path, readFileSync(path, "utf8")),
-    );
+    const violations = (
+      await Promise.all(
+        appUiFiles.map(
+          async (path) =>
+            await featureUiDependencyViolations(
+              path,
+              readFileSync(path, "utf8"),
+            ),
+        ),
+      )
+    ).flat();
     expect(violations).toEqual([]);
   });
 });

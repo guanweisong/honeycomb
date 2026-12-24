@@ -4,7 +4,8 @@ import { requireDefined } from "@tests/helpers/require-defined";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import * as ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -69,7 +70,7 @@ function hasGuardPolarity(
       target.end < node.pos
     )
       aliases.set(target.name.text, target.initializer);
-    ts.forEachChild(target, findAliases);
+    target.forEachChild(findAliases);
   }
   if (scope) findAliases(scope);
 
@@ -204,7 +205,7 @@ function matchesActionExpression(
               foundArgument = true;
               return;
             }
-            ts.forEachChild(child, findArgument);
+            child.forEachChild(findArgument);
           };
           findArgument(argument);
           return foundArgument;
@@ -213,7 +214,7 @@ function matchesActionExpression(
       matched = true;
       return;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(expression);
   return matched;
@@ -223,7 +224,7 @@ function getControlLabel(node: ts.Node): string {
   const text: string[] = [];
   const visit = (child: ts.Node): void => {
     if (ts.isJsxText(child)) text.push(child.text);
-    ts.forEachChild(child, visit);
+    child.forEachChild(visit);
   };
   visit(node);
   return text.join(" ").replace(/\s+/g, " ").trim();
@@ -257,7 +258,7 @@ function findMatchingControls(
         controls.push(node as ts.JsxElement | ts.JsxSelfClosingElement);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sourceFile);
   return controls;
@@ -288,23 +289,21 @@ function collectPermissionGuards(
         guardByPermission.set(value ?? permission.name.text, node.name.text);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sourceFile);
   return guardByPermission;
 }
 
-function findUnboundActionIds(
+async function findUnboundActionIds(
   sourcePath: string,
   actions: readonly ActionGuardContract[],
   transformSource: (source: string) => string = (source) => source,
-): string[] {
+): Promise<string[]> {
   const fileName = join(process.cwd(), sourcePath);
-  const sourceFile = ts.createSourceFile(
+  const sourceFile = await parseSourceFile(
     fileName,
     transformSource(readFileSync(fileName, "utf8")),
-    ts.ScriptTarget.Latest,
-    true,
     ts.ScriptKind.TSX,
   );
   const guardByPermission = collectPermissionGuards(sourceFile);
@@ -368,12 +367,10 @@ describe("admin action capability guards", () => {
     ["canDelete ? false : true", "negative", true],
   ] as const)(
     "checks logical permission implication for %s",
-    (expression, polarity, expected) => {
-      const source = ts.createSourceFile(
+    async (expression, polarity, expected) => {
+      const source = await parseSourceFile(
         "guard.ts",
         `const value = ${expression};`,
-        ts.ScriptTarget.Latest,
-        true,
       );
       const statement = source.statements[0];
       if (!statement || !ts.isVariableStatement(statement))
@@ -390,14 +387,14 @@ describe("admin action capability guards", () => {
     ["page", "src/app/admin/(dashboard)/page/list/page.tsx", "Page"],
   ])(
     "rejects removed or swapped %s navigation guards",
-    (feature, path, suffix) => {
+    async (feature, path, suffix) => {
       const actions = getActions(path);
-      const removed = findUnboundActionIds(path, actions, (source) =>
+      const removed = await findUnboundActionIds(path, actions, (source) =>
         source
           .replaceAll(`canCreate${suffix} &&`, "true &&")
           .replaceAll(`canUpdate${suffix} &&`, "true &&"),
       );
-      const swapped = findUnboundActionIds(path, actions, (source) =>
+      const swapped = await findUnboundActionIds(path, actions, (source) =>
         source
           .replaceAll(`canCreate${suffix} &&`, "swappedGuard &&")
           .replaceAll(`canUpdate${suffix} &&`, `canCreate${suffix} &&`)
@@ -407,7 +404,7 @@ describe("admin action capability guards", () => {
         expect(unbound).toContain(`${feature}-list.create`);
         expect(unbound).toContain(`${feature}-list.update`);
       }
-      const wrongHref = findUnboundActionIds(path, actions, (source) =>
+      const wrongHref = await findUnboundActionIds(path, actions, (source) =>
         source.replaceAll(`/admin/${feature}/edit`, "/admin/other/edit"),
       );
       expect(wrongHref).toContain(`${feature}-list.create`);
@@ -415,18 +412,21 @@ describe("admin action capability guards", () => {
     },
   );
 
-  it("rejects an unused permission declaration beside unconditional delete controls", () => {
+  it("rejects an unused permission declaration beside unconditional delete controls", async () => {
     expect(
-      findUnboundActionIds(postListPath, getActions(postListPath), (source) =>
-        source
-          .replace("selectableRows={canDeletePost}", "selectableRows={true}")
-          .replaceAll("{canDeletePost && (", "{true && ("),
+      await findUnboundActionIds(
+        postListPath,
+        getActions(postListPath),
+        (source) =>
+          source
+            .replace("selectableRows={canDeletePost}", "selectableRows={true}")
+            .replaceAll("{canDeletePost && (", "{true && ("),
       ),
     ).toContain("post-list.delete");
   });
 
-  it("rejects create and delete guards swapped between their actions", () => {
-    const unboundActions = findUnboundActionIds(
+  it("rejects create and delete guards swapped between their actions", async () => {
+    const unboundActions = await findUnboundActionIds(
       postListPath,
       getActions(postListPath),
       (source) =>
@@ -440,20 +440,23 @@ describe("admin action capability guards", () => {
     expect(unboundActions).toContain("post-list.delete");
   });
 
-  it("rejects a guarded dummy button beside an unconditional create action", () => {
+  it("rejects a guarded dummy button beside an unconditional create action", async () => {
     expect(
-      findUnboundActionIds(postListPath, getActions(postListPath), (source) =>
-        source
-          .replace("{canCreatePost && (", "{true && (")
-          .replace(
-            "<DataTable<PostListItemEntity, PostListQueryInput>",
-            "<>{canCreatePost && <Button />}</><DataTable<PostListItemEntity, PostListQueryInput>",
-          ),
+      await findUnboundActionIds(
+        postListPath,
+        getActions(postListPath),
+        (source) =>
+          source
+            .replace("{canCreatePost && (", "{true && (")
+            .replace(
+              "<DataTable<PostListItemEntity, PostListQueryInput>",
+              "<>{canCreatePost && <Button />}</><DataTable<PostListItemEntity, PostListQueryInput>",
+            ),
       ),
     ).toContain("post-list.create");
   });
 
-  it("rejects a positive guard used as a disabled condition", () => {
+  it("rejects a positive guard used as a disabled condition", async () => {
     const settingPath =
       "src/app/admin/(dashboard)/setting/components/SettingClient/index.tsx";
     const [settingAction] = getActions(settingPath);
@@ -467,7 +470,7 @@ describe("admin action capability guards", () => {
     };
 
     expect(
-      findUnboundActionIds(settingPath, [disabledAction], (source) =>
+      await findUnboundActionIds(settingPath, [disabledAction], (source) =>
         source.replace(
           "renderSubmitButton={canUpdateSetting}",
           "disabled={canUpdateSetting}",
@@ -476,12 +479,12 @@ describe("admin action capability guards", () => {
     ).toEqual(["setting.update"]);
   });
 
-  it("rejects one unguarded submit among matching post update controls", () => {
+  it("rejects one unguarded submit among matching post update controls", async () => {
     const editorPath =
       "src/app/admin/(dashboard)/post/edit/components/PostEditorActions/index.tsx";
 
     expect(
-      findUnboundActionIds(editorPath, getActions(editorPath), (source) =>
+      await findUnboundActionIds(editorPath, getActions(editorPath), (source) =>
         source.replace(
           "{canUpdatePost && isEdit && isPublished && (",
           "{true && isEdit && isPublished && (",
@@ -495,15 +498,18 @@ describe("admin action capability guards", () => {
     "canUpdatePost || (isEdit && (isDraft || isAwaitingAudit))",
   ])(
     "rejects a derived save guard that does not require update permission: %s",
-    (replacement) => {
+    async (replacement) => {
       const editorPath =
         "src/app/admin/(dashboard)/post/edit/components/PostEditorActions/index.tsx";
       expect(
-        findUnboundActionIds(editorPath, getActions(editorPath), (source) =>
-          source.replace(
-            "canUpdatePost && isEdit && (isDraft || isAwaitingAudit)",
-            replacement,
-          ),
+        await findUnboundActionIds(
+          editorPath,
+          getActions(editorPath),
+          (source) =>
+            source.replace(
+              "canUpdatePost && isEdit && (isDraft || isAwaitingAudit)",
+              replacement,
+            ),
         ),
       ).toContain("post-editor.update");
     },
@@ -530,14 +536,18 @@ describe("admin action capability guards", () => {
     ],
   ])(
     "rejects an alias bypass at the %s use site",
-    (_label, before, after, action) => {
+    async (_label, before, after, action) => {
       const editorPath =
         "src/app/admin/(dashboard)/post/edit/components/PostEditorActions/index.tsx";
       expect(
-        findUnboundActionIds(editorPath, getActions(editorPath), (source) => {
-          expect(source).toContain(before);
-          return source.replace(before, after);
-        }),
+        await findUnboundActionIds(
+          editorPath,
+          getActions(editorPath),
+          (source) => {
+            expect(source).toContain(before);
+            return source.replace(before, after);
+          },
+        ),
       ).toContain(action);
     },
   );
@@ -551,11 +561,11 @@ describe("admin action capability guards", () => {
     ["canCreatePage && !isEdit", "!isEdit", "page-editor.create-publish"],
   ])(
     "rejects a shared publish button bypass in its declared mode: %s",
-    (before, after, action) => {
+    async (before, after, action) => {
       const path =
         "src/app/admin/(dashboard)/page/edit/components/PageEditorActionButtons/index.tsx";
       expect(
-        findUnboundActionIds(path, getActions(path), (source) => {
+        await findUnboundActionIds(path, getActions(path), (source) => {
           expect(source).toContain(before);
           return source.replaceAll(before, after);
         }),
@@ -563,12 +573,12 @@ describe("admin action capability guards", () => {
     },
   );
 
-  it("rejects an unguarded batch delete while row delete stays guarded", () => {
+  it("rejects an unguarded batch delete while row delete stays guarded", async () => {
     const linkPath =
       "src/app/admin/(dashboard)/link/components/LinkPageShell/index.tsx";
 
     expect(
-      findUnboundActionIds(linkPath, getActions(linkPath), (source) =>
+      await findUnboundActionIds(linkPath, getActions(linkPath), (source) =>
         source.replace(
           "{canDeleteLink && (\n                <Dialog",
           "{true && (\n                <Dialog",
@@ -577,36 +587,41 @@ describe("admin action capability guards", () => {
     ).toContain("link.delete-batch");
   });
 
-  it("rejects an unguarded add-tag entry while remove-tag stays guarded", () => {
+  it("rejects an unguarded add-tag entry while remove-tag stays guarded", async () => {
     const multiTagPath =
       "src/app/admin/(dashboard)/post/edit/components/MultiTag/index.tsx";
 
     expect(
-      findUnboundActionIds(multiTagPath, getActions(multiTagPath), (source) =>
-        source.replace(
-          "{canManagePostTags && (\n        <Popover",
-          "{true && (\n        <Popover",
-        ),
+      await findUnboundActionIds(
+        multiTagPath,
+        getActions(multiTagPath),
+        (source) =>
+          source.replace(
+            "{canManagePostTags && (\n        <Popover",
+            "{true && (\n        <Popover",
+          ),
       ),
     ).toContain("post-tags.add");
   });
 
-  it("keeps relocated category actions bound to their own capability guards", () => {
+  it("keeps relocated category actions bound to their own capability guards", async () => {
     const categoryPath = "src/app/admin/(dashboard)/post/category/page.tsx";
     expect(
-      findUnboundActionIds(categoryPath, getActions(categoryPath), (source) =>
-        source.replaceAll("{canCreateCategory && (", "{true && ("),
+      await findUnboundActionIds(
+        categoryPath,
+        getActions(categoryPath),
+        (source) => source.replaceAll("{canCreateCategory && (", "{true && ("),
       ),
     ).toContain("category.create");
   });
 
-  it("rejects an unguarded post-sidebar category callback", () => {
+  it("rejects an unguarded post-sidebar category callback", async () => {
     const sidebarPath =
       "src/app/admin/(dashboard)/post/edit/components/PostSidebarFields/index.tsx";
     const actions = getActions(sidebarPath);
-    expect(findUnboundActionIds(sidebarPath, actions)).toEqual([]);
+    expect(await findUnboundActionIds(sidebarPath, actions)).toEqual([]);
     expect(
-      findUnboundActionIds(sidebarPath, actions, (source) => {
+      await findUnboundActionIds(sidebarPath, actions, (source) => {
         expect(source).toContain("{canCreateCategory && (");
         return source.replace("{canCreateCategory && (", "{true && (");
       }),
@@ -615,8 +630,8 @@ describe("admin action capability guards", () => {
 
   it.each(actionGuardMatrix)(
     "$sourcePath binds each permission to its named action",
-    ({ sourcePath, actions }) => {
-      expect(findUnboundActionIds(sourcePath, actions)).toEqual([]);
+    async ({ sourcePath, actions }) => {
+      expect(await findUnboundActionIds(sourcePath, actions)).toEqual([]);
     },
   );
 });

@@ -10,11 +10,11 @@ import {
 const read = (path: string) => readFileSync(path, "utf8");
 
 describe("shared helper ownership", () => {
-  it("derives the picker cover from media, not post", () => {
+  it("derives the picker cover from media, not post", async () => {
     const path =
       "src/app/admin/(dashboard)/post/edit/components/PhotoPickerItem/index.tsx";
     const source = read(path);
-    expect(moduleDependencies(source, path)).toContainEqual({
+    expect(await moduleDependencies(source, path)).toContainEqual({
       specifier: "@/features/media/types/media.record",
       typeOnly: true,
     });
@@ -37,24 +37,26 @@ describe("shared helper ownership", () => {
     expect(existsSync(current)).toBe(true);
   });
 
-  it("keeps category tree traversal free of database dependencies", () => {
+  it("keeps category tree traversal free of database dependencies", async () => {
     expect(existsSync("src/features/category/tree.ts")).toBe(true);
     const path = "src/features/category/tree.ts";
-    const isDatabaseRuntime = (file: string, source: string) =>
+    const isDatabaseRuntime = async (file: string, source: string) =>
       file.startsWith("src/lib/db/") ||
-      moduleDependencies(source, file).some(
+      (await moduleDependencies(source, file)).some(
         ({ specifier, typeOnly }) =>
           !typeOnly &&
           /^(?:drizzle-orm(?:\/|$)|@libsql\/|server-only$)/.test(specifier),
       );
-    expect(isDatabaseRuntime(path, read(path))).toBe(false);
-    expect(runtimeDependencyViolations(path, isDatabaseRuntime)).toEqual([]);
+    expect(await isDatabaseRuntime(path, read(path))).toBe(false);
+    expect(await runtimeDependencyViolations(path, isDatabaseRuntime)).toEqual(
+      [],
+    );
     expect(read("src/lib/db/query/query-builders.ts")).not.toContain(
       "flattenCategoryHierarchy",
     );
   });
 
-  it("uses only a type import for the MenuItem contract", () => {
+  it("uses only a type import for the MenuItem contract", async () => {
     expect(
       existsSync(
         "src/app/admin/(dashboard)/components/AdminNavigation/NavigationItem.tsx",
@@ -62,7 +64,7 @@ describe("shared helper ownership", () => {
     ).toBe(true);
     const path =
       "src/app/admin/(dashboard)/components/AdminNavigation/NavigationItem.tsx";
-    expect(moduleDependencies(read(path), path)).toContainEqual({
+    expect(await moduleDependencies(read(path), path)).toContainEqual({
       specifier: "@/app/admin/(dashboard)/components/AdminNavigation/index",
       typeOnly: true,
     });

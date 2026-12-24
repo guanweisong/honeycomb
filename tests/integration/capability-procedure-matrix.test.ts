@@ -2,7 +2,8 @@ import { requireDefined } from "@tests/helpers/require-defined";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import * as ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -63,15 +64,13 @@ interface RouterRegistration {
   localSymbol: string;
 }
 
-function extractCapabilityProcedureMatrix(
+async function extractCapabilityProcedureMatrix(
   routerSources: readonly RouterSource[],
   appRouterSource: string,
-): readonly [string, PermissionValue][] {
-  const appSourceFile = ts.createSourceFile(
+): Promise<readonly [string, PermissionValue][]> {
+  const appSourceFile = await parseSourceFile(
     "app-router.ts",
     appRouterSource,
-    ts.ScriptTarget.Latest,
-    true,
     ts.ScriptKind.TS,
   );
   const routerImports = readRouterImports(appSourceFile);
@@ -89,11 +88,9 @@ function extractCapabilityProcedureMatrix(
   const entries: [string, PermissionValue][] = [];
 
   for (const routerSource of routerSources) {
-    const sourceFile = ts.createSourceFile(
+    const sourceFile = await parseSourceFile(
       routerSource.fileName,
       routerSource.source,
-      ts.ScriptTarget.Latest,
-      true,
       ts.ScriptKind.TS,
     );
     const routerDeclaration = findRouterDeclaration(
@@ -167,7 +164,7 @@ function findRouterDeclaration(
       }
       declarations.push({ exportSymbol: node.name.text, routerObject });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(sourceFile);
@@ -194,7 +191,7 @@ function findAllPermissionProcedureCalls(
     ) {
       calls.push(node);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sourceFile);
   return calls;
@@ -461,7 +458,7 @@ describe("capability procedure matrix", () => {
     ).toEqual(new Set(ALL_PERMISSIONS));
   });
 
-  it("matches direct capability declarations in every real registered router", () => {
+  it("matches direct capability declarations in every real registered router", async () => {
     const appRouterSource = readFileSync(
       join(process.cwd(), "src/app/trpc/router.ts"),
       "utf8",
@@ -471,7 +468,10 @@ describe("capability procedure matrix", () => {
     );
 
     expect(
-      extractCapabilityProcedureMatrix(loadRouterSources(), appRouterSource),
+      await extractCapabilityProcedureMatrix(
+        loadRouterSources(),
+        appRouterSource,
+      ),
     ).toEqual(normalizeDeclarationMatrix(expected));
   });
 
@@ -531,18 +531,18 @@ describe("capability procedure matrix", () => {
     ],
   ])(
     "fails closed for an unconsumed permissionProcedure %s",
-    (_case, source) => {
-      expect(() =>
+    async (_case, source) => {
+      await expect(
         extractCapabilityProcedureMatrix(
           [{ ...sampleRouterSource, source }],
           sampleAppRouterSource,
         ),
-      ).toThrow(/unconsumed permissionProcedure/i);
+      ).rejects.toThrow(/unconsumed permissionProcedure/i);
     },
   );
 
-  it("exposes a router registration rename to the baseline comparison", () => {
-    const renamedMatrix = extractCapabilityProcedureMatrix(
+  it("exposes a router registration rename to the baseline comparison", async () => {
+    const renamedMatrix = await extractCapabilityProcedureMatrix(
       [sampleRouterSource],
       sampleAppRouterSource.replace(
         "sample: sampleRouter",

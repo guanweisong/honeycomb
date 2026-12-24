@@ -34,11 +34,13 @@ server 函数直接访问数据库，不额外创建只转发参数的工厂或�
 ### 读取公开内容
 
 1. 页面组合：`src/app/(blog)/[locale]` 对应路由。
-2. 各路由/组件通过 `src/app/trpc/server.ts` 直接调用 tRPC server caller；文章索引仍由 post feature 的 Upstash 缓存负责，sitemap 缓存单独位于 `(blog)/lib/server/sitemap-data.ts`。
+2. 各路由/组件通过 `src/app/trpc/server.ts` 直接调用 tRPC server caller；列表首屏在 `[locale]/list/[...slug]/page.data.ts` 按 slug 缓存双语投影，`(blog)/lib/metadata-settings.ts` 与 `public-menu.ts` 共享双语布局数据。文章索引仍由 post feature 的 Upstash 缓存负责，sitemap 缓存单独位于 `(blog)/lib/server/sitemap-data.ts`。
 3. 业务路由在各 feature 的 `router.ts`，读取实现由其 `server/` 具名实现提供。
 4. UI 位于 `src/app`，使用 feature 拥有的纯模型；服务端读取由相应 feature 的具名 server 实现提供。不要求 public barrel 或中央 contracts 转发。
 
-文章元信息和标签展示位于 `src/app/(blog)/components/features/post/public/PostInfo` 与 `Tags`。文章和页面共用 `src/app/(blog)/components/ContentViewTracker.tsx`，按内容种类调用对应的浏览量接口。媒体富文本在 `src/app/(blog)/components/features/media/public/RichText`，通用图片使用 `next/image`，灯箱在 `src/components/PhotoSwipe`。这些 app 组件调用 feature 提供的业务契约。
+详情的最小构建参数在 `(blog)/lib/server/detail-static-params.ts`，文章和独立页面路由各自使用带标签的详情缓存。未在构建时选中的详情按需生成；推荐候选池按分类缓存。完整失效链路见[公开缓存与离线验收](public-cache-verification.md)。
+
+文章元信息和标签展示位于 `src/app/(blog)/components/features/post/public/PostInfo` 与 `Tags`。文章和页面共用 `src/app/(blog)/components/ContentViewTracker.tsx`，按内容种类调用对应的浏览量接口。媒体富文本在 `src/app/(blog)/components/features/media/public/RichText`，通用图片使用 `next/image`，公开正文图片尺寸声明集中在 `src/app/(blog)/lib/content-image-sizes.ts`，灯箱在 `src/components/PhotoSwipe`。这些 app 组件调用 feature 提供的业务契约。
 
 博客多语言导航包装及链接默认预取策略位于 `src/app/(blog)/lib/blog-navigation.ts`；底层 locale 与 routing 配置仍属于 `src/lib/i18n`。跨 post/page 且通过注入 mutation 复用的 `useTrackedViews` 留在 `src/lib/hooks`。
 
@@ -92,7 +94,7 @@ server 函数直接访问数据库，不额外创建只转发参数的工厂或�
 | 查询、事务、写入和副作用顺序       | 所属 feature 的 `server/` 具名实现             |
 | 可独立测试的状态不变量             | 所属 feature 的 `rules/` 具名纯规则            |
 | 业务枚举与类型                     | 所属 feature 的 `types/`                       |
-| 展示选项、专用组件                 | 对应 app 路由的 `components/`                 |
+| 展示选项、专用组件                 | 对应 app 路由的 `components/`                  |
 | 通用 UI 与编辑器                   | `src/components`                               |
 | 数据库、认证、缓存、存储、可观测性 | `src/lib` 对应技术目录                         |
 | 路由、HTTP、根 tRPC 和框架组合     | `src/app`                                      |

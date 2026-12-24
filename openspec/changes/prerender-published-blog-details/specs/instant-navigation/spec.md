@@ -2,22 +2,32 @@
 
 ### Requirement: 动态语言和内容参数无需完整构建时枚举
 
-根 `[locale]` 和列表 slug MUST NOT 依赖 `generateStaticParams()` 枚举完整参数。文章归档 ID 与独立页面 ID MAY 使用 `generateStaticParams()` 预生成构建时已发布内容的路径；该枚举 MUST 使用已发布内容的轻量 ID 投影，并生成全部支持语言的路径。文章和页面详情路由 MUST NOT 将完整 ID 枚举作为路由正确性的前提；构建后新增或未枚举的 ID MUST 仍可在运行时解析。空内容时，生成器 MUST 按 Cache Components 非空参数要求返回不会暴露内容的无效占位 ID，并由既有 ID 校验处理为 not-found。已生成详情 URL 的首个预渲染 HTML MUST 包含共享外壳及公开正文；请求时评论、友情链接等可选读取 MUST 保持在局部 Suspense 边界内。文章推荐查询 MUST 放在独立的 Suspense 边界中并使用 `prefetch()` 延后到完整 URL 预取阶段；这项延后 MUST NOT 将文章正文排除在首个预渲染 HTML 或完整 URL 预取响应之外。推荐查询失败时 MUST 只省略推荐模块。
+根 `[locale]` 和列表 slug MUST NOT 依赖 `generateStaticParams()` 枚举完整参数。列表路由 MUST 用 `generateStaticParams()` 为公开首页、菜单分类及一个已发布文章关联的标签和作者样本（若存在）生成全部支持语言的 URL，并 MUST 在预渲染 HTML 中包含对应列表首屏卡片或空状态；空标签、无公开文章的作者及未枚举分类/标签/作者仍 MUST 可在运行时解析，页面须等对应公开列表数据完成后返回且不得显示列表专属 Suspense fallback。博客站内链接的完整 URL 预取响应 MUST 包含对应列表首屏卡片。文章归档和独立页面 MUST 各使用 `generateStaticParams()` 预生成最近更新的一条已发布内容的双语路径；使用限量轻量 ID 投影，其余路径按需生成并复用 ISR 缓存。文章和页面详情路由 MUST NOT 将完整 ID 枚举作为路由正确性的前提；构建后新增或未枚举的 ID MUST 仍可在运行时解析。空内容时，详情生成器 MUST 按 Cache Components 非空参数要求返回不会暴露内容的无效占位 ID，并由既有 ID 校验处理为 not-found。文章和独立页面详情路由 MAY 在开发态对未枚举参数保留局部 Suspense 边界。详情路由在构建时已生成的公开 ID MUST 在预渲染输出中包含正文；未枚举 ID MUST 可在运行时解析，生产环境完整页面及 URL 预取响应 MUST 包含正文或 not-found。
 
 #### Scenario: 构建当前已发布详情路径
 
 - **WHEN** Next.js 构建应用且数据库包含已发布文章或独立页面
-- **THEN** 每个已发布 ID 都为全部支持语言生成详情路径，首个预渲染 HTML 含对应公开正文，并使用原有公开详情读取生成页面内容
+- **THEN** 每种详情路由仅取最近更新的一个已发布 ID，为全部支持语言生成详情路径，并使用原有公开详情读取生成页面内容；其他内容按需生成
 
-#### Scenario: 文章推荐延后且正文仍预渲染
+#### Scenario: 构建当前公开菜单中的分类列表
 
-- **WHEN** Next.js 构建或预取带有猜你喜欢模块的文章详情 URL
-- **THEN** 构建 HTML 先包含文章正文，完整 URL 预取等待推荐查询完成并包含文章正文；推荐失败只省略推荐模块
+- **WHEN** Next.js 构建应用且公开菜单包含分类
+- **THEN** 每个有效分类路径都为全部支持语言生成预渲染 HTML，且 HTML 包含该分类首屏公开卡片或空状态
+
+#### Scenario: 构建当前已发布内容的标签和作者列表
+
+- **WHEN** Next.js 构建应用且已发布文章关联标签或作者
+- **THEN** 每类筛选至多取一个真实关联 ID，为全部支持语言生成列表路径，路径由限量轻量 ID 投影确定，HTML 包含对应首屏公开卡片或空状态；其余 URL 按需生成
+
+#### Scenario: 访问空或未枚举的列表参数
+
+- **WHEN** 访客访问空标签、无公开文章的作者，或构建后新增的分类/标签/作者列表 URL
+- **THEN** 路由仍在运行时解析 URL，等待对应公开列表数据后返回卡片或空状态
 
 #### Scenario: 构建后访问新增详情 ID
 
 - **WHEN** 访客访问未在构建参数中列出的文章或页面 ID
-- **THEN** 路由仍在运行时解析该 ID，并在既有局部 fallback 后呈现公开内容或 not-found
+- **THEN** 路由仍在运行时解析该 ID，完整页面响应呈现公开内容或 not-found；URL 预取完成后包含正文，后续访问可复用运行时生成的缓存结果
 
 #### Scenario: 构建时没有已发布详情
 

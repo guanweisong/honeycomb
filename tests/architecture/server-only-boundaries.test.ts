@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { filterAsync } from "@tests/helpers/typescript-source";
 import { readFileSync, rmSync } from "node:fs";
 import { sourceFiles } from "@tests/helpers/source-files";
 import {
@@ -44,46 +45,53 @@ const serverOnlyEntrypoints = [
   "src/lib/security/validate-captcha.ts",
 ] as const;
 
-function requiresServerBoundary(path: string, source: string): boolean {
+async function requiresServerBoundary(
+  path: string,
+  source: string,
+): Promise<boolean> {
   if (/(?:^|\/|\.)router\.ts$/.test(path)) return true;
   if (!/\/server\//.test(path)) return false;
-  return moduleDependencies(source, path).some(({ specifier, typeOnly }) => {
-    if (typeOnly) return false;
-    if (
-      specifier === "server-only" ||
-      /^drizzle-|^@\/lib\/(?:db\/(?:db|schema)|storage|auth)/.test(specifier)
-    )
-      return true;
-    const target = resolveSourceModule(path, specifier);
-    return (
-      !!target &&
-      /^import\s+["']server-only["'];?/m.test(readFileSync(target, "utf8"))
-    );
-  });
-}
-
-function findBackendModules(directory: string): string[] {
-  return sourceFiles(directory).filter((path) =>
-    requiresServerBoundary(path, readFileSync(path, "utf8")),
+  return (await moduleDependencies(source, path)).some(
+    ({ specifier, typeOnly }) => {
+      if (typeOnly) return false;
+      if (
+        specifier === "server-only" ||
+        /^drizzle-|^@\/lib\/(?:db\/(?:db|schema)|storage|auth)/.test(specifier)
+      )
+        return true;
+      const target = resolveSourceModule(path, specifier);
+      return (
+        !!target &&
+        /^import\s+["']server-only["'];?/m.test(readFileSync(target, "utf8"))
+      );
+    },
   );
 }
 
-describe("server-only module boundaries", () => {
-  it("discovers named server operations and ignores type-only persistence helpers", () => {
+async function findBackendModules(directory: string): Promise<string[]> {
+  return await filterAsync(
+    sourceFiles(directory),
+    async (path) =>
+      await requiresServerBoundary(path, readFileSync(path, "utf8")),
+  );
+}
+
+describe("server-only module boundaries", async () => {
+  it("discovers named server operations and ignores type-only persistence helpers", async () => {
     expect(
-      requiresServerBoundary(
+      await requiresServerBoundary(
         "src/features/future/server/future-queries.ts",
         'import { eq } from "drizzle-orm";',
       ),
     ).toBe(true);
     expect(
-      requiresServerBoundary(
+      await requiresServerBoundary(
         "src/features/future/server/future-translations.ts",
         'import type { Database } from "@/lib/db/db";',
       ),
     ).toBe(false);
     expect(
-      requiresServerBoundary(
+      await requiresServerBoundary(
         "src/features/future/types/future.record.ts",
         "export type Record = string;",
       ),
@@ -93,7 +101,7 @@ describe("server-only module boundaries", () => {
   const protectedModules = [
     ...new Set([
       ...serverOnlyEntrypoints,
-      ...findBackendModules("src/features"),
+      ...(await findBackendModules("src/features")),
     ]),
   ];
 

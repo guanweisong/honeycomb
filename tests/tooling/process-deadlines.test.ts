@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
 import { expect, it } from "vitest";
 import { sourceFile } from "@tests/helpers/source-files";
 
@@ -16,9 +16,9 @@ it.each([
   "tests/tooling/serwist-build.test.ts",
   "tests/tooling/e2e-preflight.test.ts",
   "tests/tooling/audit-production-dependencies.test.ts",
-])("every blocking process in %s owns a hard deadline", (path) => {
+])("every blocking process in %s owns a hard deadline", async (path) => {
   const calls: ts.CallExpression[] = [];
-  const source = sourceFile(path);
+  const source = await sourceFile(path);
   function visit(node: ts.Node) {
     if (
       ts.isCallExpression(node) &&
@@ -26,7 +26,7 @@ it.each([
       ["spawnSync", "runTestProcess"].includes(node.expression.text)
     )
       calls.push(node);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(source);
   expect(calls.length).toBeGreaterThan(0);

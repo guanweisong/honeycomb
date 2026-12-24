@@ -1,10 +1,11 @@
 # TS 7 and Oxc tooling migration
 
-- `bun run check-types` and Next's default local CLI use TypeScript 7.1.2.
-  The separate official `@typescript/typescript6` package is dev-only and
-  supplies the JavaScript AST API used by existing architecture tests; it
-  is not used to check or build the application.
-- `bun run lint` runs Oxlint with its native type-aware backend, retaining
+- `bun run check-types` and local PR verification use TSRS 7.1.0, which
+  ports TypeScript 7.1.2. Next's default build CLI still uses the official
+  TypeScript 7.1.2 package, with its build-time checks enabled. Architecture
+  tests use its native asynchronous compiler API and syntax tree utilities;
+  the separate TypeScript 6 package is no longer required.
+- `bun run lint` runs Oxlint with the TSRS type-aware backend, retaining
   the five explicit `no-unsafe-*` rules, React effect and mutation rules,
   production console boundary, exact exceptions, and the migrated Next.js,
   React, accessibility and TypeScript preset rules. The actual CLI tests
@@ -21,13 +22,14 @@
 - `bun run format` uses Oxfmt with 80-column output, no package.json sorting,
   and the existing TS/TSX/Markdown/CSS/SCSS scope. Only touched files are
   migrated; no whole-repository formatting sweep is part of the PR.
-- The direct ESLint, eslint-config-next and Prettier dependencies and their
-  configuration files are removed. React Email's rendering dependency still
-  declares Prettier transitively; removing that would require changing the
-  production mail renderer and is out of scope.
-- Keep Bun 1.4.4, Next.js, runtime behavior, production configuration, unit
-  coverage thresholds and browser tests unchanged. The CI and local hook use
-  the same package lint entry point. Routine build checks are not disabled.
+- ESLint, eslint-config-next, Prettier and their configurations are removed.
+  The security follow-up below also removes React Email and its transitive
+  Prettier dependency; administrator mail uses the existing Resend HTML
+  transport.
+- Pin local and CI Bun to 1.5.0; keep Vercel Functions at its supported
+  1.4.x runtime. Keep Vitest, unit coverage thresholds and browser tests
+  unchanged. The CI and local hook use the same package lint entry point.
+  Routine build checks are not disabled.
 
 ## Local benchmark (single comparison, 2026-12-24 UTC)
 
@@ -95,7 +97,6 @@ Security follow-up local checks: TS 7 type check, type-aware lint, migration
 checks, 55 targeted security/auth/content/observability test files (284/284),
 and the Next.js 16.5.3 production build (69/69 prerendered pages) passed.
 
-
 ## Static generation follow-up (2026-12-24)
 
 All Vercel experiments used Next 16.5.3, Bun 1.4.4, iad1 (2 cores,
@@ -105,13 +106,13 @@ the baseline below reused the security-preview cache. Subsequent
 experiments inherited the preceding branch cache except the first
 isolated experiment, which restored the old production cache.
 
-| Cumulative change | Static generation | Deployment log span | Recorded SELECTs |
-| --- | ---: | ---: | ---: |
-| Two workers, default concurrency 8 | 39.6 s | 75.535 s | 1783 |
-| Category recommendation candidate pools | 37.9 s | 110.554 s | 1567 |
-| Single-query tag projection | 34.1 s | 74.295 s | 1111 |
-| Share bilingual list data, settings and menu | 37.6 s | 75.971 s | 528 |
-| Increase per-worker concurrency to 12 (experiment only) | 36.2 s | 79.186 s | 528 |
+| Cumulative change                                       | Static generation | Deployment log span | Recorded SELECTs |
+| ------------------------------------------------------- | ----------------: | ------------------: | ---------------: |
+| Two workers, default concurrency 8                      |            39.6 s |            75.535 s |             1783 |
+| Category recommendation candidate pools                 |            37.9 s |           110.554 s |             1567 |
+| Single-query tag projection                             |            34.1 s |            74.295 s |             1111 |
+| Share bilingual list data, settings and menu            |            37.6 s |            75.971 s |              528 |
+| Increase per-worker concurrency to 12 (experiment only) |            36.2 s |            79.186 s |              528 |
 
 SELECT counts are the recorded `database.operations.total` select
 metrics between static generation start and completion, obtained by
@@ -130,4 +131,43 @@ projection and full-link prefetch; post writes invalidate the shared
 list tag. Tag details use one relational query, preserve missing-tag
 404 and localize both names. List data is keyed by slug, with language
 titles and redirects derived after the cached bilingual projection.
-No generated URLs or browser prefetch coverage were reduced.
+During these experiments no generated URLs or browser prefetch coverage
+were reduced.
+
+## Minimal detail prerendering and TSRS follow-up (2026-12-24)
+
+Detail routes now prerender only the most recently updated published post
+and standalone page in both languages (invalid placeholder parameters when
+empty). Other published IDs are generated on demand using Cache Components;
+list routes prerender the home/menu categories and one sample each of tags
+and authors when present. The existing link prefetch contract remains intact.
+Keep two static generation workers and default concurrency.
+
+PR [#65](https://github.com/guanweisong/honeycomb/pull/65) replaces the
+explicit type checker and type-aware lint backend with TSRS, migrates
+architecture tests to TypeScript 7 asynchronous AST APIs, and upgrades local
+and CI Bun to 1.5.0. The official TypeScript 7 package still checks Next builds.
+Vitest remains in place: native Bun coverage must reach the existing
+source inventory, branch and per-file gates before replacement.
+
+Same isolated host, Bun 1.4.4, TSRS-only comparison:
+
+| Phase                                             | Before |  After |
+| ------------------------------------------------- | -----: | -----: |
+| Uncached type check                               | 5.02 s | 1.29 s |
+| Type-aware lint                                   | 3.55 s | 1.13 s |
+| Incremental type check including route generation | 2.09 s | 0.75 s |
+
+Identical lint diagnostics across 1,170 baseline files and 87 rules; three
+injected type errors were rejected by both checkers. With the combined Bun
+1.5 + TSRS + AST changes, single cold/warm builds were 30.37/8.36 s before
+and 29.88/8.13 s after (47/47 fixture pages on both); this does not establish
+a significant build speedup.
+
+At commit `50bb27cc`, both Bun versions installed the frozen lockfile.
+Typecheck, lint, targeted formatting, strict OpenSpec (95/95), six serial
+process suites (99/99) and full Vitest coverage (504 files, 3,614 tests,
+93.85% statements, 88.55% branches, 93.58% functions, 95% lines) passed.
+The original coverage gates were retained. [CI run 51544442886](https://github.com/guanweisong/honeycomb/actions/runs/51544442886)
+and Vercel preview passed on that commit. This is historical exact-head
+evidence, not a claim that a subsequent commit is green or deployed.

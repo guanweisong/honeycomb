@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import ts from "@typescript/typescript6";
+import { typeScriptAPI } from "@tests/helpers/typescript-source";
 import { describe, expect, it } from "vitest";
 
 describe("tooling paths after feature ownership migration", () => {
@@ -35,23 +35,19 @@ describe("tooling paths after feature ownership migration", () => {
     }
   });
 
-  it("generates import specifiers resolvable by the project TypeScript config", () => {
+  it("generates import specifiers resolvable by the project TypeScript config", async () => {
     const config = JSON.parse(readFileSync("components.json", "utf8"));
-    const source = ts.readConfigFile("tsconfig.json", ts.sys.readFile);
-    const parsed = ts.parseJsonConfigFileContent(
-      source.config,
-      ts.sys,
-      process.cwd(),
-    );
+    const api = typeScriptAPI();
+    const parsed = await api.parseConfigFile("tsconfig.json");
+    const resolver = await api.createModuleResolver(parsed.options);
     for (const specifier of [`${config.aliases.ui}/button`, "cn"]) {
-      const result = ts.resolveModuleName(
+      const result = await resolver.resolveModuleName(
         specifier,
-        resolve("src/generated.tsx"),
-        parsed.options,
-        ts.sys,
+        resolve("src"),
       );
       expect(result.resolvedModule, specifier).toBeDefined();
     }
+    await resolver.dispose();
   });
 
   it("keeps explicit Tailwind sources real and legacy configuration opt-in", () => {

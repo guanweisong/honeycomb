@@ -41,6 +41,13 @@ tests/
 
 ## 运行测试
 
+架构与 tooling 测试使用 TypeScript 7 的 `typescript/async` 和 `typescript/ast`；
+共享解析入口为 `tests/helpers/typescript-source.ts`。解析完成后立即释放远程
+source lease，并在 suite 的 `afterAll` 关闭 compiler session。不要回退到 TS6
+兼容包或未经验证的同步 API；当前 Bun 下同步 API 存在兼容问题。
+异步谓词须等待真实结果，不能把 Promise 当作布尔值。测试执行仍使用 Vitest，
+原有分片和覆盖率门槛保持不变。
+
 架构边界专项检查：
 
 ```bash
@@ -93,7 +100,7 @@ macOS 上的本地提交钩子和此命令共用规范化的临时目录设置�
 
 E2E 的显式临时目录初始化、凭据隔离及清理契约见 [README 的 E2E 说明](../README.md#可用脚本)。包命令的 `scripts/e2e-preflight.ts` 只做参数和报告目的地预检，不替代现有 CI 生命周期或 Playwright 服务管理。普通筛选与诊断参数保持可用；配置、输出、源码更新及自定义 reporter 覆盖被拒绝。`--list` / `--help` 使用 stdout，不初始化数据库或启动服务。
 
-Next.js 16.5.0 开发态的 [404 浏览器测试](e2e/blog/not-found.spec.ts) 会用 Escape 关闭已知会拦截点击的浮层：详情路由的 404 即时验证误报、返回列表时的即时验证内部错误，以及本地化布局的主题脚本提示。测试仍会真实点击「返回首页」，检查目标列表、语言和 SEO 元数据；不强制点击、不关闭即时验证，也不改变生产测试。升级框架后，应先移除此处理再运行该测试，确认这些浮层是否仍会拦截点击。
+开发态 [404 浏览器测试](e2e/blog/not-found.spec.ts) 自 Next.js 16.5.0 起使用 Escape 关闭已知会拦截点击的浮层：详情路由的 404 即时验证误报、返回列表时的即时验证内部错误，以及本地化布局的主题脚本提示。测试仍会真实点击「返回首页」，检查目标列表、语言和 SEO 元数据；不强制点击、不关闭即时验证，也不改变生产测试。当前 16.5.3 仍保留此处理；尚未以无 workaround 的浏览器回归证实浮层问题已消失。后续在隔离环境移除此处理并运行该测试验证，再决定是否删除。
 
 macOS 本地开发 E2E 若在测试启动前遇到 Turbopack `unable to start FSEvent stream`，该次运行没有验证浏览器用例；保留原有文件监听配置和服务隔离，在 PR 的 Linux `high_risk_development_e2e` 检查中完成验证，并在交付时注明本地 E2E 未运行。
 
@@ -111,13 +118,13 @@ macOS 本地开发 E2E 若在测试启动前遇到 Turbopack `unable to start FS
 
 `bun run test:unit:coverage` 显式统计 `src/**/*.{ts,tsx}`，因此没有被测试导入的生产文件也会以零覆盖进入分母。以下是完整且可审计的排除清单：
 
-| 排除项                                     | 理由                                                                                                                             |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `**/*.d.ts`                                | TypeScript 声明没有可执行行为                                                                                                    |
-| `**/*.test.{ts,tsx}`、`**/*.spec.{ts,tsx}` | 测试是覆盖率证据，不是生产分母                                                                                                   |
-| `tests/**`                                 | 跨模块测试、fixture 和测试配置不是生产源码                                                                                       |
-| `src/app/(blog)/pwa/sw.ts`                | Service Worker 薄入口；`/en/offline` 与 `/zh/offline` 由构建脚本显式预缓存，PWA E2E 会真实注册 worker、切换离线并验证未缓存导航 fallback |
-| `src/components/ui/**`                     | 既有 shadcn 基础组件目录排除（含已定制的 tabs）；目录外扩展组件和业务 UI 仍纳入统计                                              |
+| 排除项                                     | 理由                                                                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `**/*.d.ts`                                | TypeScript 声明没有可执行行为                                                                                                            |
+| `**/*.test.{ts,tsx}`、`**/*.spec.{ts,tsx}` | 测试是覆盖率证据，不是生产分母                                                                                                           |
+| `tests/**`                                 | 跨模块测试、fixture 和测试配置不是生产源码                                                                                               |
+| `src/app/(blog)/pwa/sw.ts`                 | Service Worker 薄入口；`/en/offline` 与 `/zh/offline` 由构建脚本显式预缓存，PWA E2E 会真实注册 worker、切换离线并验证未缓存导航 fallback |
+| `src/components/ui/**`                     | 既有 shadcn 基础组件目录排除（含已定制的 tabs）；目录外扩展组件和业务 UI 仍纳入统计                                                      |
 
 业务页面、hooks、Feature server/schemas/types/rules、权限、环境变量、sitemap、缓存和观测模块不得加入排除项。`tests/tooling/coverage-governance.test.ts` 会用实际 glob 结果审计这条边界。
 

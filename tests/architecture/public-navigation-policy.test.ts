@@ -1,5 +1,6 @@
 // @vitest-environment node
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { sourceFile, sourceFiles } from "@tests/helpers/source-files";
 import { describe, expect, it } from "vitest";
 
@@ -29,7 +30,7 @@ function relativeNavigation(source: ts.SourceFile): string[] {
     );
   }
   function prefix(node: ts.Expression): string | undefined {
-    if (ts.isStringLiteralLike(node)) return node.text;
+    if (ts.isStringLiteralLikeNode(node)) return node.text;
     if (ts.isTemplateExpression(node)) return node.head.text;
     if (ts.isParenthesizedExpression(node)) return prefix(node.expression);
     if (
@@ -68,29 +69,33 @@ function relativeNavigation(source: ts.SourceFile): string[] {
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken
     )
       check(node.left, node.right, "href");
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(source);
   return violations;
 }
 
 describe("internal navigation lint compatibility", () => {
-  it("detects direct relative assignments and calls while allowing external URLs", () => {
-    const source = ts.createSourceFile(
+  it("detects direct relative assignments and calls while allowing external URLs", async () => {
+    const source = await parseSourceFile(
       "fixture.ts",
       `window.location.assign('/articles'); globalThis.location['href'] = \`/list/\${slug}\`; location.assign('https://example.test'); document.location.href = '//example.test';`,
-      ts.ScriptTarget.Latest,
-      true,
     );
     expect(relativeNavigation(source)).toEqual([
       "window.location.assign",
       "globalThis.location['href']",
     ]);
   });
-  it("does not turn internal reader navigation into hard page loads", () => {
-    const violations = sourceFiles("src").flatMap((path) =>
-      relativeNavigation(sourceFile(path)).map((v) => `${path}: ${v}`),
-    );
+  it("does not turn internal reader navigation into hard page loads", async () => {
+    const violations = (
+      await Promise.all(
+        sourceFiles("src").map(async (path) =>
+          relativeNavigation(await sourceFile(path)).map(
+            (v) => `${path}: ${v}`,
+          ),
+        ),
+      )
+    ).flat();
     expect(violations).toEqual([]);
   });
 });

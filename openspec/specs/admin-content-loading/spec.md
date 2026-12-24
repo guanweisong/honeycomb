@@ -38,7 +38,7 @@ admin 菜单 SHALL 使用 Link 的 `auto` 预取策略。启用 Partial Prefetch
 - **WHEN** admin dashboard 渲染用户可访问的菜单项
 - **THEN** Next.js 为可见目标预取共享 App Shell，依赖 params/searchParams 的内容在导航后从 Suspense 边界流式补齐；身份与权限相关内容继续由请求时的服务端边界保护
 
-该行为对应项目安装的 Next.js 16.4，参见 [Partial Prefetching 官方说明](https://nextjs.org/docs/app/guides/adopting-partial-prefetching)。预取不等于绕过认证，也不代表所有私有内容都不会进入经授权会话的 App Shell。
+项目启用了 Next.js Partial Prefetching，参见 [Partial Prefetching 官方说明](https://nextjs.org/docs/app/guides/adopting-partial-prefetching)。预取不等于绕过认证，也不代表所有私有内容都不会进入经授权会话的 App Shell。
 
 ### Requirement: 已访问动态路由复用客户端 RSC
 

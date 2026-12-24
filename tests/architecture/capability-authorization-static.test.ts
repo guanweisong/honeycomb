@@ -6,20 +6,22 @@ import {
   loadProductionSources,
 } from "@tests/helpers/capability-authorization-static";
 
-describe("capability authorization static gate", () => {
-  it("只加载非测试 TypeScript 生产源码", () => {
+describe("capability authorization static gate", async () => {
+  it("只加载非测试 TypeScript 生产源码", async () => {
     const files = loadProductionSources().map(({ fileName }) => fileName);
 
     expect(files.some((file) => /\.test\.(ts|tsx)$/.test(file))).toBe(false);
     expect(files.every((file) => file.startsWith("src/"))).toBe(true);
   });
 
-  it("contains no legacy procedure or business UserLevel authorization", () => {
+  it("contains no legacy procedure or business UserLevel authorization", async () => {
     const productionSources = loadProductionSources();
     expect(productionSources.length).toBeGreaterThan(100);
 
     for (const { fileName, source } of productionSources) {
-      expect(() => assertNoLegacyAuthorization(fileName, source)).not.toThrow();
+      await expect(
+        assertNoLegacyAuthorization(fileName, source),
+      ).resolves.toBeUndefined();
     }
   }, 15_000);
 
@@ -117,40 +119,43 @@ describe("capability authorization static gate", () => {
       `const admins = new Set([UserLevel["ADMIN"]]);
        if (admins.has(ctx.user["level"])) return next();`,
     ],
-  ])("fails closed if code restores %s authorization", (_case, source) => {
-    expect(() => assertNoLegacyAuthorization("fixture.ts", source)).toThrow(
-      /authorization|authorizes/i,
-    );
-  });
+  ])(
+    "fails closed if code restores %s authorization",
+    async (_case, source) => {
+      await expect(
+        assertNoLegacyAuthorization("fixture.ts", source),
+      ).rejects.toThrow(/authorization|authorizes/i);
+    },
+  );
 
   it.each(["../types/user.level", "@/features/user/types/user.level"])(
     "resolves the UserLevel authority from %s",
-    (specifier) => {
-      expect(() =>
+    async (specifier) => {
+      await expect(
         assertNoLegacyAuthorization(
           "src/features/user/server/example.ts",
           `import { UserLevel as Tier } from "${specifier}"; if (current === Tier.ADMIN) return next();`,
         ),
-      ).toThrow(/authorization/i);
+      ).rejects.toThrow(/authorization/i);
     },
   );
 
-  it("does not mistake an unrelated same-basename module for the UserLevel authority", () => {
-    expect(() =>
+  it("does not mistake an unrelated same-basename module for the UserLevel authority", async () => {
+    await expect(
       assertNoLegacyAuthorization(
         "src/features/other/example.ts",
         `import { UserLevel as Tier } from "./user"; if (current === Tier.ADMIN) return next();`,
       ),
-    ).not.toThrow();
+    ).resolves.toBeUndefined();
   });
 
-  it("allows only the imported protected-account invariant at the repository write boundary", () => {
+  it("allows only the imported protected-account invariant at the repository write boundary", async () => {
     const fileName = "src/features/user/server/user-repository.ts";
     const invariant = `import { assertUserLevelChange } from "../rules/user-protection";
       assertUserLevelChange(id, current.level, next.level);`;
-    expect(() =>
+    await expect(
       assertNoLegacyAuthorization(fileName, invariant),
-    ).not.toThrow();
+    ).resolves.toBeUndefined();
     for (const source of [
       `${invariant} if (ctx.user.level === UserLevel.ADMIN) return next();`,
       `${invariant} if (allowedRoles.has(ctx.user.level)) return next();`,
@@ -161,19 +166,21 @@ describe("capability authorization static gate", () => {
       `${invariant} other.assertUserLevelChange(ctx.user.level);`,
       `import { assertUserLevelChange } from "./untrusted"; assertUserLevelChange(id, current.level, next.level);`,
     ])
-      expect(() => assertNoLegacyAuthorization(fileName, source)).toThrow();
-    expect(() =>
+      await expect(
+        assertNoLegacyAuthorization(fileName, source),
+      ).rejects.toThrow();
+    await expect(
       assertNoLegacyAuthorization("src/features/post/server.ts", invariant),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 
   it.each([
     `const label = UserLevelName[data.level];`,
     `const levels = records.map((data) => data.level);`,
     `const allowed = can(user.level, Permission.userManage);`,
-  ])("allows non-identity level data usage", (source) => {
-    expect(() =>
+  ])("allows non-identity level data usage", async (source) => {
+    await expect(
       assertNoLegacyAuthorization("fixture.tsx", source),
-    ).not.toThrow();
+    ).resolves.toBeUndefined();
   });
 });

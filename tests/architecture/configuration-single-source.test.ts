@@ -1,6 +1,8 @@
 // @vitest-environment node
 
-import ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { typeMemberName } from "@tests/helpers/typescript-source";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 import { describe, expect, it } from "vitest";
 import * as providers from "@/lib/auth/providers";
 import * as validation from "@/lib/db/value-validation";
@@ -21,7 +23,7 @@ function inspectEnumDefaults(source: ts.SourceFile) {
       if (column && ts.isPropertyAccessExpression(column))
         enumColumns.add(column.name.text);
     }
-    ts.forEachChild(node, findColumns);
+    node.forEachChild(findColumns);
   }
   findColumns(source);
   function visit(node: ts.Node) {
@@ -47,7 +49,7 @@ function inspectEnumDefaults(source: ts.SourceFile) {
           violations.push(node.getText(source));
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(source);
   return { defaults, violations };
@@ -65,25 +67,29 @@ describe("配置与契约所有权", () => {
       expect(() => values({})).toThrow("Empty enum");
     }
   });
-  it("内容表枚举默认值引用领域成员，不复制字符串", () => {
+  it("内容表枚举默认值引用领域成员，不复制字符串", async () => {
     const barrel = "src/lib/db/schema/content.ts";
-    const definitions = sourceFile(barrel).statements.flatMap((node) => {
-      if (
-        !ts.isExportDeclaration(node) ||
-        !node.moduleSpecifier ||
-        !ts.isStringLiteral(node.moduleSpecifier)
-      )
-        return [];
-      const path = resolveSourceModule(barrel, node.moduleSpecifier.text);
-      if (!path)
-        throw new Error(
-          `Cannot resolve content schema: ${node.moduleSpecifier.text}`,
-        );
-      return [path];
-    });
+    const definitions = (await sourceFile(barrel)).statements.flatMap(
+      (node) => {
+        if (
+          !ts.isExportDeclaration(node) ||
+          !node.moduleSpecifier ||
+          !ts.isStringLiteral(node.moduleSpecifier)
+        )
+          return [];
+        const path = resolveSourceModule(barrel, node.moduleSpecifier.text);
+        if (!path)
+          throw new Error(
+            `Cannot resolve content schema: ${node.moduleSpecifier.text}`,
+          );
+        return [path];
+      },
+    );
     expect(definitions.length).toBeGreaterThan(0);
-    const results = definitions.map((path) =>
-      inspectEnumDefaults(sourceFile(path)),
+    const results = await Promise.all(
+      definitions.map(async (path) =>
+        inspectEnumDefaults(await sourceFile(path)),
+      ),
     );
     expect(results.flatMap(({ defaults }) => defaults).length).toBeGreaterThan(
       0,
@@ -95,26 +101,27 @@ describe("配置与契约所有权", () => {
     ["Status.ENABLED", 0],
     ['"enabled"', 1],
     ["`enabled`", 1],
-  ])("enum-default scanner checks actual enum fields: %s", (value, count) => {
-    const source = ts.createSourceFile(
-      "content-fixture.ts",
-      `
+  ])(
+    "enum-default scanner checks actual enum fields: %s",
+    async (value, count) => {
+      const source = await parseSourceFile(
+        "content-fixture.ts",
+        `
       const example = sqliteTable("example", {
         status: text("status").default(${value}).notNull(),
         ordinary: text("ordinary").default("a legitimate string"),
       }, (table) => ({ statusCheck: enumCheck("status", table.status, Object.values(Status)) }));
     `,
-      ts.ScriptTarget.Latest,
-      true,
-    );
-    const result = inspectEnumDefaults(source);
-    expect(result.defaults).toHaveLength(1);
-    expect(result.violations).toHaveLength(count);
-    if (count)
-      expect(result.violations[0]).toBe(`text("status").default(${value})`);
-  });
+      );
+      const result = inspectEnumDefaults(source);
+      expect(result.defaults).toHaveLength(1);
+      expect(result.violations).toHaveLength(count);
+      if (count)
+        expect(result.violations[0]).toBe(`text("status").default(${value})`);
+    },
+  );
 
-  it("路由语言集合派生自公共语言目录", () => {
+  it("路由语言集合派生自公共语言目录", async () => {
     const violations: string[] = [];
     function visit(node: ts.Node) {
       if (
@@ -123,9 +130,9 @@ describe("配置与契约所有权", () => {
         ts.isArrayLiteralExpression(node.initializer)
       )
         violations.push(node.getText());
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     }
-    visit(sourceFile("src/lib/i18n/routing.ts"));
+    visit(await sourceFile("src/lib/i18n/routing.ts"));
     expect(violations).toEqual([]);
   });
   it("提供商目录同时负责筛选已配置的登录方式", () => {
@@ -147,7 +154,7 @@ describe("配置与契约所有权", () => {
   it.each([
     "src/features/user/account-security/login-history.ts",
     "src/app/admin/(dashboard)/account/security/components/LoginHistorySettings/index.tsx",
-  ])("%s 引用登录历史事件类型，不重写联合", (path) => {
+  ])("%s 引用登录历史事件类型，不重写联合", async (path) => {
     const violations: string[] = [];
     function visit(node: ts.Node) {
       if (
@@ -160,19 +167,19 @@ describe("配置与契约所有权", () => {
         )
       )
         violations.push(node.getText());
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     }
-    visit(sourceFile(path));
+    visit(await sourceFile(path));
     expect(violations).toEqual([]);
   });
 
   it.each(["post", "page", "media", "category", "link", "tag", "comment"])(
     "%s 的分页字段从公共契约派生",
-    (feature) => {
+    async (feature) => {
       const violations: string[] = [];
       function visit(node: ts.Node) {
         if (ts.isTypeLiteralNode(node) || ts.isInterfaceDeclaration(node)) {
-          const names = node.members.map((member) => member.name?.getText());
+          const names = node.members.map((member) => typeMemberName(member));
           if (
             ["page", "limit", "sortField", "sortOrder"].every((name) =>
               names.includes(name),
@@ -180,10 +187,10 @@ describe("配置与契约所有权", () => {
           )
             violations.push(node.getText());
         }
-        ts.forEachChild(node, visit);
+        node.forEachChild(visit);
       }
       for (const path of sourceFiles(`src/features/${feature}/types`))
-        visit(sourceFile(path));
+        visit(await sourceFile(path));
       expect(violations).toEqual([]);
     },
   );
@@ -191,8 +198,8 @@ describe("配置与契约所有权", () => {
 
 it.each(["category", "post", "page", "tag", "setting"])(
   "%s locale CHECK derives from supportedLanguages",
-  (name) => {
-    const file = sourceFile(`src/lib/db/schema/${name}.ts`);
+  async (name) => {
+    const file = await sourceFile(`src/lib/db/schema/${name}.ts`);
     const calls: ts.CallExpression[] = [];
     function visit(node: ts.Node) {
       if (
@@ -200,7 +207,7 @@ it.each(["category", "post", "page", "tag", "setting"])(
         node.arguments[0]?.getText() === `"${name}_translation_locale_check"`
       )
         calls.push(node);
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     }
     visit(file);
     expect(calls).toHaveLength(1);

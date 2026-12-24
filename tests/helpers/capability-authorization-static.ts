@@ -1,11 +1,14 @@
 import { posix } from "node:path";
-import * as ts from "@typescript/typescript6";
+import * as ts from "typescript/ast";
+import { parseSourceFile } from "@tests/helpers/typescript-source";
 export { loadProductionSources } from "@tests/helpers/capability-authorization-sources";
 
 function bindingIdentifiers(name: ts.BindingName): string[] {
   if (ts.isIdentifier(name)) return [name.text];
   return name.elements.flatMap((element) =>
-    ts.isOmittedExpression(element) ? [] : bindingIdentifiers(element.name),
+    ts.isOmittedExpression(element) || !element.name
+      ? []
+      : bindingIdentifiers(element.name),
   );
 }
 
@@ -81,7 +84,7 @@ function assertNoLegacyProcedureAuthorization(
         found = true;
         return;
       }
-      ts.forEachChild(child, visit);
+      child.forEachChild(visit);
     };
     visit(node);
     return found;
@@ -113,7 +116,7 @@ function assertNoLegacyProcedureAuthorization(
         legacyBindings.add(node.name.text);
         changed = true;
       }
-      ts.forEachChild(node, visitAliases);
+      node.forEachChild(visitAliases);
     };
     visitAliases(sourceFile);
   }
@@ -160,7 +163,7 @@ function assertNoLegacyProcedureAuthorization(
       }
     }
 
-    ts.forEachChild(node, visitUsage);
+    node.forEachChild(visitUsage);
   };
   visitUsage(sourceFile);
 
@@ -206,7 +209,7 @@ function assertNoRoleBasedAuthorization(
         ts.isImportDeclaration(statement) &&
         ts.isStringLiteral(statement.moduleSpecifier) &&
         statement.moduleSpecifier.text === "../rules/user-protection" &&
-        !statement.importClause?.isTypeOnly
+        statement.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword
       ) {
         const bindings = statement.importClause?.namedBindings;
         if (bindings && ts.isNamedImports(bindings)) {
@@ -225,7 +228,7 @@ function assertNoRoleBasedAuthorization(
     // Fail closed even for an unrelated nested shadow, rather than accepting a
     // same-named local function or parameter as the imported domain assertion.
     const rejectShadowedBindings = (node: ts.Node): void => {
-      if (ts.isVariableDeclaration(node) || ts.isParameter(node)) {
+      if (ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) {
         for (const name of bindingIdentifiers(node.name))
           invariantBindings.delete(name);
       } else if (
@@ -237,7 +240,7 @@ function assertNoRoleBasedAuthorization(
       ) {
         invariantBindings.delete(node.name.text);
       }
-      ts.forEachChild(node, rejectShadowedBindings);
+      node.forEachChild(rejectShadowedBindings);
     };
     rejectShadowedBindings(sourceFile);
   }
@@ -251,10 +254,10 @@ function assertNoRoleBasedAuthorization(
     ((ts.isIdentifier(node.expression) &&
       roleEnumBindings.has(node.expression.text) &&
       node.argumentExpression &&
-      ts.isStringLiteralLike(node.argumentExpression) &&
+      ts.isStringLiteralLikeNode(node.argumentExpression) &&
       ROLE_STRING_VALUES.has(node.argumentExpression.text)) ||
       (node.argumentExpression !== undefined &&
-        ts.isStringLiteralLike(node.argumentExpression) &&
+        ts.isStringLiteralLikeNode(node.argumentExpression) &&
         node.argumentExpression.text === "level"));
 
   for (const statement of sourceFile.statements) {
@@ -285,7 +288,8 @@ function assertNoRoleBasedAuthorization(
     let found = false;
     const visit = (child: ts.Node): void => {
       if (
-        (ts.isStringLiteralLike(child) && ROLE_STRING_VALUES.has(child.text)) ||
+        (ts.isStringLiteralLikeNode(child) &&
+          ROLE_STRING_VALUES.has(child.text)) ||
         (ts.isIdentifier(child) &&
           (roleValueBindings.has(child.text) ||
             ROLE_VALUE_NAME.test(child.text))) ||
@@ -298,7 +302,7 @@ function assertNoRoleBasedAuthorization(
         found = true;
         return;
       }
-      ts.forEachChild(child, visit);
+      child.forEachChild(visit);
     };
     visit(node);
     return found;
@@ -308,7 +312,7 @@ function assertNoRoleBasedAuthorization(
     if (ts.isParenthesizedExpression(node)) {
       return isDirectRoleValue(node.expression);
     }
-    if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+    if (ts.isAsExpression(node) || ts.isTypeAssertion(node)) {
       return isDirectRoleValue(node.expression);
     }
     if (ts.isArrayLiteralExpression(node)) {
@@ -317,7 +321,7 @@ function assertNoRoleBasedAuthorization(
       );
     }
     return (
-      (ts.isStringLiteralLike(node) && ROLE_STRING_VALUES.has(node.text)) ||
+      (ts.isStringLiteralLikeNode(node) && ROLE_STRING_VALUES.has(node.text)) ||
       (ts.isIdentifier(node) &&
         (roleValueBindings.has(node.text) ||
           ROLE_VALUE_NAME.test(node.text))) ||
@@ -344,7 +348,7 @@ function assertNoRoleBasedAuthorization(
         changed = true;
       }
 
-      ts.forEachChild(node, collectAliases);
+      node.forEachChild(collectAliases);
     };
     collectAliases(sourceFile);
   }
@@ -406,7 +410,7 @@ function assertNoRoleBasedAuthorization(
       }
     }
 
-    ts.forEachChild(node, visitAuthorization);
+    node.forEachChild(visitAuthorization);
   };
   visitAuthorization(sourceFile);
 
@@ -417,15 +421,13 @@ function assertNoRoleBasedAuthorization(
   }
 }
 
-export function assertNoLegacyAuthorization(
+export async function assertNoLegacyAuthorization(
   fileName: string,
   source: string,
-): void {
-  const sourceFile = ts.createSourceFile(
+): Promise<void> {
+  const sourceFile = await parseSourceFile(
     fileName,
     source,
-    ts.ScriptTarget.Latest,
-    true,
     fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
 
