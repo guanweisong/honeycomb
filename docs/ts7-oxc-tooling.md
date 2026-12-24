@@ -94,3 +94,40 @@ The previously reported audit blockers were remediated without new exceptions:
 Security follow-up local checks: TS 7 type check, type-aware lint, migration
 checks, 55 targeted security/auth/content/observability test files (284/284),
 and the Next.js 16.5.3 production build (69/69 prerendered pages) passed.
+
+
+## Static generation follow-up (2026-12-24)
+
+All Vercel experiments used Next 16.5.3, Bun 1.4.4, iad1 (2 cores,
+8 GB), two workers and 643/643 generated pages. The first preview
+after the tooling and dependency changes had a cold compilation cache;
+the baseline below reused the security-preview cache. Subsequent
+experiments inherited the preceding branch cache except the first
+isolated experiment, which restored the old production cache.
+
+| Cumulative change | Static generation | Deployment log span | Recorded SELECTs |
+| --- | ---: | ---: | ---: |
+| Two workers, default concurrency 8 | 39.6 s | 75.535 s | 1783 |
+| Category recommendation candidate pools | 37.9 s | 110.554 s | 1567 |
+| Single-query tag projection | 34.1 s | 74.295 s | 1111 |
+| Share bilingual list data, settings and menu | 37.6 s | 75.971 s | 528 |
+| Increase per-worker concurrency to 12 (experiment only) | 36.2 s | 79.186 s | 528 |
+
+SELECT counts are the recorded `database.operations.total` select
+metrics between static generation start and completion, obtained by
+subdividing the log windows until no responses were truncated. They
+are not database-driver counts for uninstrumented queries. The
+recommendation metrics changed from 228 errors to 12 successes;
+the underlying original error cause is not established. The settings
+query changed from 494 to 2, and menu reads from 31 to 1. The total
+recorded SELECT count fell 70.4%; the static wall time did not decline
+monotonically. The separate 12-concurrency experiment did not warrant
+retention: its total deployment time was longer and it issued the
+same number of recorded queries. Keep two workers and default concurrency.
+
+Recommendation candidates retain the published-only single-snapshot
+projection and full-link prefetch; post writes invalidate the shared
+list tag. Tag details use one relational query, preserve missing-tag
+404 and localize both names. List data is keyed by slug, with language
+titles and redirects derived after the cached bilingual projection.
+No generated URLs or browser prefetch coverage were reduced.
