@@ -32,8 +32,8 @@
 
 #### Scenario: 框架工具版本对齐
 
-- **WHEN** Next.js 与配套 ESLint 配置使用同一发布线
-- **THEN** 两者 MUST 使用相同补丁版本并通过冻结锁文件安装
+- **WHEN** Next.js 与同一发布线的配套框架依赖（例如 @next/third-parties）被安装或升级
+- **THEN** 配套依赖 MUST 使用相同补丁版本并通过冻结锁文件安装；独立 Lint 工具按兼容性单独锁定
 
 #### Scenario: 发现生产 High 或 Critical 漏洞
 

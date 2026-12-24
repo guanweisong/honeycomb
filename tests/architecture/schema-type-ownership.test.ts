@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sourceFile, sourceFiles } from "@tests/helpers/source-files";

@@ -6,12 +6,12 @@
 
 ### Requirement: Feature 数据契约禁止显式 any
 
-系统 SHALL 使生产代码中的 Feature 数据契约类型和接口不包含显式 `any`，也不得通过关闭 `@typescript-eslint/no-explicit-any` 规避该要求。
+系统 SHALL 使生产代码中的 Feature 数据契约类型和接口不包含显式 `any`，也不得通过关闭 `typescript/no-explicit-any` 规避该要求。
 
 #### Scenario: 新增或修改 Feature 数据契约
 
 - **WHEN** 开发者新增或修改 feature schema、types 或 server 中的数据契约
-- **THEN** 自动化治理测试必须拒绝显式 `any` 和对应 ESLint 抑制
+- **THEN** 自动化治理测试必须拒绝显式 `any` 和对应 Lint 抑制
 
 ### Requirement: 跨层 DTO 必须表达稳定字段
 

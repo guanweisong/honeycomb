@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PublicCommentBaseSchema } from "@/features/comment/schemas/comment.public.schema";

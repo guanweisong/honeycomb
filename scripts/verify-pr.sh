@@ -13,7 +13,7 @@ prepare_fixture
 
 phase "Type checks" bash -e -o pipefail -c \
   'bun --no-env-file run --bun next typegen && bun --no-env-file run --bun tsc --noEmit'
-phase "Lint" bun --no-env-file x --bun eslint .
+phase "Lint" bun --no-env-file run lint
 phase "OpenSpec and diff checks" bash -e -o pipefail -c \
   'bun --no-env-file run --bun openspec validate --all --strict && bun --no-env-file scripts/check-diff.ts'
 phase "Full unit tests" bun --no-env-file run --bun vitest run

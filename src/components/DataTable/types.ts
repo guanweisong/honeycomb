@@ -52,7 +52,7 @@ export interface DataTableProps<TData> {
 
 declare module "@tanstack/react-table" {
   // TanStack's extension point requires the original generic parameters.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // oxlint-disable-next-line typescript/no-unused-vars
   interface ColumnMeta<TData extends RowData, TValue> {
     filterOptions?: MultiSelectOption[];
     pin?: "left" | "right";

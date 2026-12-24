@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { builtinModules } from "node:module";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 
 export interface ModuleDependency {
   specifier: string;

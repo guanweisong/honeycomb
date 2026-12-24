@@ -41,6 +41,7 @@ const packageJson = JSON.parse(
 ) as {
   packageManager: string;
   scripts: Record<string, string>;
+  devDependencies: Record<string, string>;
 };
 const vercelJson = JSON.parse(
   readFileSync(resolve(process.cwd(), "vercel.json"), "utf8"),
@@ -152,9 +153,7 @@ describe("quality workflow", () => {
   });
 
   it("exposes the local PR verification command", () => {
-    expect(packageJson.scripts["verify:pr"]).toBe(
-      "bash scripts/verify-pr.sh",
-    );
+    expect(packageJson.scripts["verify:pr"]).toBe("bash scripts/verify-pr.sh");
   });
 
   it("shares canonical temporary-directory setup across local checks", () => {
@@ -187,12 +186,26 @@ describe("quality workflow", () => {
     expect(packageJson.scripts.dev).toContain("bun run --bun next dev");
     expect(packageJson.scripts.build).toContain("bun run --bun next build");
     expect(packageJson.scripts.start).toBe("bun run --bun next start");
-    expect(packageJson.scripts.lint).toBe("bunx --bun eslint .");
+    expect(packageJson.scripts.lint).toBe(
+      "bun run --bun oxlint --type-aware .",
+    );
     expect(packageJson.scripts["test:unit:run"]).toBe(
       "bun run --bun vitest run",
     );
     expect(`${workflow}\n${fullWorkflow}`).not.toContain("actions/setup-node");
     expect(`${workflow}\n${fullWorkflow}`).not.toMatch(/node-version:/);
+  });
+
+  it("uses TS 7, type-aware Oxlint and Oxfmt without the former direct tooling", () => {
+    expect(packageJson.devDependencies.typescript).toMatch(/^7\./);
+    expect(packageJson.devDependencies.oxlint).toBeDefined();
+    expect(packageJson.devDependencies["oxlint-tsgolint"]).toBeDefined();
+    expect(packageJson.devDependencies.oxfmt).toBeDefined();
+    for (const dependency of ["eslint", "eslint-config-next", "prettier"]) {
+      expect(packageJson.devDependencies[dependency]).toBeUndefined();
+    }
+    expect(packageJson.scripts.format).toContain("bun run --bun oxfmt --write");
+    expect(verifyPrScript).toContain('phase "Lint" bun --no-env-file run lint');
   });
 
   it("keeps Turbopack analysis finite and writes static diagnostics", () => {

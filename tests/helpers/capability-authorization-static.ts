@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import * as ts from "typescript";
+import * as ts from "@typescript/typescript6";
 export { loadProductionSources } from "@tests/helpers/capability-authorization-sources";
 
 function bindingIdentifiers(name: ts.BindingName): string[] {

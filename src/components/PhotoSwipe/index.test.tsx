@@ -45,6 +45,8 @@ describe("PhotoSwipeClient", () => {
     act(() =>
       root.render(
         <PhotoSwipeClient>
+          {/* A gallery image opens PhotoSwipe, not a Next.js page. */}
+          {/* oxlint-disable-next-line nextjs/no-html-link-for-pages */}
           <a href="/cover.jpg" data-pswp-width="1200" data-pswp-height="800">
             cover
           </a>
@@ -78,8 +80,6 @@ describe("PhotoSwipeClient", () => {
     );
 
     expect(container.textContent).toBe("正文");
-    expect(requireDefined(mocks.instances[0]).options.children).toBe(
-      "a[data-pswp-width]",
-    );
+    expect(requireDefined(mocks.instances[0]).options.children).toBe("a[data-pswp-width]");
   });
 });

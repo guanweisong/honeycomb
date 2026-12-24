@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { describe, expect, it } from "vitest";
 import * as providers from "@/lib/auth/providers";
 import * as validation from "@/lib/db/value-validation";

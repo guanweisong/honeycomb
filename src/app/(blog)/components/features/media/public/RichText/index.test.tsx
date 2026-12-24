@@ -8,7 +8,7 @@ vi.mock("next/image", () => ({
     preload,
     ...props
   }: React.ImgHTMLAttributes<HTMLImageElement> & { preload?: boolean }) => (
-    // eslint-disable-next-line @next/next/no-img-element
+    // oxlint-disable-next-line nextjs/no-img-element
     <img
       alt={props.alt ?? ""}
       {...props}
