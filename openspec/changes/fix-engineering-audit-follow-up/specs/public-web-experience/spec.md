@@ -1,5 +1,7 @@
 ## MODIFIED Requirements
 
+> 历史增量。2026-12-24 用户要求恢复登录页原有视频，以下静态登录背景要求已被[主规格](../../../../specs/public-web-experience/spec.md#requirement-交互控件在视口与辅助技术下保持可达)取代；其他要求不受影响。
+
 ### Requirement: 未匹配路由提供可访问恢复页面
 
 应用 MUST 为未匹配路由和动态公开资源不存在的情况提供自定义 not-found 界面，包含明确状态说明和可键盘访问的返回入口。公开路由的说明和返回入口 MUST 使用当前路由语言。

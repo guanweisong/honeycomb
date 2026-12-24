@@ -389,14 +389,51 @@ describe("admin login page", () => {
     expect(card?.parentElement?.className).toContain("min-h-dvh");
   });
 
-  it("uses a static decorative background without autoplay media", async () => {
+  it.each([true, false, undefined])(
+    "restores the muted looping background for motion preference %s",
+    async (matches) => {
+      vi.stubGlobal(
+        "matchMedia",
+        matches === undefined
+          ? undefined
+          : () => Object.assign(new EventTarget(), { matches }),
+      );
+      await act(async () =>
+        root.render(<LoginClient setting={undefined} providers={[]} />),
+      );
+      const video = container.querySelector("video");
+      expect(video?.getAttribute("src")).toBe(
+        "https://assets.honeycomb.test/common/rainAndBird.mp4",
+      );
+      expect(video?.autoplay).toBe(true);
+      expect(video?.muted).toBe(true);
+      expect(video?.loop).toBe(true);
+      expect(video?.playsInline).toBe(true);
+      expect(video?.getAttribute("aria-hidden")).toBe("true");
+      expect(
+        [...container.querySelectorAll("button")].filter((button) =>
+          /(?:暂停|播放)背景动画/.test(button.textContent ?? ""),
+        ),
+      ).toHaveLength(0);
+      expect(
+        container.querySelector("h1")?.parentElement?.parentElement?.className,
+      ).toContain("bg-linear-to-br");
+    },
+  );
+
+  it("retains the same background when the motion preference changes", async () => {
+    const query = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal("matchMedia", () => query);
     await act(async () =>
       root.render(<LoginClient setting={undefined} providers={[]} />),
     );
-    expect(container.querySelector("video")).toBeNull();
-    expect(
-      container.querySelector("h1")?.parentElement?.parentElement?.className,
-    ).toContain("bg-linear-to-br");
+    const video = container.querySelector("video");
+    expect(video).not.toBeNull();
+    await act(async () => {
+      query.matches = false;
+      query.dispatchEvent(new Event("change"));
+    });
+    expect(container.querySelector("video")).toBe(video);
   });
 
   it("associates login labels and autocomplete with the real inputs", async () => {
