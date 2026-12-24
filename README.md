@@ -13,7 +13,7 @@
 
 ## 特性
 
-- **现代化技术栈** - Next.js 16 + React 19 + TypeScript 6.0
+- **现代化技术栈** - Next.js 16 + React 19 + TypeScript 7.1
 - **端到端类型安全** - tRPC + Drizzle ORM + Zod 实现全栈类型推断
 - **国际化支持** - 基于 next-intl 的多语言支持
 - **现代化 UI** - shadcn/ui + Radix UI + Tailwind CSS 4
@@ -210,9 +210,9 @@ bun run build        # 构建生产版本
 bun run start        # 启动生产服务器
 
 # 代码质量
-bun run lint             # ESLint 检查
-bun run lint:fix         # 自动修复可修复的 ESLint 问题
-bun run format           # Prettier 格式化
+bun run lint             # Oxlint 类型感知检查
+bun run lint:fix         # 自动修复可修复的 Oxlint 问题
+bun run format           # Oxfmt 格式化
 bun run check-types      # TypeScript 类型检查
 
 # 测试
@@ -447,7 +447,7 @@ bun run test:unit:coverage
 ### 代码规范
 
 - 使用 TypeScript 严格模式
-- 遵循 Prettier 格式化
+- 遵循 Oxfmt 格式化
 - 编写单元测试
 - 添加 JSDoc 注释
 

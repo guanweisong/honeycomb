@@ -5,8 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaRecord } from "@/features/media/types/media.record";
 import type { trpcClient } from "@/lib/trpc/client/trpc";
 
+type MediaIndexQuery = typeof trpcClient.media.index.query;
+
 const transport = vi.hoisted(() => ({
-  request: vi.fn<typeof trpcClient.media.index.query>(),
+  request:
+    vi.fn<
+      (
+        ...args: Parameters<MediaIndexQuery>
+      ) => Promise<Awaited<ReturnType<MediaIndexQuery>>>
+    >(),
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpcClient: { media: { index: { query: transport.request } } },
@@ -15,7 +22,10 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
   useCurrentUser: () => ({ user: { id: "account-a" } }),
 }));
 
-import { getMediaQueryInput, useMediaQuery } from "@/app/admin/(dashboard)/media/components/media-query";
+import {
+  getMediaQueryInput,
+  useMediaQuery,
+} from "@/app/admin/(dashboard)/media/components/media-query";
 
 function media(id: string): MediaRecord {
   return {

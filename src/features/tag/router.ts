@@ -1,5 +1,5 @@
 import "server-only";
-import { listTags } from "@/features/tag/server/tag-queries";
+import { getTagDetail, listTags } from "@/features/tag/server/tag-queries";
 import {
   createTag,
   destroyTags,
@@ -16,6 +16,8 @@ import { Permission } from "@/lib/auth/permissions";
 
 import { DeleteBatchSchema } from "@/lib/validation/delete.batch.schema";
 
+import { z } from "zod";
+import { IdSchema } from "@/lib/validation/id.schema";
 import { TagListQuerySchema } from "@/features/tag/schemas/tag.list.schema";
 import { TagInsertSchema } from "@/features/tag/schemas/tag.insert.schema";
 import { TagUpdateSchema } from "@/features/tag/schemas/tag.update.schema";
@@ -27,6 +29,9 @@ export const tagRouter = createTRPCRouter({
   index: publicProcedure
     .input(TagListQuerySchema)
     .query(({ input, ctx }) => listTags(ctx.db, input)),
+  detail: publicProcedure
+    .input(z.object({ id: IdSchema }))
+    .query(({ input, ctx }) => getTagDetail(ctx.db, input.id)),
   create: permissionProcedure(Permission.tagCreate)
     .input(TagInsertSchema)
     .mutation(({ input, ctx }) =>

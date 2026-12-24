@@ -1,7 +1,6 @@
 import "server-only";
 
 import { supportedLanguages } from "@/lib/i18n/i18n";
-import { MAX_PAGE_SIZE } from "@/lib/validation/resource-limits";
 
 const EMPTY_DETAIL_ID_PLACEHOLDER = "__no-published-detail__";
 
@@ -30,8 +29,8 @@ export async function getPublishedPageDetailStaticParams() {
 }
 
 /**
- * Enumerate published detail IDs for build-time prerendering without loading
- * detail bodies. Cache Components requires at least one generated param, so an
+ * Prerender the most recently updated published detail in both languages.
+ * Other IDs are generated on demand using ISR. Cache Components requires at least one generated param, so an
  * invalid placeholder keeps an empty blog buildable and is rejected by the
  * detail route's existing ID validation.
  */
@@ -41,22 +40,9 @@ export async function getLocalizedDetailStaticParams(
     limit: number,
   ) => Promise<Array<{ id: string }>>,
 ) {
-  const entries: Array<{ id: string }> = [];
-
-  for (let page = 1; ; page += 1) {
-    const batch = await listPublishedEntries(page, MAX_PAGE_SIZE);
-    entries.push(...batch);
-    if (batch.length < MAX_PAGE_SIZE) break;
-  }
-
-  if (entries.length === 0) {
-    return supportedLanguages.map((locale) => ({
-      locale,
-      id: EMPTY_DETAIL_ID_PLACEHOLDER,
-    }));
-  }
-
-  return supportedLanguages.flatMap((locale) =>
-    entries.map(({ id }) => ({ locale, id })),
-  );
+  const [entry] = await listPublishedEntries(1, 1);
+  return supportedLanguages.map((locale) => ({
+    locale,
+    id: entry?.id ?? EMPTY_DETAIL_ID_PLACEHOLDER,
+  }));
 }

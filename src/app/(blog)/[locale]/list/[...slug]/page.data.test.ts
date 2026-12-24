@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   postIndex: vi.fn(),
   settingIndex: vi.fn(),
   tagIndex: vi.fn(),
+  tagDetail: vi.fn(),
   userDetail: vi.fn(),
 }));
 
@@ -29,7 +30,7 @@ describe("cached blog list page data", () => {
       menu: { index: mocks.menuIndex },
       post: { index: mocks.postIndex },
       setting: { index: mocks.settingIndex },
-      tag: { index: mocks.tagIndex },
+      tag: { index: mocks.tagIndex, detail: mocks.tagDetail },
       user: { detail: mocks.userDetail },
     });
     mocks.menuIndex.mockReset().mockResolvedValue({ list: [] });
@@ -38,21 +39,27 @@ describe("cached blog list page data", () => {
       total: 1,
     });
     mocks.settingIndex.mockReset().mockResolvedValue({
-      siteName: { en: "Honeycomb" },
-      siteSubName: { en: "A blog" },
+      siteName: { en: "Honeycomb", zh: "蜂巢" },
+      siteSubName: { en: "A blog", zh: "博客" },
     });
     mocks.tagIndex.mockReset().mockResolvedValue({ list: [] });
+    mocks.tagDetail.mockReset().mockResolvedValue(null);
     mocks.userDetail.mockReset().mockResolvedValue(null);
   });
 
   it("caches URL-dependent list data without request-scoped observability IDs", async () => {
     const result = await getCachedListPageData("en", ["category"]);
 
-    expect(mocks.cacheLife).toHaveBeenCalledOnce();
+    expect(mocks.cacheLife).toHaveBeenCalledTimes(2);
     expect(mocks.cacheLife).toHaveBeenCalledWith("hours");
-    expect(mocks.cacheTag).toHaveBeenCalledOnce();
+    expect(mocks.cacheTag).toHaveBeenCalledWith("public.blog-lists");
+    expect(mocks.cacheTag).toHaveBeenCalledWith("public.blog-shell");
     expect(mocks.createServerClient).toHaveBeenCalledWith({
       requestContext: { requestId: "public-list-cache-fill" },
+      skipRequestObservability: true,
+    });
+    expect(mocks.createServerClient).toHaveBeenCalledWith({
+      requestContext: { requestId: "public-metadata-cache-fill" },
       skipRequestObservability: true,
     });
     expect(mocks.postIndex).toHaveBeenCalledWith({
@@ -69,6 +76,67 @@ describe("cached blog list page data", () => {
       listResult: { list: [{ id: "post-1" }], total: 1 },
     });
     expect(JSON.stringify(result)).not.toContain("requestId");
+  });
+
+  it("loads a tag by ID without a paginated index query", async () => {
+    const id = "a".repeat(24);
+    mocks.tagDetail.mockResolvedValue({
+      id,
+      name: { en: "Example", zh: "示例" },
+    });
+    const result = await getCachedListPageData("zh", ["tags", id]);
+    expect(mocks.tagDetail).toHaveBeenCalledExactlyOnceWith({ id });
+    expect(mocks.tagIndex).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      kind: "content",
+      typeName: "示例",
+      queryParams: { tagId: id },
+    });
+  });
+
+  it("localizes the same bilingual projection without mixing tag titles or site settings", async () => {
+    const id = "a".repeat(24);
+    mocks.tagDetail.mockResolvedValue({
+      id,
+      name: { en: "Example", zh: "示例" },
+    });
+    const zh = await getCachedListPageData("zh", ["tags", id]);
+    const en = await getCachedListPageData("en", ["tags", id]);
+    expect(zh).toMatchObject({
+      kind: "content",
+      locale: "zh",
+      typeName: "示例",
+      siteName: "蜂巢",
+      siteSubName: "博客",
+    });
+    expect(en).toMatchObject({
+      kind: "content",
+      locale: "en",
+      typeName: "Example",
+      siteName: "Honeycomb",
+      siteSubName: "A blog",
+    });
+  });
+
+  it("prefixes a shared legacy redirect with the requested locale", async () => {
+    mocks.menuIndex.mockResolvedValue({
+      list: [
+        { id: "category-alias", path: "old+alias", title: { zh: "旧别名" } },
+      ],
+    });
+    await expect(
+      getCachedListPageData("zh", ["category", "old+alias"]),
+    ).resolves.toEqual({
+      kind: "redirect",
+      href: "/zh/list/category/~category-alias",
+    });
+    await expect(
+      getCachedListPageData("en", ["category", "old+alias"]),
+    ).resolves.toEqual({
+      kind: "redirect",
+      href: "/en/list/category/~category-alias",
+    });
+    expect(mocks.postIndex).not.toHaveBeenCalled();
   });
 
   it("does not open a database context for malformed list routes", async () => {

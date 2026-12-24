@@ -138,10 +138,10 @@ describe("public post-list pagination", () => {
     await act(async () => {
       await requireDefined(query).fetchNextPage();
     });
-    expect(transport.request).toHaveBeenCalledExactlyOnceWith({
-      ...queryParams,
-      cursor: initialData.nextCursor,
-    });
+    expect(transport.request).toHaveBeenCalledExactlyOnceWith(
+      { ...queryParams, cursor: initialData.nextCursor },
+      { signal: expect.any(AbortSignal) },
+    );
     expect(requireDefined(query).data?.pages).toHaveLength(2);
   });
 

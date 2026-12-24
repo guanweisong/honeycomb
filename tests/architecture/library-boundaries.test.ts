@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { sourceFiles } from "@tests/helpers/source-files";
 import { isDisplayContract } from "@tests/helpers/feature-inventory";
 import {

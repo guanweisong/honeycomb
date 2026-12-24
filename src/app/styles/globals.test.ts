@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from "node:fs";
 import tailwindcss from "@tailwindcss/postcss";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import postcss from "postcss";
 import { beforeAll, describe, expect, it } from "vitest";
 const css = postcss.parse(readFileSync("src/app/styles/globals.css", "utf8"));

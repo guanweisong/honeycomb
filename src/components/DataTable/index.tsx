@@ -93,7 +93,7 @@ function DataTableContent<TData>(
     handlePaginationChange,
   ]);
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table 使用可变辅助对象，此处仅隔离 React Compiler 抑制范围。
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Table 使用可变辅助对象，此处仅隔离 React Compiler 抑制范围。
   const table = useReactTable({
     data: data.list,
     columns,

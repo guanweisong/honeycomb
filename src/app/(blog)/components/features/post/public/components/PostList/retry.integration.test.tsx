@@ -11,7 +11,8 @@ import { PostType } from "@/features/post/types/post.type";
 
 const transport = vi.hoisted(() => ({ request: vi.fn() }));
 let notifyIntersection:
-  ((entries: Array<{ isIntersecting: boolean }>) => void) | undefined;
+  | ((entries: Array<{ isIntersecting: boolean }>) => void)
+  | undefined;
 const intersect = () => notifyIntersection?.([{ isIntersecting: true }]);
 let notificationsOnObserve = 1;
 vi.mock("@/lib/trpc/client/trpc", () => ({
@@ -172,6 +173,41 @@ describe("PostList query recovery", () => {
     expect(container.textContent).toContain("original-first");
     expect(container.textContent).toContain("second");
     expect(container.textContent).toContain("listEnd");
+  });
+
+  it("cancels the obsolete tRPC pagination request when filters change", async () => {
+    let oldSignal: AbortSignal | undefined;
+    transport.request
+      .mockImplementationOnce(
+        (_input, options?: { signal: AbortSignal }) =>
+          new Promise<PublicPostListResult>((_resolve, reject) => {
+            oldSignal = options?.signal;
+            oldSignal?.addEventListener("abort", () =>
+              reject(oldSignal?.reason),
+            );
+          }),
+      )
+      .mockResolvedValueOnce(page("new-second", false));
+
+    await render();
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect(oldSignal?.aborted).toBe(false);
+
+    await render("new");
+
+    expect(oldSignal?.aborted).toBe(true);
+    expect(
+      transport.request.mock.calls.map(([input]) => input.categoryId),
+    ).toEqual(["original", "new"]);
+    expect(container.textContent).toContain("new-second");
+    expect(container.textContent).not.toContain("original-first");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(
+      client.getQueryData(["posts", { limit: 1, categoryId: "original" }]),
+    ).toEqual({
+      pages: [page("original-first")],
+      pageParams: [null],
+    });
   });
 
   it("does not carry a failed query's pause into new filters", async () => {

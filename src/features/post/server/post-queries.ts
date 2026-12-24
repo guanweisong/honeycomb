@@ -239,6 +239,7 @@ export async function getPost(
 export async function getRandomPostsByCategory(
   db: Database,
   categoryId: string,
+  limit = 10,
 ) {
   // Limit parent rows first, then read their public translations in one snapshot.
   const selected = db
@@ -251,7 +252,7 @@ export async function getRandomPostsByCategory(
       ),
     )
     .orderBy(sql`abs(random())`)
-    .limit(10)
+    .limit(limit)
     .as("random_posts");
   const rows = await observeDbOperation(
     "post.random-by-category",
@@ -325,7 +326,7 @@ export async function listPublishedPostSitemapEntries(
   );
 }
 
-/** Published-only IDs used to prerender public author and tag list routes. */
+/** One published author and tag sample for build-time route validation. */
 export async function listPublishedPostListFilterIds(db: Database) {
   const [authors, tags] = await Promise.all([
     observeDbOperation("post.public-list-path-ids.authors", "select", () =>
@@ -333,7 +334,9 @@ export async function listPublishedPostListFilterIds(db: Database) {
         .select({ id: schema.post.authorId })
         .from(schema.post)
         .where(eq(schema.post.status, PostStatus.PUBLISHED))
-        .groupBy(schema.post.authorId),
+        .groupBy(schema.post.authorId)
+        .orderBy(asc(schema.post.authorId))
+        .limit(1),
     ),
     observeDbOperation("post.public-list-path-ids.tags", "select", () =>
       db
@@ -346,7 +349,9 @@ export async function listPublishedPostListFilterIds(db: Database) {
               and ${schema.post.status} = ${PostStatus.PUBLISHED}
           )`,
         )
-        .groupBy(schema.postTag.tagId),
+        .groupBy(schema.postTag.tagId)
+        .orderBy(asc(schema.postTag.tagId))
+        .limit(1),
     ),
   ]);
 

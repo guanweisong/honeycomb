@@ -343,6 +343,31 @@ test.describe("blog detail body prefetch", () => {
     await expect(page).toHaveURL(href);
   });
 
+  test("@production prefetches an article omitted from build-time params", async ({
+    page,
+  }) => {
+    const payloads = await captureRscPayloads(page);
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openBlogHome(page);
+
+    const href = "/en/archives/000000000000000000000017";
+    const bodyText = "Deterministic browser test content with a cover.";
+    const link = page.locator(`main a[href="${href}"]`).first();
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeVisible();
+    await expectPrefetchedBody(payloads, href, bodyText, { completed: true });
+
+    await link.click();
+    await expect(page).toHaveURL(href);
+    await expect(page.locator("main .prose-editor").first()).toContainText(
+      bodyText,
+    );
+    await page.reload();
+    await expect(page.locator("main .prose-editor").first()).toContainText(
+      bodyText,
+    );
+  });
+
   test("@production prefetches the public page body from the menu", async ({
     page,
   }) => {

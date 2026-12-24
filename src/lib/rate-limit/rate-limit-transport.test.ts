@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { mockAbortSignalTimeout } from "@tests/helpers/abort-signal-timeout";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApiRatelimit, limitWithTimeout } from "@/lib/rate-limit/rate-limit";
+import {
+  createApiRatelimit,
+  limitWithTimeout,
+} from "@/lib/rate-limit/rate-limit";
 import { configureObservability } from "@/lib/observability/server/registry";
 import { createMemoryObservability } from "@tests/helpers/memory-observability";
 
@@ -85,6 +88,7 @@ describe("rate limit transport deadline", () => {
     });
     await vi.advanceTimersByTimeAsync(750);
     expect(await request).toMatchObject({ unavailable: true });
+    await vi.advanceTimersByTimeAsync(5000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

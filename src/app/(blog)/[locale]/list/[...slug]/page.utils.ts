@@ -5,7 +5,8 @@ import {
 } from "@/app/(blog)/lib/category-route";
 import getCurrentPathOfMenu from "@/app/(blog)/lib/get-current-path-of-menu";
 import type { createServerClient } from "@/app/trpc/server";
-import type { MultiLangEnum } from "@/lib/i18n/i18n";
+import type { MultiLang } from "@/lib/i18n/multi-lang";
+import { getCachedPublicMenu } from "@/app/(blog)/lib/public-menu";
 import { PostStatus } from "@/features/post/types/post.status";
 import type { PostListQueryInput } from "@/features/post/types/post.list-query";
 import { IdSchema } from "@/lib/validation/id.schema";
@@ -13,7 +14,6 @@ import { IdSchema } from "@/lib/validation/id.schema";
 const PAGE_SIZE = 10;
 
 type ListContextInput = {
-  locale: MultiLangEnum;
   slug?: string[];
 };
 
@@ -27,7 +27,7 @@ export type ListContextResolution =
       context: {
         queryParams: PostListQueryInput;
         type: string;
-        typeName: string;
+        typeName: string | MultiLang | null;
       };
     };
 
@@ -42,7 +42,7 @@ export function isValidListRoute(slug: string[] = []) {
 
 /** 将动态列表路径解析为唯一的查询条件和本地化标题上下文。 */
 export async function resolveListContext(
-  { locale, slug = [] }: ListContextInput,
+  { slug = [] }: ListContextInput,
   caller: ListContextCaller,
 ): Promise<ListContextResolution> {
   const type = slug[0];
@@ -52,7 +52,7 @@ export async function resolveListContext(
   )
     return { kind: "not-found" };
   const typeValue = slug.at(-1) ?? "";
-  let typeName = typeValue;
+  let typeName: string | MultiLang | null = typeValue;
   let queryParams: PostListQueryInput = {
     status: [PostStatus.PUBLISHED],
     limit: PAGE_SIZE,
@@ -66,7 +66,7 @@ export async function resolveListContext(
         typeName = "";
         break;
       }
-      const items = (await caller.menu.index()).list;
+      const items = (await getCachedPublicMenu()).list;
       const matches = (expected: string[]) =>
         expected.length === paths.length &&
         expected.every((path, index) => path === paths[index]);
@@ -80,23 +80,23 @@ export async function resolveListContext(
         if (!legacy) return { kind: "not-found" };
         return {
           kind: "redirect",
-          href: `/${locale}${getCategoryHref(getCategoryRouteSegments({ id: legacy.id, menu: items }))}`,
+          href: getCategoryHref(
+            getCategoryRouteSegments({ id: legacy.id, menu: items }),
+          ),
         };
       }
       queryParams = { ...queryParams, categoryId: category.id };
-      typeName = category.title?.[locale] ?? "";
+      typeName = category.title ?? null;
       break;
     }
     case "tags": {
-      const matchedTag = (
-        await caller.tag.index({ limit: 1, page: 1, id: [typeValue] })
-      ).list[0];
+      const matchedTag = await caller.tag.detail({ id: typeValue });
       if (!matchedTag) return { kind: "not-found" };
       queryParams = {
         ...queryParams,
         tagId: matchedTag.id,
       };
-      typeName = matchedTag.name?.[locale] ?? "";
+      typeName = matchedTag.name ?? null;
       break;
     }
     case "authors": {

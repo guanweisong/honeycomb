@@ -19,8 +19,17 @@ export default function useInfiniteQueryPostList(
   return useInfiniteQuery({
     enabled,
     queryKey: ["posts", queryParams],
-    queryFn: ({ pageParam }: { pageParam: PublicPostCursor | null }) =>
-      trpcClient.post.index.query({ ...queryParams, cursor: pageParam }),
+    queryFn: ({
+      pageParam,
+      signal,
+    }: {
+      pageParam: PublicPostCursor | null;
+      signal: AbortSignal;
+    }) =>
+      trpcClient.post.index.query(
+        { ...queryParams, cursor: pageParam },
+        { signal },
+      ),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: null,
     // React Query stamps initial data with the current time; defer seeding

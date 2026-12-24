@@ -1,6 +1,6 @@
 // Playwright preloads this only in the guarded, local web-server process.
 const siteverify = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- Node preloads this fixture synchronously through --require.
+// oxlint-disable-next-line typescript/no-require-imports -- Node preloads this fixture synchronously through --require.
 const { turnstile } = require("./auth.json");
 
 if (

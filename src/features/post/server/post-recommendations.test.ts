@@ -107,6 +107,9 @@ it("limits posts rather than translation rows and projects only public random-ca
   }
   const result = await getRandomPostsByCategory(db, "category");
   expect(result).toHaveLength(10);
+  const pool = await getRandomPostsByCategory(db, "category", 30);
+  expect(pool).toHaveLength(15);
+  expect(new Set(pool.map((row) => row.id)).size).toBe(15);
   expect(new Set(result.map((row) => row.id)).size).toBe(10);
   for (const row of result) {
     expect(Object.keys(row).sort()).toEqual(["id", "quoteContent", "title"]);

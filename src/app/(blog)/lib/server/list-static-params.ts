@@ -2,7 +2,7 @@ import "server-only";
 
 import { supportedLanguages } from "@/lib/i18n/i18n";
 
-/** Generate only public filter routes that currently have published posts. */
+/** Generate a real sample of each published filter kind; other URLs use ISR. */
 export async function getPublishedPostListStaticParams() {
   const [{ getDb }, { listPublishedPostListFilterIds }] = await Promise.all([
     import("@/lib/db/db"),

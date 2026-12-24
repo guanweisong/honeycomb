@@ -12,9 +12,16 @@ import type { MediaIndexInput } from "@/features/media/types/media.list";
 
 import type { trpcClient } from "@/lib/trpc/client/trpc";
 
+type MediaIndexQuery = typeof trpcClient.media.index.query;
+
 type MediaPage = Awaited<ReturnType<typeof trpcClient.media.index.query>>;
 const transport = vi.hoisted(() => ({
-  request: vi.fn<typeof trpcClient.media.index.query>(),
+  request:
+    vi.fn<
+      (
+        ...args: Parameters<MediaIndexQuery>
+      ) => Promise<Awaited<ReturnType<MediaIndexQuery>>>
+    >(),
   accountId: "account-a" as string | undefined,
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
@@ -179,7 +186,8 @@ describe("media reconciliation with React and TanStack Query", () => {
 
   it("keeps only the previous rows while the next page is pending", async () => {
     let finish:
-      ((value: { list: MediaViewModel[]; total: number }) => void) | undefined;
+      | ((value: { list: MediaViewModel[]; total: number }) => void)
+      | undefined;
     transport.request.mockImplementation(({ page }: MediaIndexInput) =>
       page === 1
         ? Promise.resolve({ list: [media("first")], total: 2 })

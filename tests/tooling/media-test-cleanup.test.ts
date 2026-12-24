@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { sourceFile } from "@tests/helpers/source-files";
 
 it("closes the competing media test client even if pending deletion rejects", () => {

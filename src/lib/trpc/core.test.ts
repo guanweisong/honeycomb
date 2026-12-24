@@ -377,6 +377,24 @@ describe("capability procedures", () => {
     await expect(caller.any()).resolves.toBe("any");
   });
 
+  it("retains the original request context while narrowing the permitted user", async () => {
+    const context = createContext({ id: "admin-1", level: UserLevel.ADMIN });
+    const router = createTRPCRouter({
+      authorized: permissionProcedure(Permission.postUpdate).query(
+        ({ ctx }) => {
+          expect(ctx.user.id).toBe("admin-1");
+          expect(ctx.db).toBe(context.db);
+          expect(ctx.header).toBe(context.header);
+          expect(ctx.requestId).toBe(context.requestId);
+          expect(ctx.hasRequest).toBe(context.hasRequest);
+          return "ok";
+        },
+      ),
+    });
+
+    await expect(router.createCaller(context).authorized()).resolves.toBe("ok");
+  });
+
   it("denies unauthenticated, unknown-role, unknown-permission, and empty checks", async () => {
     const router = createTRPCRouter({
       authenticated: permissionProcedure(Permission.postUpdate).query(

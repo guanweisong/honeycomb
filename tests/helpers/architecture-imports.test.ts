@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { describe, expect, it, vi } from "vitest";
 import { requireDefined } from "@tests/helpers/require-defined";
 import {
@@ -11,8 +11,8 @@ import {
   runtimeDependencyViolations,
 } from "@tests/helpers/architecture-imports";
 
-vi.mock("typescript", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("typescript")>();
+vi.mock("@typescript/typescript6", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@typescript/typescript6")>();
   return {
     ...actual,
     default: {

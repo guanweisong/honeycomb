@@ -1,5 +1,5 @@
 import { createTRPCReact } from "@trpc/react-query";
-import { httpBatchLink } from "@trpc/client/links/httpBatchLink";
+import { createTRPCClient, httpBatchLink, routerType } from "@trpc/client";
 import type { AppRouter } from "@/app/trpc/router";
 
 /**
@@ -19,7 +19,8 @@ export const trpc = createTRPCReact<AppRouter>();
  *
  * 注意：已移除 transformer 以支持当前运行时约束。
  */
-export const trpcClient = trpc.createClient({
+export const trpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [
     httpBatchLink({
       url: "/api/trpc",

@@ -8,7 +8,7 @@ vi.mock("next/image", () => ({
     preload,
     ...props
   }: React.ImgHTMLAttributes<HTMLImageElement> & { preload?: boolean }) => (
-    // eslint-disable-next-line @next/next/no-img-element
+    // oxlint-disable-next-line nextjs/no-img-element
     <img
       alt={props.alt ?? ""}
       {...props}
@@ -76,6 +76,9 @@ describe("RichText", () => {
       expect.arrayContaining(["noopener", "noreferrer"]),
     );
     expect(link?.querySelector("img")?.alt).toBe("封面图");
+    expect(link?.querySelector("img")?.getAttribute("sizes")).toBe(
+      "(max-width: 719px) calc(100vw - 16px), (max-width: 831px) 702px, (max-width: 935px) calc(100vw - 18px), 918px",
+    );
   });
 
   it("keeps authored alternative text instead of substituting the media name", () => {

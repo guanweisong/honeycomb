@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { createValidFileMatcher } from "next/dist/server/lib/find-page-file";
 import { moduleDependencies } from "@tests/helpers/architecture-imports";
 import { filesInDirectory, sourceFile } from "@tests/helpers/source-files";

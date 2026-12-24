@@ -271,6 +271,19 @@ describe("Post Router", () => {
   });
 
   describe("getRandomByCategory procedure", () => {
+    it.each([0, 31, 1.5])(
+      "rejects invalid candidate pool size %s before querying",
+      async (limit) => {
+        const caller = postRouter.createCaller(createMockContext(null, mockDb));
+        await expect(
+          caller.getRandomByCategory({
+            categoryId: TEST_IDS.ID_1,
+            limit,
+          }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        expect(mockDb.select).not.toHaveBeenCalled();
+      },
+    );
     it("should return random posts from category", async () => {
       // 设置带排序的随机文章查询模拟调用链。
       mockDb.select.mockReturnValueOnce(mockDb);

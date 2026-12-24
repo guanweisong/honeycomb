@@ -158,7 +158,7 @@ export function createApiRatelimit(
     // Each HTTP operation owns a fresh deadline; the outer race still bounds
     // non-transport failures and preserves the existing environment policy.
     signal: () => AbortSignal.timeout(API_RATE_LIMIT_TIMEOUT_MS),
-    retry: { retries: 0 },
+    retry: false,
   });
   return new Ratelimit({
     redis,

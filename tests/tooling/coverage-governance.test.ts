@@ -137,12 +137,12 @@ describe("coverage governance", () => {
     );
   });
 
-  it("keeps type-aware ESLint contracts in the required serial tooling lane", () => {
+  it("keeps type-aware Oxlint contracts in the required serial tooling lane", () => {
     const processTests = processConfig.test as TestUserConfig;
     expect(processTests.fileParallelism).toBe(false);
     expect(processTests.maxWorkers).toBe(1);
     for (const path of [
-      "tests/tooling/eslint-console-boundaries.test.ts",
+      "tests/tooling/oxlint-console-boundaries.test.ts",
       "tests/tooling/type-aware-lint.test.ts",
       "tests/tooling/react-lint-policy.test.ts",
     ]) {

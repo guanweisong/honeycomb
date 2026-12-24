@@ -1,23 +1,9 @@
 // @vitest-environment node
+import { lintFixtures } from "@tests/helpers/oxlint-fixtures";
+import { expect, it } from "vitest";
 
-import { resolve } from "node:path";
-import { ESLint } from "eslint";
-import { beforeAll, expect, it } from "vitest";
-
-const eslint = new ESLint({
-  overrideConfigFile: resolve("eslint.config.ts"),
-});
-
-// Separate bounded TypeScript-project initialization from the rule contract.
-beforeAll(async () => {
-  await eslint.lintText("export {};", {
-    filePath: resolve("src/lib/errors/application-error.ts"),
-  });
-}, 60_000);
-
-it("类型感知Lint拒绝隐式any跨越赋值、调用、属性和返回边界", async () => {
-  const results = await eslint.lintText(
-    `
+it("类型感知Lint拒绝隐式any跨越赋值、调用、属性、参数和返回边界，测试替身保留原有例外", () => {
+  const source = `
     declare const external: any;
     declare function accept(value: string): void;
     export const assigned: string = external;
@@ -25,12 +11,10 @@ it("类型感知Lint拒绝隐式any跨越赋值、调用、属性和返回边界
     external();
     accept(external);
     export function returned(): string { return external; }
-  `,
-    { filePath: resolve("src/lib/errors/application-error.ts") },
-  );
-  const ruleIds = results.flatMap((result) =>
-    result.messages.map((message) => message.ruleId),
-  );
+  `;
+  const production = "src/lib/errors/application-error.ts";
+  const test = "src/lib/errors/application-error.test.ts";
+  const diagnostics = lintFixtures({ [production]: source, [test]: source });
   for (const rule of [
     "assignment",
     "return",
@@ -38,6 +22,23 @@ it("类型感知Lint拒绝隐式any跨越赋值、调用、属性和返回边界
     "member-access",
     "argument",
   ]) {
-    expect(ruleIds).toContain(`@typescript-eslint/no-unsafe-${rule}`);
+    const code = `typescript(no-unsafe-${rule})`;
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        filename: production,
+        code,
+        severity: "error",
+      }),
+    );
+    expect(diagnostics).not.toContainEqual(
+      expect.objectContaining({ filename: test, code }),
+    );
   }
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({
+      filename: test,
+      code: "typescript(no-explicit-any)",
+      severity: "error",
+    }),
+  );
 }, 30_000);

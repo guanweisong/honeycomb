@@ -32,7 +32,7 @@ function getRedisClient(): Redis | null {
     // Give each request its own deadline and abort the underlying HTTP work.
     signal: () => AbortSignal.timeout(redisRequestTimeoutMs),
     // Public reads already fall back to DB; invalidation owns its one retry.
-    retry: { retries: 0 },
+    retry: false,
   });
   return redisClient;
 }

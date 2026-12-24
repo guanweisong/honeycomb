@@ -158,16 +158,20 @@ describe("Upstash cache request deadlines", () => {
     expect(secondSignal?.aborted).toBe(false);
   });
 
-  it("does not add SDK retries or backoff before an existing caller can fall back", async () => {
-    const { cache } = await loadCache();
-    fetchMock.mockRejectedValue(new Error("Redis unavailable"));
-    const state = track(cache.getCacheVersion("post.index", "version"));
+  it.each(["getCacheVersion", "bumpCacheVersion"] as const)(
+    "does not replay %s or add SDK backoff before callers handle a failure",
+    async (operation) => {
+      const { cache } = await loadCache();
+      fetchMock.mockRejectedValue(new Error("Redis unavailable"));
+      const state = track(cache[operation]("post.index", "version"));
 
-    await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
 
-    expect(state).toEqual({ status: "rejected", value: expect.any(Error) });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
+      expect(state).toEqual({ status: "rejected", value: expect.any(Error) });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each(["version", "payload", "fill"] as const)(
     "retains the public database result when the cache %s request never returns",
