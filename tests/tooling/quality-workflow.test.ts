@@ -199,7 +199,14 @@ describe("quality workflow", () => {
   it("uses TS 7, type-aware Oxlint and Oxfmt without the former direct tooling", () => {
     expect(packageJson.devDependencies.typescript).toMatch(/^7\./);
     expect(packageJson.devDependencies.oxlint).toBeDefined();
-    expect(packageJson.devDependencies["oxlint-tsgolint"]).toBeDefined();
+    expect(packageJson.devDependencies.tsrs).toMatch(/^7\./);
+    expect(packageJson.devDependencies["oxlint-tsgolint"]).toBeUndefined();
+    expect(packageJson.scripts["check-types"]).toBe(
+      "bun run --bun next typegen && bun run --bun tsrs --noEmit",
+    );
+    expect(verifyPrScript).toContain(
+      "bun --no-env-file run --bun tsrs --noEmit",
+    );
     expect(packageJson.devDependencies.oxfmt).toBeDefined();
     for (const dependency of ["eslint", "eslint-config-next", "prettier"]) {
       expect(packageJson.devDependencies[dependency]).toBeUndefined();

@@ -1,10 +1,12 @@
 # TS 7 and Oxc tooling migration
 
-- `bun run check-types` and Next's default local CLI use TypeScript 7.1.2.
-  The separate official `@typescript/typescript6` package is dev-only and
-  supplies the JavaScript AST API used by existing architecture tests; it
-  is not used to check or build the application.
-- `bun run lint` runs Oxlint with its native type-aware backend, retaining
+- `bun run check-types` and local PR verification use TSRS 7.1.0, which
+  ports TypeScript 7.1.2. Next's default build CLI still uses the official
+  TypeScript 7.1.2 package, with its build-time checks enabled. The separate
+  official `@typescript/typescript6` package supplies the JavaScript AST
+  API used by existing architecture tests; it is not used to check or
+  build the application.
+- `bun run lint` runs Oxlint with the TSRS type-aware backend, retaining
   the five explicit `no-unsafe-*` rules, React effect and mutation rules,
   production console boundary, exact exceptions, and the migrated Next.js,
   React, accessibility and TypeScript preset rules. The actual CLI tests
