@@ -162,7 +162,7 @@ export const permissionsProcedure = (
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      return next({ ctx: { ...ctx, user } });
+      return next({ ctx: { user } });
     }),
   );
 };

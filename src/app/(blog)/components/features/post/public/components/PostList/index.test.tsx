@@ -288,6 +288,11 @@ describe("PostList", () => {
     expect(container.textContent).toContain("照片标题");
     expect(container.textContent).toContain("“引用正文” —— 引用作者");
     expect(container.querySelectorAll("img")).toHaveLength(3);
+    for (const image of container.querySelectorAll("img")) {
+      expect(image.getAttribute("sizes")).toBe(
+        "(max-width: 719px) calc(100vw - 16px), (max-width: 831px) 702px, (max-width: 935px) calc(100vw - 18px), 918px",
+      );
+    }
     expect(container.querySelector("img")?.getAttribute("data-preload")).toBe(
       "true",
     );

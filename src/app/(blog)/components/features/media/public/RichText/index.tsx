@@ -3,6 +3,7 @@ import parse, {
   type HTMLReactParserOptions,
 } from "html-react-parser";
 import Image from "next/image";
+import { CONTENT_IMAGE_SIZES } from "@/app/(blog)/lib/content-image-sizes";
 import type { MediaRecord as MediaEntity } from "@/features/media/types/media.record";
 import { PhotoSwipeClient } from "@/components/PhotoSwipe";
 import { sanitizeRichText } from "@/lib/security/sanitize-html";
@@ -70,7 +71,7 @@ export function RichText({
               alt={alt}
               width={image.width}
               height={image.height}
-              sizes="(max-width: 768px) 320px, 846px"
+              sizes={CONTENT_IMAGE_SIZES}
             />
           </a>
         );

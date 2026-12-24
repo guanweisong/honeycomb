@@ -9,6 +9,10 @@ describe("Next image configuration", () => {
     );
     expect(imageConfig.deviceSizes).toContain(640);
     expect(imageConfig.deviceSizes).toContain(1920);
+    // A 3× high-density screen can display the 918px blog column.
+    expect(Math.max(...imageConfig.deviceSizes)).toBeGreaterThanOrEqual(
+      918 * 3,
+    );
     expect(Math.max(...imageConfig.imageSizes)).toBeLessThan(
       Math.min(...imageConfig.deviceSizes),
     );

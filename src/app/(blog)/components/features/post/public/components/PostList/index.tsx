@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { CONTENT_IMAGE_SIZES } from "@/app/(blog)/lib/content-image-sizes";
 import useInfiniteQueryPostList from "@/app/(blog)/components/features/post/public/use-post-list";
 import React, { JSX, useEffect, useRef, ViewTransition } from "react";
 import { Link } from "@/app/(blog)/lib/blog-navigation";
@@ -176,7 +177,7 @@ function PostListContent({
                 alt={item.title?.[locale] ?? ""}
                 width={item.cover.width}
                 height={item.cover.height}
-                sizes="(max-width: 768px) 320px, 846px"
+                sizes={CONTENT_IMAGE_SIZES}
               />
               <span
                 className={cn(
@@ -229,9 +230,7 @@ function PostListContent({
 
   return (
     <>
-      <div className="flex flex-col gap-4">
-        {postList.map(renderCard)}
-      </div>
+      <div className="flex flex-col gap-4">{postList.map(renderCard)}</div>
       <div
         ref={sentinelRef}
         data-testid="post-list-sentinel"

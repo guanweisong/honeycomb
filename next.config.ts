@@ -22,7 +22,7 @@ export const imageConfig = {
     ...(assetRemotePattern ? [assetRemotePattern] : []),
   ],
   formats: ["image/avif", "image/webp"] as const,
-  deviceSizes: [640, 750, 828, 960, 1080, 1280, 1536, 1920],
+  deviceSizes: [640, 750, 828, 960, 1080, 1280, 1536, 1920, 2560, 2880],
   imageSizes: [20, 32, 48, 64, 96, 128, 256, 384],
   minimumCacheTTL: 31536000,
 } satisfies NonNullable<NextConfig["images"]>;
