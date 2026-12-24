@@ -10,6 +10,8 @@ import {
 } from "@tanstack/react-query";
 import type { trpcClient } from "@/lib/trpc/client/trpc";
 
+type MediaIndexQuery = typeof trpcClient.media.index.query;
+
 import { Permission } from "@/lib/auth/permissions";
 import type { MediaRecord as MediaViewModel } from "@/features/media/types/media.record";
 
@@ -65,7 +67,12 @@ const mediaPages = {
 };
 const trpcMocks = vi.hoisted(() => ({
   destroy: vi.fn(),
-  request: vi.fn<typeof trpcClient.media.index.query>(),
+  request:
+    vi.fn<
+      (
+        ...args: Parameters<MediaIndexQuery>
+      ) => Promise<Awaited<ReturnType<MediaIndexQuery>>>
+    >(),
   prepareUpload: vi.fn(),
   input: undefined as { page?: number; limit?: number } | undefined,
   refetch: vi.fn(),
