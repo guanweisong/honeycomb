@@ -8,9 +8,22 @@ import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";
 const dialect = new SQLiteSyncDialect();
 
 describe("published post list static parameter projection", () => {
-  it("returns grouped author and tag IDs from published posts only", async () => {
+  it("returns at most one ordered author and tag ID from published posts only", async () => {
     const db = createMockDb();
     db.groupBy
+      .mockReturnValueOnce(
+        Object.assign(
+          Promise.resolve([{ id: "published-author" }, { id: "older-author" }]),
+          { orderBy: db.orderBy },
+        ),
+      )
+      .mockReturnValueOnce(
+        Object.assign(
+          Promise.resolve([{ id: "published-tag" }, { id: "older-tag" }]),
+          { orderBy: db.orderBy },
+        ),
+      );
+    db.limit
       .mockResolvedValueOnce([{ id: "published-author" }])
       .mockResolvedValueOnce([{ id: "published-tag" }]);
 
@@ -38,6 +51,9 @@ describe("published post list static parameter projection", () => {
     ]);
     expect(db.groupBy).toHaveBeenNthCalledWith(1, schema.post.authorId);
     expect(db.groupBy).toHaveBeenNthCalledWith(2, schema.postTag.tagId);
+    expect(db.orderBy).toHaveBeenCalledTimes(2);
+    expect(db.limit).toHaveBeenNthCalledWith(1, 1);
+    expect(db.limit).toHaveBeenNthCalledWith(2, 1);
     expect(db.query.post.findMany).not.toHaveBeenCalled();
   });
 });
