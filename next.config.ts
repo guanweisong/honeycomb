@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Two workers balance prerender throughput and memory on Vercel's 2-core build machine.
+    cpus: 2,
     agentUpgrade: "latest",
     globalNotFound: true,
     // Reuse visited dynamic route segments in the in-memory client router cache.
