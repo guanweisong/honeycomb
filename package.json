@@ -9,7 +9,7 @@
     "lint": "bun run --bun oxlint --type-aware .",
     "lint:fix": "bun run --bun oxlint --type-aware --fix .",
     "analyze": "bun run --bun next experimental-analyze --output",
-    "format": "bun run --bun oxfmt --write \"**/*.{ts,tsx,md,css,scss}\"",
+    "format": "bun run --bun oxfmt --write \"**/*.{ts,tsx,md,css}\"",
     "check-types": "bun run --bun next typegen && bun run --bun tsrs --noEmit",
     "quality:spec": "bun run --bun openspec validate --all --strict && bun scripts/check-diff.ts",
     "verify:pr": "bash scripts/verify-pr.sh",
@@ -44,8 +44,6 @@
     "@libsql/client": "^0.18.0",
     "@marsidev/react-turnstile": "^1.6.3",
     "@next/third-parties": "16.5.3",
-    "@nosferatu500/react-dnd": "^19.2.0",
-    "@nosferatu500/react-dnd-html5-backend": "^19.2.0",
     "@nosferatu500/react-sortable-tree": "7.1.0",
     "@sentry/nextjs": "11.11.0",
     "@tanstack/react-query": "^5.108.9",
@@ -116,7 +114,6 @@
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
     "postcss": "8.5.31",
-    "sass": "^1.106.1",
     "semver": "^7.8.6",
     "shadcn": "4.24.1",
     "tailwindcss": "^4.3.3",
@@ -131,12 +128,10 @@
   "author": "guanweisong <307761682@qq.com>",
   "license": "MIT",
   "overrides": {
-    "engine.io": "^6.6.13",
     "postcss": "8.5.31",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
     },
-    "socket.io-adapter": "^2.5.9",
     "ws": "^8.23.0",
     "htmlparser2": {
       "domutils": "4.1.2"

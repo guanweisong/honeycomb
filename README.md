@@ -57,7 +57,7 @@
 - **Radix UI** - 无障碍 UI 组件
 - **Tailwind CSS** - 原子化 CSS 框架
 - **Lucide React** - 图标库
-- **Motion** - 动画库
+- **原生 CSS + tw-animate-css** - UI 动画；博客主题切换继续使用 react-toggle-dark-mode
 
 ### 富文本编辑
 
