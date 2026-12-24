@@ -239,6 +239,7 @@ export async function getPost(
 export async function getRandomPostsByCategory(
   db: Database,
   categoryId: string,
+  limit = 10,
 ) {
   // Limit parent rows first, then read their public translations in one snapshot.
   const selected = db
@@ -251,7 +252,7 @@ export async function getRandomPostsByCategory(
       ),
     )
     .orderBy(sql`abs(random())`)
-    .limit(10)
+    .limit(limit)
     .as("random_posts");
   const rows = await observeDbOperation(
     "post.random-by-category",

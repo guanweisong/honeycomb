@@ -113,9 +113,14 @@ export const postRouter = createTRPCRouter({
     }),
 
   getRandomByCategory: publicProcedure
-    .input(z.object({ categoryId: IdSchema }))
+    .input(
+      z.object({
+        categoryId: IdSchema,
+        limit: z.number().int().min(1).max(30).optional(),
+      }),
+    )
     .query(({ input, ctx }) =>
-      getRandomPostsByCategory(ctx.db, input.categoryId),
+      getRandomPostsByCategory(ctx.db, input.categoryId, input.limit),
     ),
 
   incrementViews: publicProcedure

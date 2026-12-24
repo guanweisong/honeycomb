@@ -2,31 +2,42 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MultiLangEnum } from "@/lib/i18n/multi-lang";
 
-const { mockPrefetch, mockCreateServerClient, mockGetRandomByCategory } =
-  vi.hoisted(() => ({
-    mockPrefetch: vi.fn(),
-    mockCreateServerClient: vi.fn(),
-    mockGetRandomByCategory: vi.fn(),
-  }));
+const {
+  mockPrefetch,
+  mockCreateServerClient,
+  mockGetRandomByCategory,
+  mockCacheTag,
+  mockCacheLife,
+} = vi.hoisted(() => ({
+  mockPrefetch: vi.fn(),
+  mockCreateServerClient: vi.fn(),
+  mockGetRandomByCategory: vi.fn(),
+  mockCacheTag: vi.fn(),
+  mockCacheLife: vi.fn(),
+}));
 
-vi.mock("next/cache", () => ({ prefetch: mockPrefetch }));
+vi.mock("next/cache", () => ({
+  prefetch: mockPrefetch,
+  cacheTag: mockCacheTag,
+  cacheLife: mockCacheLife,
+}));
 vi.mock("@/app/trpc/server", () => ({
   createServerClient: (...args: unknown[]) => mockCreateServerClient(...args),
 }));
 vi.mock("@/components/SectionCard", async () => {
   const React = await import("react");
   return {
-    default: ({ children, title }: React.PropsWithChildren<{ title: string }>) =>
+    default: ({
+      children,
+      title,
+    }: React.PropsWithChildren<{ title: string }>) =>
       React.createElement("section", { "data-title": title }, children),
   };
 });
 vi.mock("@/app/(blog)/lib/blog-navigation", async () => {
   const React = await import("react");
   return {
-    Link: ({
-      children,
-      href,
-    }: React.PropsWithChildren<{ href: string }>) =>
+    Link: ({ children, href }: React.PropsWithChildren<{ href: string }>) =>
       React.createElement("a", { href }, children),
   };
 });
@@ -79,12 +90,15 @@ describe("article recommendations", () => {
     await vi.waitFor(() =>
       expect(mockGetRandomByCategory).toHaveBeenCalledWith({
         categoryId: "category-1",
+        limit: 30,
       }),
     );
     expect(mockCreateServerClient).toHaveBeenCalledWith({
       requestContext: { requestId: "public-recommendation-prefetch" },
       skipRequestObservability: true,
     });
+    expect(mockCacheTag).toHaveBeenCalledWith("public.blog-lists");
+    expect(mockCacheLife).toHaveBeenCalledWith("hours");
     expect(componentSettled).toBe(false);
 
     recommendationsPending.resolve([
@@ -98,6 +112,31 @@ describe("article recommendations", () => {
     expect(markup).not.toContain("当前文章");
     expect(markup).toContain('href="/archives/222222222222222222222222"');
     expect(componentSettled).toBe(true);
+  });
+
+  it("selects ten distinct recommendations per article from the shared category pool", async () => {
+    const pool = Array.from({ length: 15 }, (_, index) => ({
+      id: index.toString(16).padStart(24, "0"),
+      title: { zh: `文章 ${index}` },
+    }));
+    mockGetRandomByCategory.mockResolvedValue(pool);
+    const first = pool[0]!;
+    const second = pool[1]!;
+    const a = renderToStaticMarkup(
+      await Recommendations({ ...props, postId: first.id }),
+    );
+    const b = renderToStaticMarkup(
+      await Recommendations({ ...props, postId: second.id }),
+    );
+    const links = (markup: string) =>
+      [...markup.matchAll(/href="\/archives\/([^"]+)"/g)].map(
+        (match) => match[1],
+      );
+    expect(new Set(links(a)).size).toBe(10);
+    expect(new Set(links(b)).size).toBe(10);
+    expect(links(a)).not.toContain(first.id);
+    expect(links(b)).not.toContain(second.id);
+    expect(links(a)).not.toEqual(links(b));
   });
 
   it("omits recommendations when their query fails", async () => {
