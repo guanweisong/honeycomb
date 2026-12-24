@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { EmptyState } from "@/components/EmptyState";
 
 import { Item } from "@/components/Item";
@@ -198,6 +199,7 @@ const PasskeySettingsPanel = () => {
                     variant="outline"
                     disabled={mutation.pending}
                     size="sm"
+                    onClickCapture={focusDialogOpener}
                     onClick={() => {
                       setRenameTarget({ id: passkey.id, name: label });
                       setRenameName(label);
@@ -211,6 +213,7 @@ const PasskeySettingsPanel = () => {
                     variant="destructive"
                     disabled={mutation.pending}
                     size="sm"
+                    onClickCapture={focusDialogOpener}
                     onClick={() => setDeleteTarget(passkey.id)}
                   >
                     删除

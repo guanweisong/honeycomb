@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import type { TagRecord as TagEntity } from "@/features/tag/types/tag.record";
 import { useState } from "react";
 import { tagTableColumns } from "@/app/admin/(dashboard)/tag/components/tag-table-columns";
@@ -117,7 +118,11 @@ const Tag = () => {
             <div className="flex justify-between">
               <div className="flex gap-1">
                 {canCreateTag && (
-                  <Button onClick={handleAddNew} variant="outline">
+                  <Button
+                    onClickCapture={focusDialogOpener}
+                    onClick={handleAddNew}
+                    variant="outline"
+                  >
                     <Plus aria-hidden="true" data-icon="inline-start" />
                     添加新标签
                   </Button>
@@ -125,6 +130,7 @@ const Tag = () => {
                 {canDeleteTag && (
                   <DeleteConfirmation
                     batch
+                    count={selectedRows.length}
                     disabled={selectedRows.length === 0}
                     onOK={handleDeleteBatch}
                   />
@@ -161,6 +167,7 @@ const Tag = () => {
                   aria-label="编辑标签"
                   size="sm"
                   variant="secondary"
+                  onClickCapture={focusDialogOpener}
                   onClick={() => handleEditItem(row)}
                 >
                   <Pencil />

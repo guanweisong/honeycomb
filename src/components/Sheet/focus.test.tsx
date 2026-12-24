@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { Sheet } from ".";
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 
 it("returns focus to the opener when the controlled media sheet is cancelled", async () => {
   const element = document.createElement("div");
@@ -12,13 +13,17 @@ it("returns focus to the opener when the controlled media sheet is cancelled", a
     const [open, setOpen] = useState(false);
     return (
       <>
-        <button onClick={() => setOpen(true)}>Open media</button>
+        <button
+          onClickCapture={focusDialogOpener}
+          onClick={() => setOpen(true)}
+        >
+          Open media
+        </button>
         {open && (
           <Sheet
             open
             onOpenChange={setOpen}
             title="Select image"
-            description="Choose an image"
             showFooter
             onConfirm={() => {}}
           />
@@ -29,10 +34,11 @@ it("returns focus to the opener when the controlled media sheet is cancelled", a
   try {
     await act(async () => root.render(<Example />));
     const opener = element.querySelector("button")!;
-    opener.focus();
+    expect(document.activeElement).not.toBe(opener);
     await act(async () => opener.click());
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog).not.toBeNull();
+    expect(dialog.hasAttribute("aria-describedby")).toBe(false);
     const cancel = Array.from(dialog.querySelectorAll("button")).find(
       (button) => button.textContent === "取消",
     )!;

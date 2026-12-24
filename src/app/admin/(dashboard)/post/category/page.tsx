@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import CategoryFormDialog from "@/app/admin/(dashboard)/components/CategoryFormDialog";
@@ -113,7 +114,11 @@ const Category = () => {
         toolBar={
           <div className="flex gap-1">
             {canCreateCategory && (
-              <Button onClick={handleAddNew} variant="outline">
+              <Button
+                onClickCapture={focusDialogOpener}
+                onClick={handleAddNew}
+                variant="outline"
+              >
                 <Plus aria-hidden="true" data-icon="inline-start" />
                 添加新分类
               </Button>
@@ -121,6 +126,7 @@ const Category = () => {
             {canDeleteCategory && (
               <DeleteConfirmation
                 batch
+                count={selectedRows.length}
                 disabled={selectedRows.length === 0}
                 onOK={handleDeleteBatch}
               />
@@ -134,6 +140,7 @@ const Category = () => {
                 aria-label="编辑分类"
                 size="sm"
                 variant="secondary"
+                onClickCapture={focusDialogOpener}
                 onClick={() => handleEditItem(row)}
               >
                 <Pencil />

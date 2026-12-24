@@ -892,8 +892,15 @@ describe("PageEditorPage", () => {
     );
     expect(restart).toBeDefined();
     await act(async () => restart?.click());
-    const confirm = document.querySelector<HTMLButtonElement>(
-      '[role="dialog"] button[data-slot="button"]',
+    const dialog = requireDefined(
+      document.querySelector<HTMLElement>('[role="alertdialog"]'),
+    );
+    const cancel = Array.from(dialog.querySelectorAll("button")).find(
+      (button) => button.textContent === "取消",
+    );
+    expect(document.activeElement).toBe(cancel);
+    const confirm = Array.from(dialog.querySelectorAll("button")).find(
+      (button) => button.textContent === "确定",
     );
     await act(async () => confirm?.click());
     expect(mocks.create).toHaveBeenCalledTimes(1);

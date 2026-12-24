@@ -37,14 +37,15 @@ vi.mock("recharts", () => ({
     React.createElement(
       "div",
       { "data-testid": "custom-pie-legend" },
-      (mockPie.mock.lastCall?.[0] ?? []).map(
-        (row: { item: string }, index: number) =>
+      [...(mockPie.mock.lastCall?.[0] ?? [])]
+        .sort((a, b) => a.item.localeCompare(b.item))
+        .map((row: { item: string }, index: number) =>
           React.createElement(
             "div",
             { key: row.item },
-            formatter(row.item, {}, index),
+            formatter(row.item, { payload: row }, index),
           ),
-      ),
+        ),
     ),
   Cell: () => null,
 }));
@@ -71,8 +72,8 @@ describe("CustomPie", () => {
 
   it("calculates legend totals once and preserves the input order", async () => {
     const data = [
-      { item: "B", count: 1 },
-      { item: "A", count: 3 },
+      { item: "B", count: 3 },
+      { item: "A", count: 1 },
     ];
     const reduce = vi.spyOn(data, "reduce");
     await act(async () =>
@@ -80,8 +81,8 @@ describe("CustomPie", () => {
         React.createElement(CustomPie, { title: "Contributions", data }),
       ),
     );
-    expect(container.textContent).toContain("A75%");
-    expect(container.textContent).toContain("B25%");
+    expect(container.textContent).toContain("A25%");
+    expect(container.textContent).toContain("B75%");
     expect(reduce).toHaveBeenCalledTimes(1);
     expect(data.map((row) => row.item)).toEqual(["B", "A"]);
   });

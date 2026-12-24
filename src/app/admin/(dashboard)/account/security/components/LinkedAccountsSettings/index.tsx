@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { Item } from "@/components/Item";
 import { RetryAlert } from "@/components/Alert";
 import { useEffect, useState } from "react";
@@ -136,6 +137,7 @@ const LinkedAccountsPanel = ({
                       type="button"
                       variant="outline"
                       size="sm"
+                      onClickCapture={focusDialogOpener}
                       onClick={() => setUnlinkTarget(account)}
                       disabled={mutation.pending}
                     >

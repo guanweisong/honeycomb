@@ -117,6 +117,7 @@ export function CommentPageShell() {
             <div className="flex gap-1">
               <DeleteConfirmation
                 batch
+                count={selectedRows.length}
                 disabled={selectedRows.length === 0}
                 onOK={handleDeleteBatch}
               />

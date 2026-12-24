@@ -26,29 +26,9 @@ import { cn } from "cn";
 import { ButtonLoadingContent } from "@/components/LoadingButton";
 import { useDialogReturnFocus } from "@/lib/hooks/use-dialog-return-focus";
 
-import {
-  AlertTriangle,
-  CheckCircle,
-  Info,
-  XCircle,
-  LucideIcon,
-} from "lucide-react";
+import { AlertTriangle, XCircle } from "lucide-react";
 
-type DialogType = "default" | "danger" | "success" | "warning";
-
-const typeIconMap: Record<DialogType, LucideIcon> = {
-  default: Info,
-  danger: XCircle,
-  success: CheckCircle,
-  warning: AlertTriangle,
-};
-
-const typeButtonVariantMap: Record<DialogType, "default" | "destructive"> = {
-  default: "default",
-  danger: "destructive",
-  success: "default",
-  warning: "default",
-};
+type DialogType = "danger" | "warning";
 
 interface CustomDialogProps extends React.ComponentPropsWithoutRef<
   typeof BaseDialog
@@ -56,12 +36,14 @@ interface CustomDialogProps extends React.ComponentPropsWithoutRef<
   trigger?: React.ReactNode;
   title?: React.ReactNode;
   description?: React.ReactNode;
-  footer?: React.ReactNode;
   type?: DialogType;
   children?: React.ReactNode;
   className?: string;
   onOK?: () => void | boolean | Promise<void | boolean>;
-  OKProps?: React.ComponentProps<typeof Button>;
+  OKProps?: Pick<
+    React.ComponentProps<typeof Button>,
+    "children" | "disabled" | "id"
+  >;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
@@ -70,7 +52,6 @@ export function Dialog({
   trigger,
   title,
   description,
-  footer,
   type,
   children,
   className,
@@ -104,12 +85,11 @@ export function Dialog({
     }
   };
 
-  const Icon = type ? typeIconMap[type] : null;
+  const Icon =
+    type === "danger" ? XCircle : type === "warning" ? AlertTriangle : null;
   // Destructive confirmations use the standard alert semantics and explicit cancel;
   // form/editor dialogs keep ordinary Dialog semantics.
-  const confirmation = Boolean(
-    onOK && (type === "danger" || type === "warning"),
-  );
+  const confirmation = Boolean(onOK && type);
   const Root = confirmation ? AlertDialog : BaseDialog;
   const Trigger = confirmation ? AlertDialogTrigger : DialogTrigger;
   const Content = confirmation ? AlertDialogContent : DialogContent;
@@ -123,8 +103,7 @@ export function Dialog({
   ) => {
     // Radix AlertDialogAction closes by default. Wait for the business result.
     if (confirmation) event.preventDefault();
-    if (OKProps?.onClick) OKProps.onClick(event);
-    else void handleOK();
+    void handleOK();
   };
 
   return (
@@ -137,7 +116,13 @@ export function Dialog({
       {...props}
     >
       {trigger && <Trigger asChild>{trigger}</Trigger>}
-      <Content className={className} {...(!trigger ? returnFocus : {})}>
+      <Content
+        className={className}
+        {...(!trigger ? returnFocus : {})}
+        {...(!description && !confirmation
+          ? { "aria-describedby": undefined }
+          : {})}
+      >
         {(title || description) && (
           <Header>
             <div className="flex items-start gap-3">
@@ -145,9 +130,7 @@ export function Dialog({
                 <Icon
                   className={cn("w-5 h-5 mt-0.5 shrink-0", {
                     "text-destructive": type === "danger",
-                    "text-green-500": type === "success",
                     "text-yellow-500": type === "warning",
-                    "text-primary": type === "default",
                   })}
                 />
               )}
@@ -167,27 +150,24 @@ export function Dialog({
           </Header>
         )}
         {children}
-        {(footer || onOK) && (
+        {onOK && (
           <Footer>
-            {footer}
             {confirmation && (
               <AlertDialogCancel disabled={loading}>取消</AlertDialogCancel>
             )}
-            {onOK && (
-              <Action
-                variant={type ? typeButtonVariantMap[type] : "default"}
-                {...OKProps}
-                onClick={onConfirmClick}
-                disabled={loading || OKProps?.disabled}
-                aria-busy={loading || undefined}
-              >
-                {loading ? (
-                  <ButtonLoadingContent>处理中…</ButtonLoadingContent>
-                ) : (
-                  OKProps?.children || "确定"
-                )}
-              </Action>
-            )}
+            <Action
+              variant={type === "danger" ? "destructive" : "default"}
+              {...OKProps}
+              onClick={onConfirmClick}
+              disabled={loading || OKProps?.disabled}
+              aria-busy={loading || undefined}
+            >
+              {loading ? (
+                <ButtonLoadingContent>处理中…</ButtonLoadingContent>
+              ) : (
+                OKProps?.children || "确定"
+              )}
+            </Action>
           </Footer>
         )}
       </Content>

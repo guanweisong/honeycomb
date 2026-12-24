@@ -47,7 +47,12 @@ export function Sheet({
   const returnFocus = useDialogReturnFocus();
   return (
     <BaseSheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={side} className={className} {...returnFocus}>
+      <SheetContent
+        side={side}
+        className={className}
+        {...returnFocus}
+        {...(!description ? { "aria-describedby": undefined } : {})}
+      >
         {(title || description) && (
           <SheetHeader>
             {title && <SheetTitle>{title}</SheetTitle>}

@@ -62,7 +62,7 @@ const CustomPie = ({
   return (
     <Card
       size="sm"
-      className="w-[380px] gap-4"
+      className="w-full max-w-[380px] min-w-0 gap-4"
       aria-busy={loading || undefined}
     >
       <CardHeader>
@@ -141,11 +141,15 @@ function PieContent({
             align="right"
             iconType="circle"
             wrapperStyle={{ paddingLeft: "10px" }}
-            formatter={(value, _entry, index) => {
-              const payload = sortedData[index];
-              const percent = (((payload?.count ?? 0) / total) * 100).toFixed(
-                0,
-              );
+            formatter={(value, entry) => {
+              const payload = entry.payload;
+              const count =
+                payload &&
+                "count" in payload &&
+                typeof payload.count === "number"
+                  ? payload.count
+                  : 0;
+              const percent = ((count / total) * 100).toFixed(0);
               return (
                 <span className="text-xs text-gray-600">
                   <span className="inline-block w-16 truncate align-bottom">

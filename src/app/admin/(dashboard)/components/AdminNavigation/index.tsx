@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { NavigationItem } from "@/app/admin/(dashboard)/components/AdminNavigation/NavigationItem";
-import { motion, useReducedMotion } from "motion/react";
+import styles from "./navigation.module.css";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { clsx } from "cn";
 
@@ -22,7 +22,6 @@ export interface AdminNavigationProps {
 
 export const AdminNavigation = (props: AdminNavigationProps) => {
   const pathname = usePathname();
-  const reducedMotion = useReducedMotion();
   const { data = [], pendingPath, onNavigateStart } = props;
   const [openMenus, setOpenMenus] = useState<string[]>([]);
 
@@ -63,16 +62,7 @@ export const AdminNavigation = (props: AdminNavigationProps) => {
       const delay = index * 0.05;
 
       const navigationItem = (
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, x: -16 }}
-          animate={{
-            opacity: 1,
-            x: 0,
-          }}
-          transition={
-            reducedMotion ? { duration: 0 } : { duration: 0.25, delay }
-          }
-        >
+        <div className={styles.item} style={{ animationDelay: `${delay}s` }}>
           <NavigationItem
             item={item}
             openMenus={openMenus}
@@ -86,7 +76,7 @@ export const AdminNavigation = (props: AdminNavigationProps) => {
               "pl-32": depth === 4,
             })}
           />
-        </motion.div>
+        </div>
       );
       if (!item.children) return <div key={item.path}>{navigationItem}</div>;
       return (
@@ -96,15 +86,8 @@ export const AdminNavigation = (props: AdminNavigationProps) => {
           onOpenChange={(open) => setMenuOpen(item.path, open)}
         >
           {navigationItem}
-          <CollapsibleContent>
-            <motion.div
-              initial={reducedMotion ? false : { height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              transition={{ duration: reducedMotion ? 0 : 0.25 }}
-              style={{ overflow: "hidden" }}
-            >
-              {renderMenu(item.children, depth + 1)}
-            </motion.div>
+          <CollapsibleContent className={styles.content} inert={!isOpen}>
+            {renderMenu(item.children, depth + 1)}
           </CollapsibleContent>
         </Collapsible>
       );

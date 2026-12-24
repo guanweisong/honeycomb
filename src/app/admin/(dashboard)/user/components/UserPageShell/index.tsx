@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { Pencil, Plus } from "lucide-react";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
@@ -68,12 +69,17 @@ export function UserPageShell() {
           <div className="flex justify-between">
             {canManageUsers && (
               <div className="flex gap-1">
-                <Button onClick={handleAddNew} variant="outline">
+                <Button
+                  onClickCapture={focusDialogOpener}
+                  onClick={handleAddNew}
+                  variant="outline"
+                >
                   <Plus aria-hidden="true" data-icon="inline-start" />
                   添加新用户
                 </Button>
                 <DeleteConfirmation
                   batch
+                  count={selectedRows.length}
                   disabled={selectedRows.length === 0}
                   onOK={handleDeleteBatch}
                 />
@@ -108,6 +114,7 @@ export function UserPageShell() {
                     variant="secondary"
                     size="sm"
                     aria-label="编辑用户"
+                    onClickCapture={focusDialogOpener}
                     onClick={() => handleEditItem(row)}
                   >
                     <Pencil aria-hidden="true" />

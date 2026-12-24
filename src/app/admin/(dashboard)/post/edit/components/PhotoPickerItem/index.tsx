@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { Button } from "@/components/ui/button";
 import { Trash, Upload } from "lucide-react";
 import { Controller, useFormContext } from "react-hook-form";
@@ -80,6 +81,7 @@ const PhotoPickerItem = (props: PhotoPickerItemProps) => {
                   <Button
                     type={"button"}
                     variant="outline"
+                    onClickCapture={focusDialogOpener}
                     onClick={() => openPhotoPicker()}
                   >
                     <Upload aria-hidden="true" data-icon="inline-start" />
@@ -99,6 +101,7 @@ const PhotoPickerItem = (props: PhotoPickerItemProps) => {
               <Button
                 type={"button"}
                 variant={"outline"}
+                onClickCapture={focusDialogOpener}
                 onClick={() => openPhotoPicker()}
               >
                 <Upload aria-hidden="true" data-icon="inline-start" />

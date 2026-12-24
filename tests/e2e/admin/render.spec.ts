@@ -84,6 +84,38 @@ test.describe("@smoke admin page rendering with real local reads", () => {
     for (const chart of await charts.all()) await expect(chart).toBeVisible();
   });
 
+  test("@regression admin navigation uses CSS motion and respects reduced motion", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, "/admin/dashboard", ["statistic.index"]);
+    const sidebar = page.getByTestId("admin-sidebar");
+    const trigger = sidebar.getByRole("button", { name: "文章", exact: true });
+    await trigger.click();
+    const content = trigger
+      .locator('xpath=ancestor::*[@data-slot="collapsible"]')
+      .locator('[data-slot="collapsible-content"]')
+      .first();
+    await expect(content).toHaveCSS("animation-name", "none");
+    await expect(content.getByRole("link", { name: "文章列表" })).toBeVisible();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(content.getByRole("link", { name: "文章列表" })).toHaveCount(
+      0,
+    );
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await trigger.click();
+    await expect(content).not.toHaveCSS("animation-name", "none");
+    await expect(content.getByRole("link", { name: "文章列表" })).toBeVisible();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(content.getByRole("link", { name: "文章列表" })).toHaveCount(
+      0,
+    );
+  });
+
   const lists = [
     {
       path: "post/list",

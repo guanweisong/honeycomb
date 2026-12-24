@@ -447,6 +447,7 @@ export function PageEditorPage() {
                   已核对列表，开始新的创建
                 </button>
               }
+              type="warning"
               title="确认开始新的创建？"
               description="请先核对页面列表和上次结果。新建意图不会复用原凭据，可能产生重复页面；当前输入会保留，不会立即提交。"
               onOK={() => {

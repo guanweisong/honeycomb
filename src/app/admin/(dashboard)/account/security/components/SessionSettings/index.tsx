@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { EmptyState } from "@/components/EmptyState";
 
 import { Item } from "@/components/Item";
@@ -83,6 +84,7 @@ const SessionPanel = ({ userId }: { userId?: string }) => {
           variant="outline"
           size="sm"
           disabled={isRevoking || !sessions || sessions.length < 2}
+          onClickCapture={focusDialogOpener}
           onClick={() => setIsRevokeDialogOpen(true)}
         >
           退出其他设备

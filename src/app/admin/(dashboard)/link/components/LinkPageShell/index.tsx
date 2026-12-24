@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { Pencil, Plus } from "lucide-react";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
@@ -62,7 +63,11 @@ export function LinkPageShell() {
           <div className="flex justify-between">
             <div className="flex gap-1">
               {canCreateLink && (
-                <Button onClick={handleAddNew} variant="outline">
+                <Button
+                  onClickCapture={focusDialogOpener}
+                  onClick={handleAddNew}
+                  variant="outline"
+                >
                   <Plus aria-hidden="true" data-icon="inline-start" />
                   添加链接
                 </Button>
@@ -70,6 +75,7 @@ export function LinkPageShell() {
               {canDeleteLink && (
                 <DeleteConfirmation
                   batch
+                  count={selectedRows.length}
                   disabled={selectedRows.length === 0}
                   onOK={handleDeleteBatch}
                 />
@@ -105,6 +111,7 @@ export function LinkPageShell() {
                       variant="secondary"
                       size="sm"
                       aria-label="编辑链接"
+                      onClickCapture={focusDialogOpener}
                       onClick={() => handleEditItem(row)}
                     >
                       <Pencil aria-hidden="true" />

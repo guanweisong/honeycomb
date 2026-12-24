@@ -1,5 +1,6 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DynamicField } from "@/components/DynamicForm/DynamicField";
@@ -75,7 +76,12 @@ export function PostSidebarFields({
         }))}
       />
       {canCreateCategory && (
-        <Button variant="outline" type="button" onClick={onCreateCategory}>
+        <Button
+          variant="outline"
+          type="button"
+          onClickCapture={focusDialogOpener}
+          onClick={onCreateCategory}
+        >
           <Plus aria-hidden="true" data-icon="inline-start" />
           新建分类
         </Button>

@@ -14,4 +14,4 @@
 
 - `src/components/ui`：保留 radix-vega 官方基础组件的组合接口与实际采用的子组件；更新前先比较 registry 输出，不批量覆盖本地可访问性、键盘焦点、主题及业务兼容修复。
 - `src/components`：共享的 props 式组合，如 DynamicForm/DynamicField、Dialog、Item、RetryAlert 所在的 Alert、LoadingState；业务只传数据、权限和回调。路由专有组合仍在所属 app。避免为单一简单元素增设无价值包装。
-- 表单用 React Hook Form 原生 FormProvider/Controller 与 Field/FieldLabel/FieldError，不继续维护旧的 FormField/FormItem 上下文。错误提示仅引用实际存在的 ID，多语言字段保留独立订阅。危险确认使用 Alert Dialog，业务失败保持打开，成功关闭；普通编辑、公开搜索继续使用 Dialog。重复的行内及批量删除按钮使用 `DeleteConfirmation`，调用方仍拥有权限、选择、版本及实际写入。非换行且可排序的日期列由后台 `adminDateColumn` 共用，各列表保留自己的字段和文案。
+- 表单用 React Hook Form 原生 FormProvider/Controller 与 Field/FieldLabel/FieldError，不继续维护旧的 FormField/FormItem 上下文。错误提示仅引用实际存在的 ID，多语言字段保留独立订阅。危险确认使用 Alert Dialog，业务失败保持打开，成功关闭；普通编辑、公开搜索继续使用 Dialog。重复的行内及批量删除按钮使用 `DeleteConfirmation`，调用方仍拥有权限、选择、版本及实际写入；打开确认时冻结目标和批量数量，后台刷新不能改变用户已确认的删除意图。后台导航使用 Radix Collapsible 状态与原生 CSS 动画，不依赖 Motion。非换行且可排序的日期列由后台 `adminDateColumn` 共用，各列表保留自己的字段和文案。

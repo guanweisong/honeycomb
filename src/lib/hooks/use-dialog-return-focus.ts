@@ -1,6 +1,11 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type MouseEvent } from "react";
+
+/** Safari pointer clicks do not always focus a button. Only external modal triggers need this. */
+export function focusDialogOpener(event: MouseEvent<HTMLElement>) {
+  event.currentTarget.focus({ preventScroll: true });
+}
 
 /** Radix restores its own Trigger; controlled modals opened externally need their actual opener. */
 export function useDialogReturnFocus() {
