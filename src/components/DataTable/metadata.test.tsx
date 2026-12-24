@@ -91,12 +91,16 @@ it("preserves the authored filter option contract through the real table header"
     fireEvent.click(getByRole("button", { name: "筛选状态" }));
     await waitFor(() =>
       expect(
-        getByRole("checkbox", { name: "已停用" }).matches(":disabled"),
-      ).toBe(true),
+        getByRole("option", { name: "已停用（未选中）" }).getAttribute(
+          "aria-disabled",
+        ),
+      ).toBe("true"),
     );
-    expect(getByRole("checkbox", { name: "草稿" }).matches(":disabled")).toBe(
-      false,
-    );
+    expect(
+      getByRole("option", { name: "草稿（未选中）" }).getAttribute(
+        "aria-disabled",
+      ),
+    ).toBe("false");
   } finally {
     Element.prototype.scrollIntoView = scroll;
   }

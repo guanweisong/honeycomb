@@ -68,6 +68,7 @@ describe("LoginHistorySettings", () => {
     expect(container.textContent).toContain("登录成功");
     expect(container.textContent).toContain("方式：Passkey");
     expect(container.textContent).toContain("127.0.0.1 · Browser");
+    expect(container.querySelector('ul > li[data-slot="item"]')).not.toBeNull();
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
@@ -115,6 +116,9 @@ describe("LoginHistorySettings", () => {
       (button) => button.textContent === "重新加载",
     );
     expect(retry).toBeDefined();
+    expect(
+      container.querySelector('[data-slot="alert"][role="alert"]'),
+    ).not.toBeNull();
     await act(async () => retry?.click());
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });

@@ -42,11 +42,15 @@ describe("component ownership", () => {
       ["src/app/admin/login/_components", "src/app/admin/login/components"],
       [
         "src/app/(blog)/components/NoData",
-        "src/app/(blog)/[locale]/list/[...slug]/components/NoData/index.tsx",
+        "src/components/EmptyState/index.tsx",
+      ],
+      [
+        "src/app/(blog)/[locale]/list/[...slug]/components/NoData",
+        "src/components/EmptyState/index.tsx",
       ],
       [
         "src/app/(blog)/[locale]/list/[...slug]/_components",
-        "src/app/(blog)/[locale]/list/[...slug]/components",
+        "src/components/EmptyState/index.tsx",
       ],
       ["src/app/_auth", "src/app/auth"],
       ["src/app/_trpc", "src/app/trpc"],
@@ -78,7 +82,6 @@ describe("component ownership", () => {
 
   it.each([
     "src/app/(blog)/components",
-    "src/app/(blog)/[locale]/list/[...slug]/components",
     "src/app/admin/(dashboard)/components",
     "src/app/admin/(dashboard)/components/AdminLayout",
     "src/app/admin/(dashboard)/components/AdminNavigation",
@@ -111,6 +114,24 @@ describe("component ownership", () => {
       "src/app",
     );
     expect(filesInDirectory(directory).filter(isAppRouterPage)).toEqual([]);
+  });
+
+  it("shares the standard EmptyState across public and admin consumers without a client boundary", async () => {
+    expect(
+      await directives("src/components/EmptyState/index.tsx"),
+    ).not.toContain("use client");
+    for (const path of [
+      "src/app/(blog)/[locale]/list/[...slug]/page.tsx",
+      "src/app/admin/(dashboard)/account/security/components/LoginHistorySettings/index.tsx",
+      "src/components/DataTable/Body.tsx",
+    ]) {
+      expect(
+        await moduleDependencies(readFileSync(path, "utf8"), path),
+      ).toContainEqual({
+        specifier: "@/components/EmptyState",
+        typeOnly: false,
+      });
+    }
   });
 
   it("preserves server-compatible cards and the explicit interactive entry", async () => {

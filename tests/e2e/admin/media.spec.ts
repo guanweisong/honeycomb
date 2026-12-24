@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { refreshMockedAdminUser, signInAsDashboardTestUser } from "@tests/e2e/admin/auth";
+import {
+  refreshMockedAdminUser,
+  signInAsDashboardTestUser,
+} from "@tests/e2e/admin/auth";
 import type { MediaRecord as MediaViewModel } from "@/features/media/types/media.record";
 import { MediaUploadIntentInputSchema } from "@/features/media/schemas/media.upload.schema";
 import { type MediaUploadIntentInput } from "@/features/media/types/media.upload";
@@ -240,7 +243,7 @@ test.describe("admin media upload", () => {
         page.getByRole("button", { name: `删除 ${file.name}` }),
       ).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("dialog")).toContainText(
+      await expect(page.getByRole("alertdialog")).toContainText(
         "删除可能导致这些引用失效",
       );
       await page.getByRole("button", { name: "确定" }).click();

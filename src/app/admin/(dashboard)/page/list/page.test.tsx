@@ -90,7 +90,7 @@ describe("page deletion public sync feedback", () => {
   });
 
   it.each(["删除页面", "批量删除"])(
-    "uses the current version at confirmation for %s",
+    "keeps the version shown when opening the confirmation for %s",
     async (action) => {
       mocks.destroy.mockResolvedValue({ success: true });
       mocks.refetch.mockResolvedValue({ isSuccess: true });
@@ -110,7 +110,7 @@ describe("page deletion public sync feedback", () => {
       await confirmDelete();
 
       expect(mocks.destroy).toHaveBeenCalledExactlyOnceWith({
-        items: [{ id: "page-1", expectedVersion: 5 }],
+        items: [{ id: "page-1", expectedVersion: 4 }],
       });
     },
   );

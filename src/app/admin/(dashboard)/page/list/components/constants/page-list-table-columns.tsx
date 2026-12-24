@@ -8,7 +8,7 @@ import {
 import type { PageListItem as PageEntity } from "@/features/page/types/page.read-model";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getStatusBadgeTone } from "@/components/StatusBadge/status-tone";
-import { formatAdminDateTime } from "@/lib/ui/admin-date-time";
+import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
 import { publicationStatusToneMap } from "@/app/admin/(dashboard)/page/list/components/publication-status-tone";
 
 /**
@@ -75,36 +75,8 @@ export const pageListTableColumns: ColumnDef<PageEntity>[] = [
       );
     },
   },
-  {
-    accessorKey: "createdAt",
-    header: "创建时间",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染创建时间的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      const value = row.original.createdAt;
-      return (
-        <span className="whitespace-nowrap">{formatAdminDateTime(value)}</span>
-      );
-    },
-  },
-  {
-    accessorKey: "updatedAt",
-    header: "最后更新日期",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染最后更新日期的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      const value = row.original.updatedAt;
-      return (
-        <span className="whitespace-nowrap">{formatAdminDateTime(value)}</span>
-      );
-    },
-  },
+  adminDateColumn<PageEntity>("createdAt", "创建时间"),
+  adminDateColumn<PageEntity>("updatedAt", "最后更新日期"),
   {
     accessorKey: "views",
     header: "点击量",

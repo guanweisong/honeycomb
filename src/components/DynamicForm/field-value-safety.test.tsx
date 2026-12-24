@@ -20,7 +20,7 @@ it("does not display an object as a text field value", () => {
   expect(html).not.toContain("[object Object]");
 });
 
-it("renders an invalid calendar value as an empty control", () => {
+it("renders an invalid calendar value as a visible empty-state prompt", () => {
   const html = renderToStaticMarkup(
     <FieldControl
       field={{ name: "date", type: "calendar" }}
@@ -34,5 +34,7 @@ it("renders an invalid calendar value as an empty control", () => {
       }}
     />,
   );
-  expect(html).toContain('value=""');
+  expect(html).toContain('data-empty="true"');
+  expect(html).toContain(">请选择时间</button>");
+  expect(html).not.toContain("not-a-date");
 });

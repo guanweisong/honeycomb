@@ -10,7 +10,7 @@ import { utcFormat } from "@/lib/ui/utc-format";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeMultiLangLocale } from "@/lib/i18n/multi-lang";
 import { cn } from "cn";
-import { Button } from "@/components/ui/button";
+import { RetryAlert } from "@/components/Alert";
 import { useMounted } from "@/lib/hooks/use-mounted";
 import { PostListSkeleton } from "@/app/(blog)/components/features/post/public/components/PostList/Skeleton";
 import type {
@@ -237,23 +237,18 @@ function PostListContent({
         aria-hidden="true"
       />
       {isError && (
-        <div className="mt-4 flex flex-col items-center gap-2">
-          <p role="alert">{errorTranslations("title")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isFetching}
-            onClick={() => {
-              if (isFetchNextPageError) {
-                void fetchNextPage?.({ cancelRefetch: false });
-              } else {
-                void refetch?.();
-              }
-            }}
-          >
-            {errorTranslations("tryAgain")}
-          </Button>
-        </div>
+        <RetryAlert
+          className="mt-4"
+          description={errorTranslations("title")}
+          retryLabel={errorTranslations("tryAgain")}
+          retrying={isFetching}
+          onRetry={() => {
+            if (isFetchNextPageError) {
+              return fetchNextPage?.({ cancelRefetch: false });
+            }
+            return refetch?.();
+          }}
+        />
       )}
       {isEnd && <TextDivider text={t("listEnd")} />}
       {isLoadingMore && (

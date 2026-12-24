@@ -3,13 +3,14 @@ import type { ActionGuardFile } from "@tests/helpers/admin-action-guard-types";
 
 export const settingActionGuardMatrix: readonly ActionGuardFile[] = [
   {
-    sourcePath: "src/app/admin/(dashboard)/setting/components/SettingClient/index.tsx",
+    sourcePath:
+      "src/app/admin/(dashboard)/setting/components/SettingClient/index.tsx",
     actions: [
       {
         id: "setting.update",
         permission: Permission.settingUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "disabled",
         },
         guard: {

@@ -128,14 +128,16 @@ describe("CommentPageShell", () => {
           ),
         );
       await act(async () => confirm().click());
-      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(
+        document.body.querySelector('[role="alertdialog"]'),
+      ).not.toBeNull();
       expect(batch.disabled).toBe(false);
       await act(async () => confirm().click());
       expect(trpcMocks.mutateAsync.mock.calls).toEqual([
         [{ ids: ["comment-1"] }],
         [{ ids: ["comment-1"] }],
       ]);
-      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
       if (mode === "batch") expect(batch.disabled).toBe(true);
     },
   );
@@ -209,7 +211,7 @@ describe("CommentPageShell", () => {
         ).click(),
       );
       expect(
-        document.body.querySelector('[role="dialog"]')?.textContent,
+        document.body.querySelector('[role="alertdialog"]')?.textContent,
       ).toContain(`确定要${button}吗？`);
       const confirm = () =>
         requireDefined(
@@ -218,9 +220,11 @@ describe("CommentPageShell", () => {
           ),
         );
       await act(async () => confirm().click());
-      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(
+        document.body.querySelector('[role="alertdialog"]'),
+      ).not.toBeNull();
       await act(async () => confirm().click());
-      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
       expect(trpcMocks.mutateAsync.mock.calls).toEqual([
         [{ id: comment.id, status: next }],
         [{ id: comment.id, status: next }],

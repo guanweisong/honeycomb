@@ -342,12 +342,12 @@ it.each(["CONFLICT", "offline"])(
         { id: "post-2", expectedVersion: 7 },
       ]),
     });
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
     expect(batchButton().disabled).toBe(false);
     expect(mocks.refetch).not.toHaveBeenCalled();
     await confirmDelete();
     expect(mocks.destroy.mock.calls[1]).toEqual(mocks.destroy.mock.calls[0]);
     expect(batchButton().disabled).toBe(true);
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   },
 );

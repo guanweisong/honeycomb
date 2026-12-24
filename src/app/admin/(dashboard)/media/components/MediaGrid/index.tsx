@@ -1,14 +1,16 @@
 "use client";
 
+import { EmptyState } from "@/components/EmptyState";
+
 import { useState } from "react";
-import { Copy, File, Trash } from "lucide-react";
+import { Copy, File } from "lucide-react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
 import type { MediaRecord as MediaViewModel } from "@/features/media/types/media.record";
-import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/Dialog";
+import { LoadingButton } from "@/components/LoadingButton";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import LoadingState from "@/components/LoadingState";
 import { cn } from "cn";
 
@@ -73,8 +75,9 @@ export function MediaGrid({
               )}
             </button>
             <div className="absolute bottom-0 inset-x-0 bg-black/40 opacity-100 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 flex items-center justify-center space-x-2 text-white transition">
-              <Button
+              <LoadingButton
                 type="button"
+                loadingLabel={null}
                 aria-label={`复制 ${item.name} 的链接`}
                 disabled={unavailableIds.includes(item.id)}
                 variant="secondary"
@@ -92,20 +95,11 @@ export function MediaGrid({
                 }}
               >
                 <Copy />
-              </Button>
+              </LoadingButton>
               {canDeleteMedia && (
-                <Dialog
-                  trigger={
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      aria-label={`删除 ${item.name}`}
-                    >
-                      <Trash />
-                    </Button>
-                  }
-                  type="danger"
-                  title="确定要删除吗？"
+                <DeleteConfirmation
+                  ariaLabel={`删除 ${item.name}`}
+                  size="default"
                   description="正文和外部网站的链接无法完整检查。删除可能导致这些引用失效，确认仍要删除吗？"
                   onOK={() => onDelete(item.id)}
                 />
@@ -123,7 +117,7 @@ export function MediaGrid({
           </div>
         ))
       ) : !isLoading && !error ? (
-        <p role="status">暂无媒体</p>
+        <EmptyState title="暂无媒体" className="items-start text-left" />
       ) : null}
     </div>
   );

@@ -14,7 +14,7 @@ import {
 } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
 import type { MediaRecord as MediaViewModel } from "@/features/media/types/media.record";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
 import LoadingState from "@/components/LoadingState";
 import { MediaGrid } from "@/app/admin/(dashboard)/media/components/MediaGrid";
 import { useMediaActions } from "@/app/admin/(dashboard)/media/media-actions";
@@ -111,17 +111,14 @@ function MediaPanel({
             ref={fileInputRef}
             onChange={(event) => handleUpload(event.target.files)}
           />
-          <Button
+          <LoadingButton
             onClick={() => fileInputRef.current?.click()}
-            disabled={loading}
+            loading={loading}
+            loadingLabel="正在上传…"
           >
-            <UploadCloud />
-            {loading ? (
-              <LoadingState variant="inline" label="正在上传…" />
-            ) : (
-              "点击上传文件"
-            )}
-          </Button>
+            <UploadCloud aria-hidden="true" data-icon="inline-start" />
+            点击上传文件
+          </LoadingButton>
         </div>
       )}
       {failures.length > 0 && (
@@ -143,9 +140,9 @@ function MediaPanel({
         onSelect={setCurrentItem}
       />
       {query.error && (
-        <Button onClick={query.retry} disabled={query.isRetrying}>
+        <LoadingButton onClick={query.retry} loading={query.isRetrying}>
           {query.data.list.length ? "加载更多失败，重试" : "加载失败，重试"}
-        </Button>
+        </LoadingButton>
       )}
       <div
         ref={loadMoreRef}

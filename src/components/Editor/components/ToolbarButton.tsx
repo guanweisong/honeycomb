@@ -10,14 +10,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ReactNode } from "react";
+import { ReactNode, type MouseEventHandler } from "react";
 import { cn } from "cn";
 
 interface ToolbarButtonProps {
   icon: ReactNode;
   label: string;
   active?: boolean;
-  onClick?: () => void;
+  onClick?: MouseEventHandler<HTMLButtonElement>;
   children?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;

@@ -1,11 +1,13 @@
 "use client";
 
+import { LoadingButton } from "@/components/LoadingButton";
+
 import { ModalType } from "@/app/admin/(dashboard)/types/modal-type";
 import { LocalDraftPrompt } from "@/app/admin/(dashboard)/components/LocalDraftPrompt";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import PhotoPickerModal from "@/app/admin/(dashboard)/components/PhotoPicker/index";
-import { Form } from "@/components/ui/form";
+import { FormProvider } from "react-hook-form";
 import { AdminPageHeader } from "@/app/admin/(dashboard)/components/AdminLayout/layout-context";
 import CategoryFormDialog from "@/app/admin/(dashboard)/components/CategoryFormDialog";
 import { PostEditorActions } from "@/app/admin/(dashboard)/post/edit/components/PostEditorActions";
@@ -79,14 +81,16 @@ function PostDetailContent() {
                 : "保存结果暂时无法确认，本地编辑仍保留。请先核对，不要重复新建。"}
             </p>
             {id && (
-              <button
+              <LoadingButton
+                variant="link"
+                size="xs"
                 type="button"
-                className="underline"
+                className="h-auto p-0 text-inherit font-normal underline"
                 disabled={loading}
-                onClick={() => void editor.loadLatest()}
+                onClick={() => editor.loadLatest()}
               >
                 保留本地内容并加载最新版本
-              </button>
+              </LoadingButton>
             )}
           </div>
         )}
@@ -123,28 +127,32 @@ function PostDetailContent() {
                 <p>
                   查无结果不代表从未创建。如果文章已删除，重试可能重新创建，请先人工核对。
                 </p>
-                <button
+                <LoadingButton
+                  variant="link"
+                  size="xs"
                   type="button"
-                  className="mr-3 underline"
+                  className="h-auto p-0 mr-3 text-inherit font-normal underline"
                   disabled={loading}
-                  onClick={() => void editor.creationResult.refetch()}
+                  onClick={() => editor.creationResult.refetch()}
                 >
                   核对上次结果
-                </button>
-                <button
+                </LoadingButton>
+                <LoadingButton
+                  variant="link"
+                  size="xs"
                   type="button"
-                  className="underline"
+                  className="h-auto p-0 text-inherit font-normal underline"
                   disabled={loading}
-                  onClick={() => void editor.retryCreation()}
+                  onClick={() => editor.retryCreation()}
                 >
                   已核对，重试原始创建
-                </button>
+                </LoadingButton>
               </>
             )}
           </div>
         )}
         {editor.draft && <LocalDraftPrompt {...editor.draft} />}
-        <Form {...form}>
+        <FormProvider {...form}>
           <form onSubmit={(event) => event.preventDefault()}>
             <div className="lg:flex lg:gap-8">
               <div className="lg:flex-1 flex flex-col gap-3 mb-3">
@@ -162,7 +170,7 @@ function PostDetailContent() {
               </div>
             </div>
           </form>
-        </Form>
+        </FormProvider>
 
         <PhotoPickerModal
           showPhotoPicker={showPhotoPicker}

@@ -1,7 +1,7 @@
 import MultiLangText from "@/components/MultiLangText";
 import { ColumnDef } from "@tanstack/react-table";
 import type { TagRecord as TagEntity } from "@/features/tag/types/tag.record";
-import { formatAdminDateTime } from "@/lib/ui/admin-date-time";
+import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
 
 /**
  * 标签列表的表格列定义。
@@ -19,28 +19,6 @@ export const tagTableColumns: ColumnDef<TagEntity>[] = [
       return <MultiLangText text={row.original.name} />;
     },
   },
-  {
-    accessorKey: "createdAt",
-    header: "添加时间",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染创建时间的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      return formatAdminDateTime(row.original.createdAt);
-    },
-  },
-  {
-    accessorKey: "updatedAt",
-    header: "最后更新日期",
-    enableSorting: true,
-    cell: ({ row }) => {
-      /**
-       * 渲染最后更新日期的单元格。
-       * 格式化日期为 "YYYY-MM-DD HH:mm:ss"。
-       */
-      return formatAdminDateTime(row.original.updatedAt);
-    },
-  },
+  adminDateColumn<TagEntity>("createdAt", "添加时间"),
+  adminDateColumn<TagEntity>("updatedAt", "最后更新日期"),
 ];

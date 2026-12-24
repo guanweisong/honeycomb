@@ -1,6 +1,7 @@
 "use client";
 
-import { Pencil, Plus, Trash } from "lucide-react";
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
+import { Pencil, Plus } from "lucide-react";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
 import { UserListQuerySchema } from "@/features/user/schemas/user.list.schema";
@@ -8,7 +9,7 @@ import type { UserRecord as UserEntity } from "@/features/user/types/user.record
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
-import { Dialog } from "@/components/Dialog";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { DynamicForm } from "@/components/DynamicForm";
 import { UserFormDialog } from "@/app/admin/(dashboard)/user/components/UserFormDialog";
 import { useUserActions } from "@/app/admin/(dashboard)/user/user-actions";
@@ -59,9 +60,7 @@ export function UserPageShell() {
         columns={userTableColumns}
         isFetching={query.isFetching}
         error={query.isError}
-        onRetry={() => {
-          void query.refetch();
-        }}
+        onRetry={() => query.refetch()}
         selectableRows={canManageUsers}
         disabledRowSelectable={isUserResourceProtected}
         selectedRowIds={tableState.selectedRowIds}
@@ -70,22 +69,18 @@ export function UserPageShell() {
           <div className="flex justify-between">
             {canManageUsers && (
               <div className="flex gap-1">
-                <Button onClick={handleAddNew} variant="outline">
-                  <Plus />
+                <Button
+                  onClickCapture={focusDialogOpener}
+                  onClick={handleAddNew}
+                  variant="outline"
+                >
+                  <Plus aria-hidden="true" data-icon="inline-start" />
                   添加新用户
                 </Button>
-                <Dialog
-                  trigger={
-                    <Button
-                      variant="outline"
-                      disabled={selectedRows.length === 0}
-                    >
-                      <Trash aria-hidden="true" />
-                      批量删除
-                    </Button>
-                  }
-                  type="danger"
-                  title="确定要删除吗？"
+                <DeleteConfirmation
+                  batch
+                  count={selectedRows.length}
+                  disabled={selectedRows.length === 0}
                   onOK={handleDeleteBatch}
                 />
               </div>
@@ -119,23 +114,14 @@ export function UserPageShell() {
                     variant="secondary"
                     size="sm"
                     aria-label="编辑用户"
+                    onClickCapture={focusDialogOpener}
                     onClick={() => handleEditItem(row)}
                   >
                     <Pencil aria-hidden="true" />
                   </Button>
                   {canDeleteUserResource(row) && (
-                    <Dialog
-                      trigger={
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-label="删除用户"
-                        >
-                          <Trash aria-hidden="true" />
-                        </Button>
-                      }
-                      type="danger"
-                      title="确定要删除吗？"
+                    <DeleteConfirmation
+                      ariaLabel="删除用户"
                       onOK={async () => {
                         return (await handleDeleteItem([row.id])) === "success";
                       }}

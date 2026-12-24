@@ -1,11 +1,15 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
+import { Item } from "@/components/Item";
+import { RetryAlert } from "@/components/Alert";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { useAccountMutation } from "@/app/admin/(dashboard)/account/security/components/use-account-mutation";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog } from "@/components/Dialog";
 import { toast } from "sonner";
@@ -101,17 +105,11 @@ const LinkedAccountsPanel = ({
   if (accountsQuery.error && !accounts) {
     return (
       <section className="space-y-3">
-        <p role="alert" className="text-sm text-destructive">
-          关联账号加载失败，请稍后重试。
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={accountsQuery.isFetching}
-          onClick={() => void accountsQuery.refetch()}
-        >
-          重新加载
-        </Button>
+        <RetryAlert
+          description="关联账号加载失败，请稍后重试。"
+          retrying={accountsQuery.isFetching}
+          onRetry={() => accountsQuery.refetch()}
+        />
       </section>
     );
   }
@@ -128,37 +126,36 @@ const LinkedAccountsPanel = ({
             (item) => item.providerId === provider,
           );
           return (
-            <li
+            <Item
               key={provider}
-              className="flex items-center justify-between gap-3 rounded-md border p-3"
-            >
-              <div>
-                <p className="font-medium">{providerLabels[provider]}</p>
-                <p className="text-sm text-muted-foreground">
-                  {account ? "已关联" : "未关联"}
-                </p>
-              </div>
-              {account ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setUnlinkTarget(account)}
-                  disabled={mutation.pending}
-                >
-                  解除关联
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void linkAccount(provider)}
-                  disabled={mutation.pending}
-                >
-                  关联
-                </Button>
-              )}
-            </li>
+              title={providerLabels[provider]}
+              description={account ? "已关联" : "未关联"}
+              actions={
+                <>
+                  {account ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClickCapture={focusDialogOpener}
+                      onClick={() => setUnlinkTarget(account)}
+                      disabled={mutation.pending}
+                    >
+                      解除关联
+                    </Button>
+                  ) : (
+                    <LoadingButton
+                      type="button"
+                      size="sm"
+                      onClick={() => linkAccount(provider)}
+                      disabled={mutation.pending}
+                    >
+                      关联
+                    </LoadingButton>
+                  )}
+                </>
+              }
+            />
           );
         })}
       </ul>

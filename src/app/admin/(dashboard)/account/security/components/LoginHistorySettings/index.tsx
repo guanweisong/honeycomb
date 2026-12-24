@@ -1,7 +1,10 @@
 "use client";
 
+import { EmptyState } from "@/components/EmptyState";
+
+import { Item } from "@/components/Item";
+import { RetryAlert } from "@/components/Alert";
 import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc/client/trpc";
 import { toast } from "sonner";
@@ -50,44 +53,42 @@ const LoginHistorySettings = () => {
   if (error && !history) {
     return (
       <section className="space-y-3">
-        <p role="alert" className="text-sm text-destructive">
-          登录历史加载失败，请稍后重试。
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={isFetching}
-          onClick={() => void refetch()}
-        >
-          重新加载
-        </Button>
+        <RetryAlert
+          description="登录历史加载失败，请稍后重试。"
+          retrying={isFetching}
+          onRetry={() => refetch()}
+        />
       </section>
     );
   }
 
   if (!history?.length) {
-    return <p className="text-sm text-muted-foreground">暂无登录历史。</p>;
+    return (
+      <EmptyState title="暂无登录历史。" className="items-start text-left" />
+    );
   }
 
   return (
     <section>
       <ul className="space-y-3">
         {history.map((item) => (
-          <li key={item.id} className="rounded-md border p-3 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-medium">{eventLabels[item.event]}</p>
+          <Item
+            key={item.id}
+            title={eventLabels[item.event]}
+            description={
+              <>
+                方式：
+                {providerLabels[item.provider ?? ""] ?? item.provider ?? "未知"}
+                <br />
+                {item.ipAddress ?? "未知 IP"} · {item.userAgent ?? "未知设备"}
+              </>
+            }
+            actions={
               <time className="text-muted-foreground">
                 {formatAccountSecurityDate(item.createdAt)}
               </time>
-            </div>
-            <p className="mt-1 text-muted-foreground">
-              方式：
-              {providerLabels[item.provider ?? ""] ?? item.provider ?? "未知"}
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              {item.ipAddress ?? "未知 IP"} · {item.userAgent ?? "未知设备"}
-            </p>
-          </li>
+            }
+          />
         ))}
       </ul>
     </section>

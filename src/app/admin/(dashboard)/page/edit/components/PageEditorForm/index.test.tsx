@@ -7,10 +7,6 @@ const mocks = vi.hoisted(() => ({
   fields: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("@/components/ui/form", () => ({
-  Form: (props: { children: React.ReactNode }) => <div>{props.children}</div>,
-}));
-
 vi.mock("@/components/DynamicForm/DynamicField", () => ({
   DynamicField: (props: Record<string, unknown>) => {
     mocks.fields.push(props);

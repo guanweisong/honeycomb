@@ -1,17 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   adminDetailQueryOptions,
   adminListQueryOptions,
 } from "@/app/admin/(dashboard)/config/query-options";
-import { Pencil, Plus, Trash } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { runAdminMutation } from "@/app/admin/(dashboard)/lib/action-state";
 import { postListTableColumns } from "@/app/admin/(dashboard)/post/list/components/constants/post-list-table-columns";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/Dialog";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { DynamicForm } from "@/components/DynamicForm";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
@@ -30,9 +29,6 @@ export default function PostListClient() {
   const canUpdatePost = useCan(Permission.postUpdate);
   const canDeletePost = useCan(Permission.postDelete);
   const tableState = useAdminTableState();
-  const [deleteItems, setDeleteItems] = useState<PostDelete["items"] | null>(
-    null,
-  );
   const utils = trpc.useUtils();
   const prefetchDetail = (id: string) => {
     void utils.post.adminDetail.prefetch(
@@ -66,9 +62,8 @@ export default function PostListClient() {
     });
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteItems) return false;
-    const result = await handleDeleteItem(deleteItems);
+  const handleConfirmDelete = async (items: PostDelete["items"]) => {
+    const result = await handleDeleteItem(items);
     if (result !== "success") return false;
     tableState.clearSelection();
     return true;
@@ -86,9 +81,7 @@ export default function PostListClient() {
         columns={postListTableColumns}
         isFetching={isFetching}
         error={isError}
-        onRetry={() => {
-          void refetch();
-        }}
+        onRetry={() => refetch()}
         selectableRows={canDeletePost}
         selectedRowIds={tableState.selectedRowIds}
         onSelectedRowIdsChange={tableState.setSelectedRowIds}
@@ -98,25 +91,25 @@ export default function PostListClient() {
               {canCreatePost && (
                 <Button asChild variant="outline">
                   <Link href="/admin/post/edit">
-                    <Plus /> 添加新文章
+                    <Plus aria-hidden="true" data-icon="inline-start" />{" "}
+                    添加新文章
                   </Link>
                 </Button>
               )}
               {canDeletePost && (
-                <Button
-                  variant="outline"
+                <DeleteConfirmation
+                  batch
+                  count={selectedRows.length}
                   disabled={!selectedRows.length}
-                  onClick={() =>
-                    setDeleteItems(
+                  onOK={() =>
+                    handleConfirmDelete(
                       selectedRows.map(({ id, version }) => ({
                         id,
                         expectedVersion: version,
                       })),
                     )
                   }
-                >
-                  <Trash /> 批量删除
-                </Button>
+                />
               )}
             </div>
             <DynamicForm
@@ -157,28 +150,17 @@ export default function PostListClient() {
               </Button>
             )}
             {canDeletePost && (
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label="删除文章"
-                onClick={() =>
-                  setDeleteItems([{ id: row.id, expectedVersion: row.version }])
+              <DeleteConfirmation
+                ariaLabel="删除文章"
+                onOK={() =>
+                  handleConfirmDelete([
+                    { id: row.id, expectedVersion: row.version },
+                  ])
                 }
-              >
-                <Trash />
-              </Button>
+              />
             )}
           </div>
         )}
-      />
-      <Dialog
-        open={deleteItems !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteItems(null);
-        }}
-        type="danger"
-        title="确定要删除吗？"
-        onOK={handleConfirmDelete}
       />
     </>
   );

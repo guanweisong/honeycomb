@@ -25,7 +25,7 @@ describe("tooling paths after feature ownership migration", () => {
     for (const [name, target] of Object.entries(config.aliases)) {
       expect(target).not.toContain("src/packages/");
       expect(target).toMatch(/^@\//);
-      // Required by shadcn 4.22.1 only as a legacy generation destination.
+      // Legacy shadcn generation destination, not a runtime utility module.
       if (name === "utils") continue;
       const directory = target.replace(/^@\//, "src/");
       expect(

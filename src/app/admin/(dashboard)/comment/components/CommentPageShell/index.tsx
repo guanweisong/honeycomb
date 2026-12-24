@@ -1,6 +1,5 @@
 "use client";
 
-import { Trash } from "lucide-react";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
 import { CommentListQuerySchema } from "@/features/comment/schemas/comment.list-query.schema";
@@ -9,6 +8,7 @@ import { CommentStatus } from "@/features/comment/types/comment.status";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { Dialog } from "@/components/Dialog";
 import { DynamicForm } from "@/components/DynamicForm";
 import { useCommentActions } from "@/app/admin/(dashboard)/comment/comment-actions";
@@ -85,15 +85,9 @@ export function CommentPageShell() {
       />
     ));
     actionsByStatus.push(
-      <Dialog
+      <DeleteConfirmation
         key="delete"
-        trigger={
-          <Button variant="secondary" size="sm" aria-label="删除评论">
-            <Trash aria-hidden="true" />
-          </Button>
-        }
-        type="danger"
-        title="确定要删除吗？"
+        ariaLabel="删除评论"
         onOK={async () => {
           return (await handleDelete([record.id])) === "success";
         }}
@@ -113,9 +107,7 @@ export function CommentPageShell() {
       }}
       isFetching={query.isFetching}
       error={query.isError}
-      onRetry={() => {
-        void query.refetch();
-      }}
+      onRetry={() => query.refetch()}
       selectableRows={canModerateComments}
       selectedRowIds={tableState.selectedRowIds}
       onSelectedRowIdsChange={tableState.setSelectedRowIds}
@@ -123,18 +115,10 @@ export function CommentPageShell() {
         <div className="flex justify-between">
           {canModerateComments && (
             <div className="flex gap-1">
-              <Dialog
-                trigger={
-                  <Button
-                    variant="outline"
-                    disabled={selectedRows.length === 0}
-                  >
-                    <Trash />
-                    批量删除
-                  </Button>
-                }
-                type="danger"
-                title="确定要删除吗？"
+              <DeleteConfirmation
+                batch
+                count={selectedRows.length}
+                disabled={selectedRows.length === 0}
                 onOK={handleDeleteBatch}
               />
             </div>

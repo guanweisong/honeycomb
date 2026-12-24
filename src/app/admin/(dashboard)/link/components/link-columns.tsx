@@ -2,7 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { LinkRecord as LinkEntity } from "@/features/link/types/link.record";
 import { enableStatusOptions } from "@/app/admin/(dashboard)/config/enable-status-options";
 import { StatusBadge, StatusBadgeTone } from "@/components/StatusBadge";
-import { formatAdminDateTime } from "@/lib/ui/admin-date-time";
+import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
 
 export function getLinkStatusPresentation(status: string) {
   return {
@@ -34,11 +34,7 @@ export const linkTableColumns: ColumnDef<LinkEntity>[] = [
     header: "链接描述",
     accessorKey: "description",
   },
-  {
-    header: "添加时间",
-    accessorKey: "createdAt",
-    cell: ({ row }) => formatAdminDateTime(row.original.createdAt),
-  },
+  adminDateColumn<LinkEntity>("createdAt", "添加时间", false),
 ];
 /**
  * 链接表格列定义和启用状态展示转换。

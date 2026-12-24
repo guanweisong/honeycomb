@@ -1,11 +1,18 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
+import { EmptyState } from "@/components/EmptyState";
+
+import { Item } from "@/components/Item";
+import { RetryAlert } from "@/components/Alert";
 import { useEffect, useRef, useState } from "react";
 import { getAuthenticatorName } from "@better-auth/passkey";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { useAccountMutation } from "@/app/admin/(dashboard)/account/security/components/use-account-mutation";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog } from "@/components/Dialog";
 
@@ -124,19 +131,15 @@ const PasskeySettingsPanel = () => {
   const passkeys = passkeysQuery.data;
   const readError = passkeysQuery.error ? (
     <div className="space-y-3">
-      <p role="alert" className="text-sm text-destructive">
-        {passkeys
-          ? "Passkey 刷新失败，当前显示上次加载的列表，请稍后重试。"
-          : "Passkey 加载失败，请稍后重试。"}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={passkeysQuery.isRefetching}
-        onClick={() => void passkeysQuery.refetch()}
-      >
-        重新加载
-      </Button>
+      <RetryAlert
+        description={
+          passkeys
+            ? "Passkey 刷新失败，当前显示上次加载的列表，请稍后重试。"
+            : "Passkey 加载失败，请稍后重试。"
+        }
+        retrying={passkeysQuery.isRefetching}
+        onRetry={() => passkeysQuery.refetch()}
+      />
     </div>
   ) : null;
 
@@ -154,25 +157,25 @@ const PasskeySettingsPanel = () => {
       </div>
 
       <div className="flex gap-2">
-        <input
+        <Input
           data-testid="passkey-name-input"
           aria-label="Passkey 名称（可选）"
           ref={nameInput}
           placeholder="Passkey 名称（可选）"
           className="h-10 flex-1 rounded-md border px-3 text-sm"
         />
-        <Button
+        <LoadingButton
           data-testid="passkey-add-button"
           type="button"
           onClick={addPasskey}
           disabled={mutation.pending}
         >
           注册 Passkey
-        </Button>
+        </LoadingButton>
       </div>
 
       {passkeys?.length === 0 && (
-        <p className="text-sm text-muted-foreground">暂无 Passkey。</p>
+        <EmptyState title="暂无 Passkey。" className="items-start text-left" />
       )}
 
       <ul className="space-y-3">
@@ -180,42 +183,44 @@ const PasskeySettingsPanel = () => {
           const label =
             passkey.name || getAuthenticatorName(passkey.aaguid) || "Passkey";
           return (
-            <li
+            <Item
               key={passkey.id}
-              className="flex items-center justify-between rounded-md border p-3"
-            >
-              <div>
-                <p className="font-medium">{label}</p>
-                <p className="text-sm text-muted-foreground">
+              title={label}
+              description={
+                <>
                   {passkey.deviceType} · {formatCreatedAt(passkey.createdAt)}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  data-testid="passkey-rename-button"
-                  type="button"
-                  variant="outline"
-                  disabled={mutation.pending}
-                  size="sm"
-                  onClick={() => {
-                    setRenameTarget({ id: passkey.id, name: label });
-                    setRenameName(label);
-                  }}
-                >
-                  重命名
-                </Button>
-                <Button
-                  data-testid="passkey-delete-button"
-                  type="button"
-                  variant="destructive"
-                  disabled={mutation.pending}
-                  size="sm"
-                  onClick={() => setDeleteTarget(passkey.id)}
-                >
-                  删除
-                </Button>
-              </div>
-            </li>
+                </>
+              }
+              actions={
+                <>
+                  <Button
+                    data-testid="passkey-rename-button"
+                    type="button"
+                    variant="outline"
+                    disabled={mutation.pending}
+                    size="sm"
+                    onClickCapture={focusDialogOpener}
+                    onClick={() => {
+                      setRenameTarget({ id: passkey.id, name: label });
+                      setRenameName(label);
+                    }}
+                  >
+                    重命名
+                  </Button>
+                  <Button
+                    data-testid="passkey-delete-button"
+                    type="button"
+                    variant="destructive"
+                    disabled={mutation.pending}
+                    size="sm"
+                    onClickCapture={focusDialogOpener}
+                    onClick={() => setDeleteTarget(passkey.id)}
+                  >
+                    删除
+                  </Button>
+                </>
+              }
+            />
           );
         })}
       </ul>
@@ -236,7 +241,7 @@ const PasskeySettingsPanel = () => {
           disabled: mutation.pending || !renameName.trim(),
         }}
       >
-        <input
+        <Input
           key={renameTarget?.id ?? "rename-passkey"}
           data-testid="passkey-rename-input"
           aria-label="Passkey 名称"

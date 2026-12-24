@@ -2,7 +2,7 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useForm } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Form } from "@/components/ui/form";
+import { FormProvider } from "react-hook-form";
 import { DynamicField } from "@/components/DynamicForm/DynamicField";
 import type { FieldConfig } from "@/components/DynamicForm/types";
 
@@ -41,7 +41,7 @@ function TestForm({
   }, [form, invalid, multiLang]);
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <DynamicField
         name="value"
         label={<span>Field label</span>}
@@ -51,7 +51,7 @@ function TestForm({
         multiLang={multiLang}
         options={[{ value: "draft", label: "Draft" }]}
       />
-    </Form>
+    </FormProvider>
   );
 }
 
@@ -61,7 +61,7 @@ const fieldCases: { type: FieldConfig["type"]; selector: string }[] = [
   { type: "textarea", selector: "textarea" },
   { type: "select", selector: "button[role=combobox]" },
   { type: "radio", selector: "[role=radiogroup]" },
-  { type: "calendar", selector: "input" },
+  { type: "calendar", selector: "button[aria-haspopup=dialog]" },
   { type: "richText", selector: ".tiptap[contenteditable]" },
 ];
 
@@ -92,10 +92,10 @@ describe("DynamicField accessibility", () => {
 
       const control = container.querySelector<HTMLElement>(selector);
       const label = container.querySelector<HTMLLabelElement>(
-        "label[data-slot=form-label]",
+        "label[data-slot=field-label]",
       );
       const error = container.querySelector<HTMLElement>(
-        "[data-slot=form-message]",
+        "[data-slot=field-error]",
       );
       expect(control).not.toBeNull();
       expect(label).not.toBeNull();
@@ -116,9 +116,10 @@ describe("DynamicField accessibility", () => {
 
       expect(control?.getAttribute("aria-invalid")).toBe("false");
       expect(
-        control?.getAttribute("aria-describedby")?.split(" "),
+        control?.getAttribute("aria-describedby")?.split(" ") ?? [],
       ).not.toContain(error?.id);
-      expect(container.querySelector("[data-slot=form-message]")).toBeNull();
+      expect(container.querySelector("[data-slot=field-error]")).toBeNull();
+      expect(control?.getAttribute("aria-describedby")).toBeNull();
     },
   );
 

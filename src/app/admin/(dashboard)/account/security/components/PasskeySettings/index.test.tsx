@@ -85,6 +85,7 @@ describe("PasskeySettings", () => {
     expect(container.querySelector("section")?.className).not.toContain("pt-6");
     expect(container.querySelector("h2")).toBeNull();
     expect(container.textContent).toContain("MacBook");
+    expect(container.querySelector('ul > li[data-slot="item"]')).not.toBeNull();
     const nameInput = container.querySelector<HTMLInputElement>(
       '[data-testid="passkey-name-input"]',
     );

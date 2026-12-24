@@ -1,6 +1,7 @@
 "use client";
 
-import { Pencil, Plus, Trash } from "lucide-react";
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
+import { Pencil, Plus } from "lucide-react";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { Permission } from "@/lib/auth/permissions";
 import { LinkListQuerySchema } from "@/features/link/schemas/link.list.schema";
@@ -8,7 +9,7 @@ import type { LinkRecord as LinkEntity } from "@/features/link/types/link.record
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
-import { Dialog } from "@/components/Dialog";
+import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { DynamicForm } from "@/components/DynamicForm";
 import { LinkFormDialog } from "@/app/admin/(dashboard)/link/components/LinkFormDialog";
 import { useLinkActions } from "@/app/admin/(dashboard)/link/link-actions";
@@ -53,9 +54,7 @@ export function LinkPageShell() {
         }}
         isFetching={query.isFetching}
         error={query.isError}
-        onRetry={() => {
-          void query.refetch();
-        }}
+        onRetry={() => query.refetch()}
         columns={linkTableColumns}
         selectableRows={canDeleteLink}
         selectedRowIds={tableState.selectedRowIds}
@@ -64,24 +63,20 @@ export function LinkPageShell() {
           <div className="flex justify-between">
             <div className="flex gap-1">
               {canCreateLink && (
-                <Button onClick={handleAddNew} variant="outline">
-                  <Plus />
+                <Button
+                  onClickCapture={focusDialogOpener}
+                  onClick={handleAddNew}
+                  variant="outline"
+                >
+                  <Plus aria-hidden="true" data-icon="inline-start" />
                   添加链接
                 </Button>
               )}
               {canDeleteLink && (
-                <Dialog
-                  trigger={
-                    <Button
-                      variant="outline"
-                      disabled={selectedRows.length === 0}
-                    >
-                      <Trash aria-hidden="true" />
-                      批量删除
-                    </Button>
-                  }
-                  type="danger"
-                  title="确定要删除吗？"
+                <DeleteConfirmation
+                  batch
+                  count={selectedRows.length}
+                  disabled={selectedRows.length === 0}
                   onOK={handleDeleteBatch}
                 />
               )}
@@ -116,24 +111,15 @@ export function LinkPageShell() {
                       variant="secondary"
                       size="sm"
                       aria-label="编辑链接"
+                      onClickCapture={focusDialogOpener}
                       onClick={() => handleEditItem(row)}
                     >
                       <Pencil aria-hidden="true" />
                     </Button>
                   )}
                   {canDeleteLink && (
-                    <Dialog
-                      trigger={
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-label="删除链接"
-                        >
-                          <Trash aria-hidden="true" />
-                        </Button>
-                      }
-                      type="danger"
-                      title="确定要删除吗？"
+                    <DeleteConfirmation
+                      ariaLabel="删除链接"
                       onOK={async () => {
                         return (await handleDeleteItem([row.id])) === "success";
                       }}

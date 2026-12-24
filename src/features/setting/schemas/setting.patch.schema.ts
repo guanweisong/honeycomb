@@ -14,7 +14,4 @@ export const SettingPatchSchema = SettingAdminUpdateSchema.partial()
     siteCopyright: NullableLocalizedInputSchema.optional(),
     siteSignature: NullableLocalizedInputSchema.optional(),
   })
-  .refine((input) => {
-    const fields = { ...input, expectedVersion: undefined };
-    return hasUpdateFields(fields);
-  }, "至少修改一个字段");
+  .refine(hasUpdateFields, "至少修改一个字段");

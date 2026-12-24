@@ -87,12 +87,54 @@ test.describe("blog search", () => {
     const searchArea = await trigger.locator("..").boundingBox();
     if (!searchArea) throw new Error("Mobile search control has no layout box");
     // The old 20px trigger missed this point inside its 36px header slot.
-    await page.mouse.click(
-      searchArea.x + 3,
-      searchArea.y + searchArea.height / 2,
+    const point = {
+      x: searchArea.x + 3,
+      y: searchArea.y + searchArea.height / 2,
+    };
+    const beforeClick = await trigger.evaluate((button, { x, y }) => {
+      const target = document.elementFromPoint(x, y);
+      return {
+        target: target?.outerHTML.slice(0, 300),
+        button: button.outerHTML.slice(0, 300),
+        hitsButton: target !== null && button.contains(target),
+        rect: button.getBoundingClientRect().toJSON(),
+      };
+    }, point);
+    const events: string[] = [];
+    await page.exposeFunction("recordSearchTriggerEvent", (event: string) =>
+      events.push(event),
     );
+    await page.evaluate(() => {
+      for (const type of ["pointerdown", "click"]) {
+        document.addEventListener(
+          type,
+          (event) => {
+            const target =
+              event.target instanceof Element ? event.target : null;
+            void (
+              window as unknown as {
+                recordSearchTriggerEvent: (event: string) => Promise<void>;
+              }
+            ).recordSearchTriggerEvent(
+              `${type}: ${target?.outerHTML.slice(0, 220)}`,
+            );
+          },
+          { capture: true, once: true },
+        );
+      }
+    });
+    await page.mouse.click(point.x, point.y);
     const dialog = page.getByRole("dialog", { name: "搜索", exact: true });
-    await expect(dialog).toBeVisible();
+    try {
+      await expect(dialog).toBeVisible();
+    } catch (error) {
+      console.log("Mobile search trigger failure:", {
+        point,
+        beforeClick,
+        events,
+      });
+      throw error;
+    }
     await expect(async () => {
       const box = await dialog.boundingBox();
       expect(box).not.toBeNull();
@@ -108,11 +150,17 @@ test.describe("blog search", () => {
       "000000000000000000000005",
     );
     const result = dialog.getByRole("link", { name: /可靠浏览器门禁/ });
+    const input = dialog.getByRole("searchbox");
     try {
-      await dialog.getByRole("searchbox").fill("确定性浏览器测试内容");
+      await input.fill("确定性浏览器测试内容");
+      await expect(input).toHaveValue("确定性浏览器测试内容");
       await expect(result).toBeVisible();
     } catch (error) {
-      console.log("Mobile Chinese search failure:", diagnostics.summary());
+      console.log("Mobile Chinese search failure:", {
+        ...diagnostics.summary(),
+        inputValue: await input.inputValue().catch(() => null),
+        dialogText: await dialog.innerText().catch(() => null),
+      });
       throw error;
     } finally {
       diagnostics.stop();

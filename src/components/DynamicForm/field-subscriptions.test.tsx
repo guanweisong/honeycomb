@@ -2,7 +2,7 @@ import { act, createRef, Profiler, useImperativeHandle, type Ref } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Form } from "@/components/ui/form";
+import { FormProvider } from "react-hook-form";
 import { DynamicField } from "@/components/DynamicForm/DynamicField";
 import type { FieldConfig } from "@/components/DynamicForm/types";
 
@@ -25,12 +25,12 @@ function TestForm({
   useImperativeHandle(formRef, () => form, [form]);
 
   return (
-    <Form {...form}>
+    <FormProvider {...form}>
       <Profiler id="field" onRender={onRender}>
         <DynamicField {...field} />
       </Profiler>
       <DynamicField name="other" type="text" />
-    </Form>
+    </FormProvider>
   );
 }
 
@@ -120,13 +120,13 @@ describe("DynamicField subscriptions", () => {
     await act(async () => form().setError("value", { message: "Required" }));
     expect(input().getAttribute("aria-invalid")).toBe("true");
     expect(
-      container.querySelector('[data-slot="form-message"]')?.textContent,
+      container.querySelector('[data-slot="field-error"]')?.textContent,
     ).toBe("Required");
 
     await act(async () => form().reset({ value: "Reset", other: "Reset" }));
     expect(input().value).toBe("Reset");
     expect(input().getAttribute("aria-invalid")).toBe("false");
-    expect(container.querySelector('[data-slot="form-message"]')).toBeNull();
+    expect(container.querySelector('[data-slot="field-error"]')).toBeNull();
   });
 
   it("updates boolean disabled props without replacing the field or losing its value", async () => {

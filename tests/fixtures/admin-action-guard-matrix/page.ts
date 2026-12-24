@@ -10,7 +10,7 @@ export const pageActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "page-editor.create",
         permission: Permission.pageCreate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "onSubmit", argument: "PageStatus.DRAFT" },
           label: "保存草稿",
@@ -22,7 +22,7 @@ export const pageActionGuardMatrix: readonly ActionGuardFile[] = [
         when: { name: "isEdit", value: false },
         permission: Permission.pageCreate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: {
             callee: "onSubmit",
@@ -36,7 +36,7 @@ export const pageActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "page-editor.update",
         permission: Permission.pageUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: {
             callee: "onSubmit",
@@ -61,7 +61,7 @@ export const pageActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "page-editor.update-draft",
         permission: Permission.pageUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: { callee: "onSubmit", argument: "PageStatus.DRAFT" },
           label: "保存",
@@ -73,7 +73,7 @@ export const pageActionGuardMatrix: readonly ActionGuardFile[] = [
         when: { name: "isEdit", value: true },
         permission: Permission.pageUpdate,
         control: {
-          tag: "Button",
+          tag: "LoadingButton",
           attribute: "onClick",
           call: {
             callee: "onSubmit",
@@ -112,7 +112,7 @@ export const pageActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "page-list.delete",
         permission: Permission.pageDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           call: { callee: "handleDeleteItem" },
         },
@@ -122,7 +122,7 @@ export const pageActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "page-list.delete-batch",
         permission: Permission.pageDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           reference: "handleDeleteBatch",
         },

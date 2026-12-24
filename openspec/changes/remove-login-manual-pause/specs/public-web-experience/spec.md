@@ -1,6 +1,6 @@
 ## MODIFIED Requirements
 
-> 历史增量。登录背景视频及其验收场景已被[静态背景要求](../../../../specs/public-web-experience/spec.md#requirement-交互控件在视口与辅助技术下保持可达)取代。小屏和键盘可达性要求仍适用。
+> 历史增量。2026-11-10 曾改用静态背景；2026-12-24 用户要求恢复原视频，当前行为以[主规格](../../../../specs/public-web-experience/spec.md#requirement-交互控件在视口与辅助技术下保持可达)为准。
 
 ### Requirement: 交互控件在视口与辅助技术下保持可达
 

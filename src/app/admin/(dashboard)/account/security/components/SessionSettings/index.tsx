@@ -1,5 +1,10 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
+import { EmptyState } from "@/components/EmptyState";
+
+import { Item } from "@/components/Item";
+import { RetryAlert } from "@/components/Alert";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
@@ -79,6 +84,7 @@ const SessionPanel = ({ userId }: { userId?: string }) => {
           variant="outline"
           size="sm"
           disabled={isRevoking || !sessions || sessions.length < 2}
+          onClickCapture={focusDialogOpener}
           onClick={() => setIsRevokeDialogOpen(true)}
         >
           退出其他设备
@@ -92,33 +98,32 @@ const SessionPanel = ({ userId }: { userId?: string }) => {
         </div>
       ) : sessionsQuery.error && !sessions ? (
         <div className="space-y-3">
-          <p role="alert" className="text-sm text-destructive">
-            登录会话加载失败，请稍后重试。
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={sessionsQuery.isFetching}
-            onClick={() => void sessionsQuery.refetch()}
-          >
-            重新加载
-          </Button>
+          <RetryAlert
+            description="登录会话加载失败，请稍后重试。"
+            retrying={sessionsQuery.isFetching}
+            onRetry={() => sessionsQuery.refetch()}
+          />
         </div>
       ) : !sessions?.length ? (
-        <p className="text-sm text-muted-foreground">暂无有效登录会话。</p>
+        <EmptyState
+          title="暂无有效登录会话。"
+          className="items-start text-left"
+        />
       ) : (
         <ul className="space-y-3">
           {sessions.map((session) => (
-            <li key={session.id} className="rounded-md border p-3 text-sm">
-              <p className="font-medium">{getDeviceName(session.userAgent)}</p>
-              <p className="mt-1 text-muted-foreground">
-                {session.ipAddress || "未知 IP"} · 登录于{" "}
-                {formatAccountSecurityDate(session.createdAt)}
-              </p>
-              <p className="mt-1 text-muted-foreground">
-                到期于 {formatAccountSecurityDate(session.expiresAt)}
-              </p>
-            </li>
+            <Item
+              key={session.id}
+              title={getDeviceName(session.userAgent)}
+              description={
+                <>
+                  {session.ipAddress || "未知 IP"} · 登录于{" "}
+                  {formatAccountSecurityDate(session.createdAt)}
+                  <br />
+                  到期于 {formatAccountSecurityDate(session.expiresAt)}
+                </>
+              }
+            />
           ))}
         </ul>
       )}

@@ -53,6 +53,29 @@ describe("CommentForm", () => {
     return { formRef, onSubmit };
   }
 
+  it("uses the standard input and textarea without changing native form constraints", () => {
+    render();
+    for (const name of ["author", "site", "email"]) {
+      expect(
+        container
+          .querySelector(`input[name="${name}"]`)
+          ?.getAttribute("data-slot"),
+      ).toBe("input");
+    }
+    expect(
+      container
+        .querySelector('textarea[name="content"]')
+        ?.getAttribute("data-slot"),
+    ).toBe("textarea");
+    expect(
+      container.querySelector<HTMLInputElement>('input[name="email"]')?.type,
+    ).toBe("email");
+    expect(
+      container.querySelector<HTMLTextAreaElement>('textarea[name="content"]')
+        ?.required,
+    ).toBe(true);
+  });
+
   it("blocks native submission before hydration and enables the client handler afterward", async () => {
     const onSubmit = vi.fn((event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();

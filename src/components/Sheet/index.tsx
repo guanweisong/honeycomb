@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/sheet";
 
 import { Button } from "@/components/ui/button";
-import LoadingState from "@/components/LoadingState";
+import { LoadingButton } from "@/components/LoadingButton";
+import { useDialogReturnFocus } from "@/lib/hooks/use-dialog-return-focus";
 
 interface SheetProps extends Pick<
   React.ComponentProps<typeof SheetContent>,
@@ -43,9 +44,15 @@ export function Sheet({
   onConfirm,
   className = "",
 }: SheetProps) {
+  const returnFocus = useDialogReturnFocus();
   return (
     <BaseSheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={side} className={className}>
+      <SheetContent
+        side={side}
+        className={className}
+        {...returnFocus}
+        {...(!description ? { "aria-describedby": undefined } : {})}
+      >
         {(title || description) && (
           <SheetHeader>
             {title && <SheetTitle>{title}</SheetTitle>}
@@ -60,13 +67,13 @@ export function Sheet({
             <SheetClose asChild>
               <Button variant="outline">{cancelText}</Button>
             </SheetClose>
-            <Button onClick={onConfirm} disabled={loading}>
-              {loading ? (
-                <LoadingState variant="inline" label="Loading..." />
-              ) : (
-                confirmText
-              )}
-            </Button>
+            <LoadingButton
+              onClick={onConfirm}
+              loading={loading}
+              loadingLabel="处理中…"
+            >
+              {confirmText}
+            </LoadingButton>
           </SheetFooter>
         )}
       </SheetContent>

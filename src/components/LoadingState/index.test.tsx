@@ -25,6 +25,9 @@ describe("LoadingState", () => {
       "true",
     );
     expect(container.textContent).toContain("正在加载");
+    expect(
+      container.querySelector('[data-slot="spinner"][aria-hidden="true"]'),
+    ).not.toBeNull();
   });
 
   it("renders a custom label", async () => {

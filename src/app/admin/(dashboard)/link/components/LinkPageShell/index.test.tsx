@@ -13,6 +13,7 @@ import {
 } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 
+import { waitFor } from "@testing-library/react";
 import { Permission } from "@/lib/auth/permissions";
 
 (
@@ -183,14 +184,16 @@ describe("LinkPageShell", () => {
           ),
         );
       await act(async () => confirm().click());
-      expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(
+        document.body.querySelector('[role="alertdialog"]'),
+      ).not.toBeNull();
       expect(batch.disabled).toBe(false);
       await act(async () => confirm().click());
       expect(trpcMocks.mutateAsync.mock.calls).toEqual([
         [{ ids: ["link-1"] }],
         [{ ids: ["link-1"] }],
       ]);
-      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
       if (mode === "batch") expect(batch.disabled).toBe(true);
     },
   );
@@ -203,6 +206,7 @@ describe("LinkPageShell", () => {
       (button) => button.textContent?.includes("添加链接"),
     );
     expect(addButton).toBeDefined();
+    expect(document.activeElement).not.toBe(addButton);
     await act(async () => addButton?.click());
 
     expect(document.body.textContent).toContain("添加链接");
@@ -214,5 +218,14 @@ describe("LinkPageShell", () => {
         'input[placeholder="请以http://或者https://开头"]',
       ),
     ).not.toBeNull();
+    const dialog = requireDefined(
+      document.querySelector<HTMLElement>('[role="dialog"]'),
+    );
+    expect(dialog.hasAttribute("aria-describedby")).toBe(false);
+    const close = requireDefined(
+      dialog.querySelector<HTMLButtonElement>('[data-slot="dialog-close"]'),
+    );
+    await act(async () => close.click());
+    await waitFor(() => expect(document.activeElement).toBe(addButton));
   });
 });

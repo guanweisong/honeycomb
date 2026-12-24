@@ -11,13 +11,14 @@ test.describe("@regression local editor draft recovery", () => {
     }) => {
       await page.goto(`/admin/${kind}/edit?id=999999999999999999999999`);
       // The post query retries transient errors with 1s/2s/4s backoff.
-      // Scope to our alert, not Next.js's separate route announcer.
-      await expect(page.locator('section[role="alert"]')).toContainText(
-        "不存在或已被删除",
-        { timeout: 15_000 },
-      );
+      // Scope to the visible editor error, not Next.js's route announcer.
+      const alert = page.getByRole("alert").filter({
+        hasText:
+          kind === "post" ? "文章不存在或已被删除" : "页面不存在或已被删除",
+      });
+      await expect(alert).toBeVisible({ timeout: 15_000 });
       await expect(
-        page.getByRole("link", {
+        alert.getByRole("link", {
           name: kind === "post" ? "返回文章列表" : "返回页面列表",
         }),
       ).toBeVisible();

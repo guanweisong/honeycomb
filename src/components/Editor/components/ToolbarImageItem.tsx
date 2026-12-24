@@ -1,3 +1,4 @@
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { ToolbarButton } from "@/components/Editor/components/ToolbarButton";
@@ -26,7 +27,10 @@ export function ToolbarImageItem({ editor }: { editor: Editor }) {
       <ToolbarButton
         icon={<ImageIcon className="h-4 w-4" />}
         label="选择图片"
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          focusDialogOpener(event);
+          setOpen(true);
+        }}
       />
       {renderMediaPicker({
         open,

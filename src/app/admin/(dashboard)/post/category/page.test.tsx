@@ -151,7 +151,7 @@ describe("category bulk deletion from the complete tree", () => {
     await act(async () => button("确定").click());
 
     expect(checkedRows()).toHaveLength(3);
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
     expect(mocks.error).toHaveBeenCalledWith("删除失败");
     expect(mocks.refetch).not.toHaveBeenCalled();
 
@@ -160,7 +160,7 @@ describe("category bulk deletion from the complete tree", () => {
       mocks.destroy.mock.calls[0]?.[0],
     );
     expect(checkedRows()).toHaveLength(0);
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
   it("allows deselecting the complete select-all selection", async () => {
@@ -178,7 +178,7 @@ describe("category bulk deletion from the complete tree", () => {
       await act(async () => button("批量删除", container).click());
       await act(async () => button("确定").click());
       expect(checkedRows()).toHaveLength(0);
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.querySelector('[role="alertdialog"]')).toBeNull();
       expect(mocks.error).not.toHaveBeenCalled();
       if (publicSync === "degraded") {
         expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(

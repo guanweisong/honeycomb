@@ -1,0 +1,50 @@
+@media (prefers-reduced-motion: no-preference) {
+  .item {
+    animation: enter 250ms ease-out both;
+  }
+
+  .content {
+    overflow: hidden;
+  }
+
+  .content[data-state="open"] {
+    animation: expand 250ms ease-out;
+  }
+
+  .content[data-state="closed"] {
+    animation: collapse 250ms ease-out;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes expand {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapse {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}

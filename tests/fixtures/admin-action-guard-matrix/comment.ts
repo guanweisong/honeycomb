@@ -24,7 +24,7 @@ export const commentActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "comment.delete-batch",
         permission: Permission.commentModerate,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           reference: "handleDeleteBatch",
         },

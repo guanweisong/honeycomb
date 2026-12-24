@@ -216,7 +216,7 @@ describe("FieldControl lazy controls", () => {
     ).not.toBeNull();
   });
 
-  it("keeps the calendar input and ref immediately available, then loads single-date selection on open", async () => {
+  it("keeps the calendar trigger and ref immediately available, then loads single-date selection on open", async () => {
     const selectedDate = new Date(2001, 1, 10);
     const nextDate = new Date(2001, 1, 12);
     const inputRef = vi.fn();
@@ -231,15 +231,17 @@ describe("FieldControl lazy controls", () => {
         />,
       ),
     );
-    const input = container.querySelector("input");
-    expect(input?.value).toMatch(/-10$/);
-    expect(inputRef).toHaveBeenCalledWith(input);
-    expect(input?.getAttribute("aria-labelledby")).toBe("field-label");
-    expect(input?.getAttribute("aria-describedby")).toBe("field-error");
-    expect(input?.getAttribute("aria-invalid")).toBe("true");
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-haspopup="dialog"]',
+    );
+    expect(trigger?.textContent).toMatch(/-10$/);
+    expect(inputRef).toHaveBeenCalledWith(trigger);
+    expect(trigger?.getAttribute("aria-labelledby")).toBe("field-label");
+    expect(trigger?.getAttribute("aria-describedby")).toBe("field-error");
+    expect(trigger?.getAttribute("aria-invalid")).toBe("true");
     expect(loadedModules.calendar).toBe(false);
 
-    act(() => input?.click());
+    act(() => trigger?.click());
     expect(document.querySelector('[role="status"]')?.textContent).toContain(
       "日历",
     );
@@ -251,16 +253,18 @@ describe("FieldControl lazy controls", () => {
     );
     await act(async () => dayButton(nextDate).click());
     expect(onChange).toHaveBeenLastCalledWith(nextDate.toISOString());
-    expect(input?.value).toMatch(/-12$/);
+    expect(trigger?.textContent).toMatch(/-12$/);
   });
 
   it.each(["calendar"] as const)(
-    "keeps disabled %s inputs unavailable",
+    "keeps disabled %s triggers unavailable",
     async (type) => {
       await act(async () => root.render(<TestField type={type} disabled />));
-      const input = container.querySelector("input");
-      expect(input?.disabled).toBe(true);
-      await act(async () => input?.click());
+      const trigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-haspopup="dialog"]',
+      );
+      expect(trigger?.disabled).toBe(true);
+      await act(async () => trigger?.click());
       expect(document.querySelector('[data-slot="calendar"]')).toBeNull();
     },
   );

@@ -84,6 +84,38 @@ test.describe("@smoke admin page rendering with real local reads", () => {
     for (const chart of await charts.all()) await expect(chart).toBeVisible();
   });
 
+  test("@regression admin navigation uses CSS motion and respects reduced motion", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await visit(page, "/admin/dashboard", ["statistic.index"]);
+    const sidebar = page.getByTestId("admin-sidebar");
+    const trigger = sidebar.getByRole("button", { name: "文章", exact: true });
+    await trigger.click();
+    const content = trigger
+      .locator('xpath=ancestor::*[@data-slot="collapsible"]')
+      .locator('[data-slot="collapsible-content"]')
+      .first();
+    await expect(content).toHaveCSS("animation-name", "none");
+    await expect(content.getByRole("link", { name: "文章列表" })).toBeVisible();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(content.getByRole("link", { name: "文章列表" })).toHaveCount(
+      0,
+    );
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await trigger.click();
+    await expect(content).not.toHaveCSS("animation-name", "none");
+    await expect(content.getByRole("link", { name: "文章列表" })).toBeVisible();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(content.getByRole("link", { name: "文章列表" })).toHaveCount(
+      0,
+    );
+  });
+
   const lists = [
     {
       path: "post/list",
@@ -333,15 +365,37 @@ test.describe("@smoke admin public pages", () => {
       page.getByRole("button", { name: "登录", exact: true }),
     ).toBeVisible();
   });
-  test("@regression narrow and short login viewports use a static background", async ({
+  test("@regression narrow and short login viewports retain the original video background", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await visit(page, "/admin/login");
-    await expect(page.locator("video")).toHaveCount(0);
+    // The fixture has no external media. Verify the actual video element and
+    // usable login controls independently of a remote media response.
+    await page.route("**/common/rainAndBird.mp4", (route) => route.abort());
+    await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    const video = page.locator("video");
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute("src", /\/common\/rainAndBird\.mp4$/);
+    await expect(video).toHaveJSProperty("autoplay", true);
+    await expect(video).toHaveJSProperty("muted", true);
+    await expect(video).toHaveJSProperty("loop", true);
+    await expect(video).toHaveJSProperty("playsInline", true);
+    await expect(video).toHaveAttribute("aria-hidden", "true");
+    await expect(video).toHaveCSS("object-fit", "cover");
+    const original = await video.elementHandle();
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await expect(page.locator("video")).toHaveCount(0);
+    await expect(video).toHaveCount(1);
+    expect(
+      await video.evaluate(
+        (element, previous) => element === previous,
+        original,
+      ),
+    ).toBe(true);
+    await expect(
+      page.getByRole("button", { name: /(?:暂停|播放)背景动画/ }),
+    ).toHaveCount(0);
 
     for (const viewport of [
       { width: 320, height: 568 },

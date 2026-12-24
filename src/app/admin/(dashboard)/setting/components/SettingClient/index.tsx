@@ -7,15 +7,20 @@ import {
   DynamicField,
   type FieldConfig,
 } from "@/components/DynamicForm/DynamicField";
-import { Form } from "@/components/ui/form";
+import { FormProvider } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
+import { RetryAlert } from "@/components/Alert";
 import { trpc } from "@/lib/trpc/client/trpc";
 import {
   isDeterminateRejectionCode,
   readTrpcErrorCode,
 } from "@/lib/trpc/client/mutation-error";
 import { Permission } from "@/lib/auth/permissions";
-import { useCan, useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
+import {
+  useCan,
+  useCurrentUser,
+} from "@/app/admin/(dashboard)/providers/use-current-user";
 import { useSiteSetting } from "@/app/admin/(dashboard)/providers/use-site-setting";
 import {
   useSettingSnapshotForm,
@@ -106,7 +111,7 @@ function SettingEditor() {
   };
   return (
     <div className="w-full mx-auto lg:w-[60%]">
-      <Form {...editor.form}>
+      <FormProvider {...editor.form}>
         <form
           onSubmit={(event) => {
             void editor.form.handleSubmit(submit)(event);
@@ -117,22 +122,25 @@ function SettingEditor() {
             <DynamicField key={field.name} {...field} />
           ))}
           {canUpdate && (
-            <Button
+            <LoadingButton
               type="submit"
+              loading={loading}
+              loadingLabel="保存中…"
               disabled={
                 !setting || loading || blocked || !editor.form.formState.isDirty
               }
             >
-              {loading ? "保存中…" : "提交"}
-            </Button>
+              提交
+            </LoadingButton>
           )}
         </form>
-      </Form>
+      </FormProvider>
       {blocked && (
-        <div role="alert">
-          保存发生冲突或结果未知，请先核对服务器。
-          <Button onClick={reviewLatest}>读取最新设置供核对</Button>
-        </div>
+        <RetryAlert
+          description="保存发生冲突或结果未知，请先核对服务器。"
+          onRetry={reviewLatest}
+          retryLabel="读取最新设置供核对"
+        />
       )}
       {latest && (
         <div>

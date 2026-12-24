@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import MultiLangText from "@/components/MultiLangText";
-import { formatAdminDateTime } from "@/lib/ui/admin-date-time";
+import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
 import type { AdminCommentViewModel } from "@/features/comment/presentation/comment-view-model";
 import { CommentStatus } from "@/features/comment/types/comment.status";
 import { CommentStatusName } from "@/features/comment/types/comment.status-name";
@@ -62,16 +62,8 @@ export const commentTableColumns: ColumnDef<AdminCommentViewModel>[] = [
       );
     },
   },
-  {
-    accessorKey: "createdAt",
-    header: "添加时间",
-    cell: ({ getValue }) => formatAdminDateTime(getValue<string>()),
-  },
-  {
-    accessorKey: "updatedAt",
-    header: "最后更新日期",
-    cell: ({ getValue }) => formatAdminDateTime(getValue<string>()),
-  },
+  adminDateColumn<AdminCommentViewModel>("createdAt", "添加时间", false),
+  adminDateColumn<AdminCommentViewModel>("updatedAt", "最后更新日期", false),
 ];
 /**
  * 评论表格列定义及状态展示转换。

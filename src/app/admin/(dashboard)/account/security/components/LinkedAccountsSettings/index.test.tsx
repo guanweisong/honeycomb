@@ -60,6 +60,7 @@ describe("LinkedAccountsSettings", () => {
 
     expect(container.textContent).toContain("GitHub");
     expect(container.textContent).toContain("已关联");
+    expect(container.querySelector('ul > li[data-slot="item"]')).not.toBeNull();
 
     await act(async () => {
       Array.from(container.querySelectorAll("button"))

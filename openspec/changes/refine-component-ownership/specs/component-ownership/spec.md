@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-> 后续 UI 迁移调整了本文的归属路径。发布状态颜色映射随文章和页面列表 UI，后台媒体选择、动作和客户端查询也归 app。现行归属见[源码依赖矩阵](../../../../specs/package-layer-architecture/spec.md#requirement-技术依赖不加载业务运行时)，原有颜色、注入和交互约束仍适用。
+> 后续 UI 迁移调整了本文的归属路径。发布状态颜色映射随文章和页面列表 UI，后台媒体选择、动作和客户端查询也归 app。现行归属见[源码依赖矩阵](../../../../specs/package-layer-architecture/spec.md#requirement-技术依赖不加载业务运行时)，原有颜色、注入和交互约束仍适用。列表内 NoData 归属也是历史迁移结果；后续 shadcn 对齐已将真正无数据展示收敛至共享 EmptyState。
 
 ### Requirement: 路由私有与通用组件保持明确归属
 

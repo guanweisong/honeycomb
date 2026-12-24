@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingButton } from "@/components/LoadingButton";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -386,13 +388,15 @@ export function PageEditorPage() {
                 : "保存结果暂时无法确认，本地编辑仍保留。内容一致也不能证明历史请求已执行。"}
             </p>
             {id && (
-              <button
+              <LoadingButton
+                variant="link"
+                size="xs"
                 type="button"
                 disabled={loading}
-                onClick={() => void loadLatest()}
+                onClick={() => loadLatest()}
               >
                 保留本地内容并加载最新版本
-              </button>
+              </LoadingButton>
             )}
           </div>
         )}
@@ -419,26 +423,31 @@ export function PageEditorPage() {
             <a href="/admin/page" target="_blank" rel="noreferrer">
               核对页面列表
             </a>
-            <button
+            <LoadingButton
+              variant="link"
+              size="xs"
               type="button"
               disabled={loading}
-              onClick={() => void recoverCreation(false)}
+              onClick={() => recoverCreation(false)}
             >
               核对上次结果并打开
-            </button>
-            <button
+            </LoadingButton>
+            <LoadingButton
+              variant="link"
+              size="xs"
               type="button"
               disabled={loading}
-              onClick={() => void recoverCreation(true)}
+              onClick={() => recoverCreation(true)}
             >
               已核对，重试原始创建
-            </button>
+            </LoadingButton>
             <Dialog
               trigger={
                 <button type="button" disabled={loading}>
                   已核对列表，开始新的创建
                 </button>
               }
+              type="warning"
               title="确认开始新的创建？"
               description="请先核对页面列表和上次结果。新建意图不会复用原凭据，可能产生重复页面；当前输入会保留，不会立即提交。"
               onOK={() => {

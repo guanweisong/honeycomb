@@ -2,6 +2,14 @@
 
 import { useSelectedLayoutSegments } from "next/navigation";
 import React from "react";
+import {
+  Breadcrumb as BaseBreadcrumb,
+  BreadcrumbList,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { Link } from "@/app/(blog)/lib/blog-navigation";
 import { useLocale } from "next-intl";
 import { normalizeMultiLangLocale } from "@/lib/i18n/multi-lang";
@@ -88,25 +96,33 @@ const Breadcrumb = (props: BreadCrumbProps) => {
   }
 
   return (
-    <nav
+    <BaseBreadcrumb
       aria-label="Breadcrumb"
       className="mb-2 lg:mb-4 container box-border px-2 text-auto-front-gray/50"
     >
-      {breadData?.map((item, index) => (
-        <span key={`${item.link}_${index}`}>
-          {item.link ? (
-            <Link href={item.link} key={item.link}>
-              {item.label}
-            </Link>
-          ) : (
-            <span key={item.link} aria-current="page">
-              {item.label}
-            </span>
-          )}
-          {index !== breadData.length - 1 ? " / " : ""}
-        </span>
-      ))}
-    </nav>
+      <BreadcrumbList className="gap-0 text-base text-inherit sm:gap-0">
+        {breadData.map((item, index) => (
+          <React.Fragment key={`${item.link}_${index}`}>
+            <BreadcrumbItem className="gap-0">
+              {item.link ? (
+                <BreadcrumbLink asChild className="hover:text-inherit">
+                  <Link href={item.link}>{item.label}</Link>
+                </BreadcrumbLink>
+              ) : (
+                <BreadcrumbPage className="text-inherit">
+                  {item.label}
+                </BreadcrumbPage>
+              )}
+            </BreadcrumbItem>
+            {index !== breadData.length - 1 && (
+              <BreadcrumbSeparator className="whitespace-pre">
+                {" / "}
+              </BreadcrumbSeparator>
+            )}
+          </React.Fragment>
+        ))}
+      </BreadcrumbList>
+    </BaseBreadcrumb>
   );
 };
 

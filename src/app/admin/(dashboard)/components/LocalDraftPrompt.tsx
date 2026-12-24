@@ -1,5 +1,8 @@
 "use client";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+
 export function LocalDraftPrompt({
   pending,
   restore,
@@ -11,26 +14,34 @@ export function LocalDraftPrompt({
 }) {
   if (!pending) return null;
   return (
-    <div
+    <Alert
       role="status"
       className="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
     >
-      <p>
+      <AlertDescription className="text-inherit">
         发现未保存的本地草稿（{new Date(pending.savedAt).toLocaleString()}
         ）。仅保存在当前浏览器，不会自动发布或同步到服务器。
-      </p>
+      </AlertDescription>
       <div className="mt-2 flex gap-3">
-        <button
+        <Button
+          variant="link"
+          size="xs"
           type="button"
-          className="font-medium underline"
+          className="h-auto p-0 text-inherit underline"
           onClick={restore}
         >
           恢复草稿
-        </button>
-        <button type="button" className="underline" onClick={discard}>
+        </Button>
+        <Button
+          variant="link"
+          size="xs"
+          type="button"
+          className="h-auto p-0 text-inherit font-normal underline"
+          onClick={discard}
+        >
           丢弃草稿
-        </button>
+        </Button>
       </div>
-    </div>
+    </Alert>
   );
 }

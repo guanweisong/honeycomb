@@ -95,6 +95,14 @@ describe("Breadcrumb", () => {
     const navigation = container.querySelector('nav[aria-label="Breadcrumb"]');
     expect(navigation?.textContent).toBe("首页 / 父分类 / 子分类");
     expect(
+      navigation?.querySelectorAll('ol > li[data-slot="breadcrumb-item"]'),
+    ).toHaveLength(3);
+    expect(
+      navigation?.querySelectorAll(
+        'ol > li[data-slot="breadcrumb-separator"][aria-hidden="true"]',
+      ),
+    ).toHaveLength(2);
+    expect(
       navigation?.querySelector('a[href="/list/category"]')?.textContent,
     ).toBe("首页");
     expect(navigation?.querySelectorAll('[aria-current="page"]')).toHaveLength(

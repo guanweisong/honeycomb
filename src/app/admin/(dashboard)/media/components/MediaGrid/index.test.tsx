@@ -152,7 +152,7 @@ it("does not show lifecycle metadata and discloses unknown reference risk", asyn
       .find((b) => b.textContent === "确定")
       ?.click(),
   );
-  expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(document.body.querySelector('[role="alertdialog"]')).not.toBeNull();
 });
 
 it("disables links while their deletion request is pending", () => {

@@ -3,7 +3,8 @@ import type { ActionGuardFile } from "@tests/helpers/admin-action-guard-types";
 
 export const linkActionGuardMatrix: readonly ActionGuardFile[] = [
   {
-    sourcePath: "src/app/admin/(dashboard)/link/components/LinkPageShell/index.tsx",
+    sourcePath:
+      "src/app/admin/(dashboard)/link/components/LinkPageShell/index.tsx",
     actions: [
       {
         id: "link.create",
@@ -29,7 +30,7 @@ export const linkActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "link.delete",
         permission: Permission.linkDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           call: { callee: "handleDeleteItem" },
         },
@@ -39,7 +40,7 @@ export const linkActionGuardMatrix: readonly ActionGuardFile[] = [
         id: "link.delete-batch",
         permission: Permission.linkDelete,
         control: {
-          tag: "Dialog",
+          tag: "DeleteConfirmation",
           attribute: "onOK",
           reference: "handleDeleteBatch",
         },

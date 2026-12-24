@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { NavigationItem } from "@/app/admin/(dashboard)/components/AdminNavigation/NavigationItem";
-import { motion, useReducedMotion } from "motion/react";
+import styles from "./navigation.module.css";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { clsx } from "cn";
 
 export interface AdminNavigationItem {
@@ -21,7 +22,6 @@ export interface AdminNavigationProps {
 
 export const AdminNavigation = (props: AdminNavigationProps) => {
   const pathname = usePathname();
-  const reducedMotion = useReducedMotion();
   const { data = [], pendingPath, onNavigateStart } = props;
   const [openMenus, setOpenMenus] = useState<string[]>([]);
 
@@ -46,9 +46,13 @@ export const AdminNavigation = (props: AdminNavigationProps) => {
     });
   }, [pathname, data]);
 
-  const toggleMenu = (path: string) => {
-    setOpenMenus((prev) =>
-      prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path],
+  const setMenuOpen = (path: string, open: boolean) => {
+    setOpenMenus((previous) =>
+      open
+        ? previous.includes(path)
+          ? previous
+          : [...previous, path]
+        : previous.filter((value) => value !== path),
     );
   };
 
@@ -57,44 +61,35 @@ export const AdminNavigation = (props: AdminNavigationProps) => {
       const isOpen = openMenus.includes(item.path);
       const delay = index * 0.05;
 
-      return (
-        <div key={item.path}>
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0, x: -16 }}
-            animate={{
-              opacity: 1,
-              x: 0,
-            }}
-            transition={
-              reducedMotion ? { duration: 0 } : { duration: 0.25, delay }
-            }
-          >
-            <NavigationItem
-              item={item}
-              openMenus={openMenus}
-              toggleMenu={toggleMenu}
-              isPending={pendingPath === item.path}
-              onNavigateStart={onNavigateStart}
-              className={clsx({
-                "pl-3": depth === 0,
-                "pl-8": depth === 1,
-                "pl-16": depth === 2,
-                "pl-24": depth === 3,
-                "pl-32": depth === 4,
-              })}
-            />
-          </motion.div>
-          {item.children && isOpen && (
-            <motion.div
-              initial={reducedMotion ? false : { height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              transition={{ duration: reducedMotion ? 0 : 0.25 }}
-              style={{ overflow: "hidden" }}
-            >
-              {renderMenu(item.children, depth + 1)}
-            </motion.div>
-          )}
+      const navigationItem = (
+        <div className={styles.item} style={{ animationDelay: `${delay}s` }}>
+          <NavigationItem
+            item={item}
+            openMenus={openMenus}
+            isPending={pendingPath === item.path}
+            onNavigateStart={onNavigateStart}
+            className={clsx({
+              "pl-3": depth === 0,
+              "pl-8": depth === 1,
+              "pl-16": depth === 2,
+              "pl-24": depth === 3,
+              "pl-32": depth === 4,
+            })}
+          />
         </div>
+      );
+      if (!item.children) return <div key={item.path}>{navigationItem}</div>;
+      return (
+        <Collapsible
+          key={item.path}
+          open={isOpen}
+          onOpenChange={(open) => setMenuOpen(item.path, open)}
+        >
+          {navigationItem}
+          <CollapsibleContent className={styles.content} inert={!isOpen}>
+            {renderMenu(item.children, depth + 1)}
+          </CollapsibleContent>
+        </Collapsible>
       );
     });
   };

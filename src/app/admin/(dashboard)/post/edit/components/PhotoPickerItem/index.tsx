@@ -1,9 +1,10 @@
 "use client";
 
+import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import { Button } from "@/components/ui/button";
 import { Trash, Upload } from "lucide-react";
-import { useFormContext } from "react-hook-form";
-import { FormField, FormItem, FormMessage } from "@/components/ui/form";
+import { Controller, useFormContext } from "react-hook-form";
+import { Field, FieldError } from "@/components/ui/field";
 import React from "react";
 import type { MediaRecord } from "@/features/media/types/media.record";
 import Image from "next/image";
@@ -53,11 +54,11 @@ const PhotoPickerItem = (props: PhotoPickerItemProps) => {
       <div className="mb-2">
         <span className="font-medium">{title}</span> {`（建议尺寸：${size}）`}
       </div>
-      <FormField
+      <Controller
         control={control}
         name="coverId"
-        render={() => (
-          <FormItem className="gap-0">
+        render={({ fieldState }) => (
+          <Field className="gap-0" data-invalid={fieldState.invalid}>
             {cover?.id || coverId ? (
               <>
                 {cover ? (
@@ -80,9 +81,10 @@ const PhotoPickerItem = (props: PhotoPickerItemProps) => {
                   <Button
                     type={"button"}
                     variant="outline"
+                    onClickCapture={focusDialogOpener}
                     onClick={() => openPhotoPicker()}
                   >
-                    <Upload />
+                    <Upload aria-hidden="true" data-icon="inline-start" />
                     更换图片
                   </Button>
                   <Button
@@ -90,7 +92,7 @@ const PhotoPickerItem = (props: PhotoPickerItemProps) => {
                     variant="outline"
                     onClick={() => handlePhotoClear()}
                   >
-                    <Trash />
+                    <Trash aria-hidden="true" data-icon="inline-start" />
                     清除图片
                   </Button>
                 </div>
@@ -99,14 +101,15 @@ const PhotoPickerItem = (props: PhotoPickerItemProps) => {
               <Button
                 type={"button"}
                 variant={"outline"}
+                onClickCapture={focusDialogOpener}
                 onClick={() => openPhotoPicker()}
               >
-                <Upload />
+                <Upload aria-hidden="true" data-icon="inline-start" />
                 选择图片
               </Button>
             )}
-            <FormMessage />
-          </FormItem>
+            <FieldError>{fieldState.error?.message}</FieldError>
+          </Field>
         )}
       />
     </div>

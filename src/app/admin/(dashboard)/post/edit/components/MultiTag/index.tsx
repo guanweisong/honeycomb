@@ -3,6 +3,7 @@
 import React, { JSX } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
 import {
   Popover,
   PopoverContent,
@@ -20,7 +21,10 @@ import { TagType } from "@/features/tag/types/tag.type";
 import { Permission } from "@/lib/auth/permissions";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
 import LoadingState from "@/components/LoadingState";
-import { PostTagOption, useMultiTag } from "@/app/admin/(dashboard)/post/edit/components/MultiTag/use-multi-tag";
+import {
+  PostTagOption,
+  useMultiTag,
+} from "@/app/admin/(dashboard)/post/edit/components/MultiTag/use-multi-tag";
 
 /**
  * 多标签选择组件的属性接口。
@@ -111,7 +115,7 @@ const MultiTag = ({
               size="sm"
               onClick={() => setOpen(true)}
             >
-              <Plus className="mr-1" />
+              <Plus aria-hidden="true" data-icon="inline-start" />
               添加
             </Button>
           </PopoverTrigger>
@@ -134,14 +138,14 @@ const MultiTag = ({
                 ) : searchFailed ? (
                   <div className="px-2 py-2 text-sm">
                     <p role="alert">标签搜索失败，请重试</p>
-                    <Button
+                    <LoadingButton
                       type="button"
                       variant="link"
                       size="sm"
-                      onClick={() => void retrySearch()}
+                      onClick={() => retrySearch()}
                     >
                       重试
-                    </Button>
+                    </LoadingButton>
                   </div>
                 ) : (
                   <>
@@ -155,22 +159,16 @@ const MultiTag = ({
                         <div className="text-xs px-2 py-1">
                           无匹配，你可以
                           {canCreateTag && (
-                            <Button
+                            <LoadingButton
                               type="button"
                               size="sm"
                               variant="link"
                               onClick={() => createNewTag(input)}
-                              disabled={isCreating}
+                              loading={isCreating}
+                              loadingLabel="创建中..."
                             >
-                              {isCreating ? (
-                                <LoadingState
-                                  variant="inline"
-                                  label="创建中..."
-                                />
-                              ) : (
-                                "新建"
-                              )}
-                            </Button>
+                              新建
+                            </LoadingButton>
                           )}
                         </div>
                       </CommandEmpty>
