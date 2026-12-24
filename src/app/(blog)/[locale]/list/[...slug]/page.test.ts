@@ -70,7 +70,7 @@ import List, {
 import { resolveListContext } from "@/app/(blog)/[locale]/list/[...slug]/page.utils";
 import { createServerClient } from "@/app/trpc/server";
 import { MenuType } from "@/features/menu/types/menu.type";
-import { MultiLangEnum, supportedLanguages } from "@/lib/i18n/i18n";
+import { supportedLanguages } from "@/lib/i18n/i18n";
 
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
@@ -434,7 +434,6 @@ describe("blog list page", () => {
     await expect(
       resolveListContext(
         {
-          locale: MultiLangEnum.Zh,
           slug: ["category", "~category-root", "笔记"],
         },
         await createServerClient(),
@@ -443,20 +442,19 @@ describe("blog list page", () => {
       kind: "resolved",
       context: {
         queryParams: { categoryId: "category-child" },
-        typeName: "笔记",
+        typeName: { zh: "笔记" },
       },
     });
     await expect(
       resolveListContext(
         {
-          locale: MultiLangEnum.Zh,
           slug: ["category", "old+alias"],
         },
         await createServerClient(),
       ),
     ).resolves.toMatchObject({
       kind: "redirect",
-      href: "/zh/list/category/~category-alias",
+      href: "/list/category/~category-alias",
     });
   });
 
