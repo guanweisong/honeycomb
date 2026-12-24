@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Temporary isolated preview benchmark: compare static-generation workers.
+    cpus: 2,
     agentUpgrade: "latest",
     globalNotFound: true,
     // Reuse visited dynamic route segments in the in-memory client router cache.
