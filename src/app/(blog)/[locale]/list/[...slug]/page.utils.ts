@@ -88,9 +88,7 @@ export async function resolveListContext(
       break;
     }
     case "tags": {
-      const matchedTag = (
-        await caller.tag.index({ limit: 1, page: 1, id: [typeValue] })
-      ).list[0];
+      const matchedTag = await caller.tag.detail({ id: typeValue });
       if (!matchedTag) return { kind: "not-found" };
       queryParams = {
         ...queryParams,

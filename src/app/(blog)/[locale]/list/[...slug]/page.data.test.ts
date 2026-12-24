@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   postIndex: vi.fn(),
   settingIndex: vi.fn(),
   tagIndex: vi.fn(),
+  tagDetail: vi.fn(),
   userDetail: vi.fn(),
 }));
 
@@ -29,7 +30,7 @@ describe("cached blog list page data", () => {
       menu: { index: mocks.menuIndex },
       post: { index: mocks.postIndex },
       setting: { index: mocks.settingIndex },
-      tag: { index: mocks.tagIndex },
+      tag: { index: mocks.tagIndex, detail: mocks.tagDetail },
       user: { detail: mocks.userDetail },
     });
     mocks.menuIndex.mockReset().mockResolvedValue({ list: [] });
@@ -42,6 +43,7 @@ describe("cached blog list page data", () => {
       siteSubName: { en: "A blog" },
     });
     mocks.tagIndex.mockReset().mockResolvedValue({ list: [] });
+    mocks.tagDetail.mockReset().mockResolvedValue(null);
     mocks.userDetail.mockReset().mockResolvedValue(null);
   });
 
@@ -69,6 +71,22 @@ describe("cached blog list page data", () => {
       listResult: { list: [{ id: "post-1" }], total: 1 },
     });
     expect(JSON.stringify(result)).not.toContain("requestId");
+  });
+
+  it("loads a tag by ID without a paginated index query", async () => {
+    const id = "a".repeat(24);
+    mocks.tagDetail.mockResolvedValue({
+      id,
+      name: { en: "Example", zh: "示例" },
+    });
+    const result = await getCachedListPageData("zh", ["tags", id]);
+    expect(mocks.tagDetail).toHaveBeenCalledExactlyOnceWith({ id });
+    expect(mocks.tagIndex).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      kind: "content",
+      typeName: "示例",
+      queryParams: { tagId: id },
+    });
   });
 
   it("does not open a database context for malformed list routes", async () => {

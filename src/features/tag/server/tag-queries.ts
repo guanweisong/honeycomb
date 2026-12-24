@@ -1,6 +1,6 @@
 import "server-only";
 import { repositoryPaginationDefaults } from "@/lib/validation/pagination";
-import { and, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/lib/db/query/query-builders";
 import { observeDbOperation } from "@/lib/observability/server";
 import type { TagListInput } from "@/features/tag/types/tag.list";
+import { assembleRequiredLocalizedField } from "@/lib/db/translation-values";
 import { withTranslations } from "@/features/tag/server/tag-translations";
 
 export async function listTags(db: Database, input: TagListInput) {
@@ -55,5 +56,24 @@ export async function listTags(db: Database, input: TagListInput) {
   return {
     list: await withTranslations(db, list),
     total: Number(countRows[0]?.count) || 0,
+  };
+}
+
+/** A public tag route needs only the ID and localized name, not pagination. */
+export async function getTagDetail(db: Database, id: string) {
+  const row = await observeDbOperation("tag.detail", "select", () =>
+    db.query.tag.findFirst({
+      where: eq(schema.tag.id, id),
+      columns: { id: true },
+      with: { translations: { columns: { locale: true, name: true } } },
+    }),
+  );
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: assembleRequiredLocalizedField(
+      row.translations,
+      (translation) => translation.name,
+    ),
   };
 }

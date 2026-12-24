@@ -10,7 +10,7 @@ const mockGetLocale = vi.fn();
 const mockGetTranslations = vi.fn();
 const mockSettingIndex = vi.fn();
 const mockMenuIndex = vi.fn();
-const mockTagIndex = vi.fn();
+const mockTagDetail = vi.fn();
 const mockUserDetail = vi.fn();
 const mockPostIndex = vi.fn();
 const mockPublishedPostListStaticParams = vi.fn();
@@ -24,8 +24,7 @@ vi.mock("next/cache", () => ({
   cacheTag: vi.fn(),
 }));
 vi.mock("@/app/(blog)/lib/server/list-static-params", () => ({
-  getPublishedPostListStaticParams: () =>
-    mockPublishedPostListStaticParams(),
+  getPublishedPostListStaticParams: () => mockPublishedPostListStaticParams(),
 }));
 
 vi.mock("@/app/trpc/server", () => ({
@@ -33,7 +32,7 @@ vi.mock("@/app/trpc/server", () => ({
     menu: { index: mockMenuIndex },
     post: { index: mockPostIndex },
     setting: { index: mockSettingIndex },
-    tag: { index: mockTagIndex },
+    tag: { detail: mockTagDetail },
     user: { detail: mockUserDetail },
   }),
 }));
@@ -115,8 +114,9 @@ describe("blog list page", () => {
         { id: "external", type: MenuType.CUSTOM, path: null, parent: null },
       ],
     });
-    mockTagIndex.mockReset().mockResolvedValue({
-      list: [{ id: "111111111111111111111111", name: { zh: "标签名称" } }],
+    mockTagDetail.mockReset().mockResolvedValue({
+      id: "111111111111111111111111",
+      name: { zh: "标签名称" },
     });
     mockUserDetail.mockReset().mockResolvedValue({
       id: "222222222222222222222222",
@@ -126,14 +126,12 @@ describe("blog list page", () => {
       list: [{ id: "post-1" }],
       total: 1,
     });
-    mockPublishedPostListStaticParams
-      .mockReset()
-      .mockResolvedValue(
-        supportedLanguages.flatMap((locale) => [
-          { locale, slug: ["tags", "published-tag"] },
-          { locale, slug: ["authors", "published-author"] },
-        ]),
-      );
+    mockPublishedPostListStaticParams.mockReset().mockResolvedValue(
+      supportedLanguages.flatMap((locale) => [
+        { locale, slug: ["tags", "published-tag"] },
+        { locale, slug: ["authors", "published-author"] },
+      ]),
+    );
   });
 
   afterEach(async () => {
@@ -208,7 +206,7 @@ describe("blog list page", () => {
               ? renderListContent(props)
               : generateMetadata(props);
           await expect(result).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
-          expect(mockTagIndex).not.toHaveBeenCalled();
+          expect(mockTagDetail).not.toHaveBeenCalled();
           expect(mockUserDetail).not.toHaveBeenCalled();
           expect(mockPostIndex).not.toHaveBeenCalled();
         },
@@ -258,9 +256,9 @@ describe("blog list page", () => {
           const requestedId = "aaaaaaaaaaaaaaaaaaaaaaaa";
           const matchedId = "bbbbbbbbbbbbbbbbbbbbbbbb";
           if (type === "tags")
-            mockTagIndex.mockResolvedValue({
-              list: [{ id: matchedId, name: { zh: "标签名称" } }],
-              total: 1,
+            mockTagDetail.mockResolvedValue({
+              id: matchedId,
+              name: { zh: "标签名称" },
             });
           else
             mockUserDetail.mockResolvedValue({
@@ -281,12 +279,8 @@ describe("blog list page", () => {
           for (let index = 0; index < 12; index++) await Promise.resolve();
           try {
             expect(
-              type === "tags" ? mockTagIndex : mockUserDetail,
-            ).toHaveBeenCalledWith(
-              type === "tags"
-                ? { limit: 1, page: 1, id: [requestedId] }
-                : { id: requestedId },
-            );
+              type === "tags" ? mockTagDetail : mockUserDetail,
+            ).toHaveBeenCalledWith({ id: requestedId });
             expect(mockMenuIndex).not.toHaveBeenCalled();
             if (entryPoint === "content")
               expect(mockPostIndex).toHaveBeenCalledWith(
@@ -505,7 +499,7 @@ describe("blog list page", () => {
     "%s route validation",
     (entryPoint) => {
       it.each([
-        ["tags", mockTagIndex, { list: [] }],
+        ["tags", mockTagDetail, null],
         ["authors", mockUserDetail, null],
       ] as const)(
         "rejects missing %s before querying posts or emitting canonical",
@@ -552,7 +546,7 @@ describe("blog list page", () => {
               : renderListContent(props);
           await expect(pending).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
           expect(mockPostIndex).not.toHaveBeenCalled();
-          expect(mockTagIndex).not.toHaveBeenCalled();
+          expect(mockTagDetail).not.toHaveBeenCalled();
           expect(mockUserDetail).not.toHaveBeenCalled();
         },
       );
