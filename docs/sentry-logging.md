@@ -38,7 +38,8 @@ Sentry after deployment without using real secrets as test inputs.
 
 ## Browser errors
 
-Both public pages and admin report uncaught JavaScript errors, unhandled promise
+The client uses the official `@sentry/browser` SDK; the server continues to use
+`@sentry/nextjs`. Both public pages and admin report uncaught JavaScript errors, unhandled promise
 rejections and their existing React error-boundary errors to Sentry Issues.
 Set **`NEXT_PUBLIC_SENTRY_DSN`** in Production and Preview before building. The
 server now uses this same variable; `SENTRY_DSN` remains a server-only migration
@@ -49,7 +50,8 @@ initialization is skipped, even if the old server variable still exists.
 The DSN is a public ingestion identifier, not an administrative credential.
 Never prefix an auth token or any other secret with `NEXT_PUBLIC_`. Next.js
 embeds public variables at build time, so changes require a new build/deployment.
-The CSP permits connections only to the configured DSN origin.
+The CSP permits connections only to the configured DSN origin. Next.js redirects
+are excluded as navigation control flow, not errors.
 
 Browser collection is errors only: no Replay, sessions, performance tracing,
 browser logs, console breadcrumbs, request headers/bodies, user identities or

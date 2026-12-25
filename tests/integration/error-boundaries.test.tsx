@@ -6,7 +6,7 @@ import ErrorBoundary from "@/app/(blog)/error";
 import AdminError from "@/app/admin/error";
 import GlobalError from "@/app/global-error";
 const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
-vi.mock("@sentry/nextjs", () => sentry);
+vi.mock("@sentry/browser", () => sentry);
 
 describe("error boundary reporting", () => {
   it.each([ErrorBoundary, AdminError, GlobalError])(

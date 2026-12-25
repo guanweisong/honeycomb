@@ -59,6 +59,32 @@ describe("browser error privacy", () => {
     expect(result?.environment).toBe("preview");
     expect(JSON.stringify(result)).not.toContain("private");
   });
+  it("ignores Next.js redirects but retains ordinary errors", () => {
+    const event = {
+      type: undefined,
+      exception: { values: [{ type: "Error", value: "ordinary error" }] },
+    };
+    const redirect = Object.assign(new Error("navigation"), {
+      digest: "NEXT_REDIRECT;replace;/zh;307;",
+    });
+    expect(
+      sanitizeBrowserError(event, { originalException: redirect }),
+    ).toBeNull();
+    expect(
+      sanitizeBrowserError(event, {
+        originalException: new Error("wrapped", { cause: redirect }),
+      }),
+    ).toBeNull();
+    expect(
+      sanitizeBrowserError({
+        ...event,
+        exception: { values: [{ value: "NEXT_REDIRECT" }] },
+      }),
+    ).toBeNull();
+    expect(
+      sanitizeBrowserError(event, { originalException: new Error("ordinary") }),
+    ).not.toBeNull();
+  });
   it("drops non-exception messages and redacts custom error names", () => {
     expect(
       sanitizeBrowserError({ type: undefined, message: "private" }),

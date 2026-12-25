@@ -3679,9 +3679,9 @@
       "currentFile": "src/instrumentation-client.test.ts",
       "currentLine": 4,
       "disposition": "retained-derived",
-      "reason": "保留 typeof import(\"@sentry/nextjs\")，对应实际 SDK mock。 仅静态派生；不新增运行时依赖或改变数据形状。",
-      "authority": "@sentry/nextjs#module",
-      "originalDeclarationUnchanged": true
+      "reason": "保留 typeof import(\"@sentry/browser\")，对应实际 SDK mock。 仅静态派生；不新增运行时依赖或改变数据形状。",
+      "authority": "@sentry/browser#module",
+      "originalDeclarationUnchanged": false
     },
     {
       "id": "src/lib/auth/authorize.ts:3:AuthorizationContext",
@@ -4025,9 +4025,9 @@
       "currentFile": "src/lib/observability/browser/sentry-envelope.test.ts",
       "currentLine": 2,
       "disposition": "retained-derived",
-      "reason": "保留 NonNullable<Parameters<typeof Sentry.init>[0][\"transport\"]>。 仅静态派生；不新增运行时依赖或改变数据形状。",
-      "authority": "@sentry/nextjs#init",
-      "originalDeclarationUnchanged": true
+      "reason": "保留 NonNullable<NonNullable<Parameters<typeof Sentry.init>[0]>[\"transport\"]>。 仅静态派生；不新增运行时依赖或改变数据形状。",
+      "authority": "@sentry/browser#init",
+      "originalDeclarationUnchanged": false
     },
     {
       "id": "src/lib/observability/browser/sentry-envelope.test.ts:5:Envelope",

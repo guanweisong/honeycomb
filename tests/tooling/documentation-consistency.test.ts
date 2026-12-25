@@ -118,6 +118,9 @@ describe("repository documentation consistency", () => {
       dependencies: Record<string, string>;
     };
     expect(packageJson.dependencies["@sentry/nextjs"]).toBeTypeOf("string");
+    expect(packageJson.dependencies["@sentry/browser"]).toBe(
+      packageJson.dependencies["@sentry/nextjs"],
+    );
     expect(readme).toContain("docs/sentry-logging.md");
     expect(existsSync("docs/sentry-logging.md")).toBe(true);
   });

@@ -403,7 +403,7 @@ configureObservability({ logger, metrics });
 
 `configureObservability` 会对两个 adapter 自动应用脱敏、标签白名单和 fail-open 包装。adapter 内部不得反向调用 `getLogger()` 或 `getMetrics()` 报告自身错误，以免递归；其内部故障应由供应商 SDK 自身的诊断通道处理。若只替换其中一个 adapter，未提供的日志和指标仍使用结构化 console adapter。
 
-当前已接入 `@sentry/nextjs`：服务端现有 Logger 的事件同时写入本地 JSON console 和 Sentry Logs，`Logger.error` 不自动转为 Issues；浏览器将未处理错误、未处理 Promise rejection 及现有 React 错误边界捕获的错误发送到 Issues，并按白名单清洗事件。Metrics 和客户端 console 不转发到 Sentry，不启用 tracing、Replay 或用户信息自动采集。DSN 配置、服务端旧变量兼容及隐私限制见 [Sentry logging](docs/sentry-logging.md)。
+当前已接入 `@sentry/nextjs`（服务端）和 `@sentry/browser`（浏览器端）：服务端现有 Logger 的事件同时写入本地 JSON console 和 Sentry Logs，`Logger.error` 不自动转为 Issues；浏览器将未处理错误、未处理 Promise rejection 及现有 React 错误边界捕获的错误发送到 Issues，并按白名单清洗事件。Metrics 和客户端 console 不转发到 Sentry，不启用 tracing、Replay 或用户信息自动采集。DSN 配置、服务端旧变量兼容及隐私限制见 [Sentry logging](docs/sentry-logging.md)。
 
 未来若接入 OpenTelemetry，可将 `increment` 映射到 Counter、将 `recordDuration` 映射到 Histogram，并把 labels 作为低基数 attributes。其他 adapter 仍须保留现有名称、毫秒单位、标签白名单和 fail-open 语义，不得加入原始 SQL、参数、请求体、凭据或个人信息。
 
