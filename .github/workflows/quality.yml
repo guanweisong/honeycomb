@@ -19,7 +19,6 @@ jobs:
     outputs:
       high_risk: ${{ steps.classify.outputs.high_risk }}
       has_test_targets: ${{ steps.classify.outputs.has_test_targets }}
-      requires_production_e2e: ${{ steps.classify.outputs.requires_production_e2e }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -125,7 +124,7 @@ jobs:
           prepare_fixture
           phase "Full unit and integration tests" bun run test:unit:run --exclude=tests/tooling/quality-workflow.test.ts
 
-  high_risk_development_e2e:
+  high_risk_production_e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [specs]
@@ -140,34 +139,10 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-honeycomb
-      - run: bunx --bun playwright install --with-deps chromium
-      - name: Run development E2E with an isolated fixture
-        shell: bash
-        run: |
-          export HONEYCOMB_TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/honeycomb-test.XXXXXXXX")"
-          source scripts/ci-fixture-lifecycle.sh
-          prepare_fixture
-          phase "Development E2E" env PLAYWRIGHT_PORT=3100 bun run test:e2e:development
-
-  high_risk_production_e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: [specs]
-    if: ${{ needs.specs.outputs.high_risk == 'true' && needs.specs.outputs.requires_production_e2e == 'true' }}
-    env:
-      NEXT_PUBLIC_SITE_URL: https://example.test
-      AUTH_SECRET: ci-build-only-test-secret-32-characters-long
-      AUTH_URL: https://example.test
-      E2E_SEED: "1"
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-honeycomb
         with:
           cache-next: "true"
       - run: bunx --bun playwright install --with-deps chromium
-      - name: Run production E2E with an isolated fixture
+      - name: Run complete production E2E with an isolated fixture
         shell: bash
         run: |
           export HONEYCOMB_TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/honeycomb-test.XXXXXXXX")"
@@ -208,7 +183,6 @@ jobs:
         unit_checks,
         feature_tests,
         high_risk_unit_tests,
-        high_risk_development_e2e,
         high_risk_production_e2e,
         production_build,
       ]
@@ -219,11 +193,9 @@ jobs:
           SPECS_RESULT: ${{ needs.specs.result }}
           HAS_TEST_TARGETS: ${{ needs.specs.outputs.has_test_targets }}
           HIGH_RISK: ${{ needs.specs.outputs.high_risk }}
-          REQUIRES_PRODUCTION_E2E: ${{ needs.specs.outputs.requires_production_e2e }}
           UNIT_CHECKS_RESULT: ${{ needs.unit_checks.result }}
           FEATURE_TESTS_RESULT: ${{ needs.feature_tests.result }}
           HIGH_RISK_UNIT_RESULT: ${{ needs.high_risk_unit_tests.result }}
-          HIGH_RISK_E2E_RESULT: ${{ needs.high_risk_development_e2e.result }}
           HIGH_RISK_PRODUCTION_E2E_RESULT: ${{ needs.high_risk_production_e2e.result }}
           PRODUCTION_BUILD_RESULT: ${{ needs.production_build.result }}
         shell: bash
@@ -233,16 +205,10 @@ jobs:
           test "$PRODUCTION_BUILD_RESULT" = success
           if [[ "$HIGH_RISK" == true ]]; then
             test "$HIGH_RISK_UNIT_RESULT" = success
-            test "$HIGH_RISK_E2E_RESULT" = success
             test "$FEATURE_TESTS_RESULT" = skipped
-            if [[ "$REQUIRES_PRODUCTION_E2E" == true ]]; then
-              test "$HIGH_RISK_PRODUCTION_E2E_RESULT" = success
-            else
-              test "$HIGH_RISK_PRODUCTION_E2E_RESULT" = skipped
-            fi
+            test "$HIGH_RISK_PRODUCTION_E2E_RESULT" = success
           else
             test "$HIGH_RISK_UNIT_RESULT" = skipped
-            test "$HIGH_RISK_E2E_RESULT" = skipped
             test "$HIGH_RISK_PRODUCTION_E2E_RESULT" = skipped
             if [[ "$HAS_TEST_TARGETS" == true ]]; then
               test "$FEATURE_TESTS_RESULT" = success

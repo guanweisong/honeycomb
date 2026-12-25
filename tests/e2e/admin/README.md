@@ -10,8 +10,9 @@
   and forbidden pages.
 
 Run with the existing local migration/seed and Playwright setup. These tests
-are included automatically in `test:e2e:development` and `test:e2e:smoke`.
-No CI gates, workers, retries, or existing tests are removed or changed.
+are included automatically in the complete `test:e2e:production` CI gate,
+and in local `test:e2e:development` and `test:e2e:smoke` selections.
+The production CI gate runs the complete inventory without filtering.
 
 The seed's existing `E2E_SEED=1` and local `file:` database guard protects a
 separate `page-smoke-admin` account. The existing guest is unchanged. Never

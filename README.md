@@ -221,6 +221,8 @@ bun run test:unit        # 运行单元测试（监听模式）
 bun run test:unit:run    # 运行单元测试（单次）
 bun run test:unit:coverage # 生成单元测试覆盖率报告
 bun run test:e2e         # 运行 Playwright E2E 测试
+bun run test:e2e:production # 使用生产构建运行全部 Chromium 用例
+bun run test:e2e:development # 本地开发模式诊断（不含 @production 用例）
 bun run test:e2e:ui      # 打开 Playwright UI
 bun run test:e2e:smoke   # 运行 smoke E2E 用例
 bun run test:e2e:regression # 运行 regression E2E 用例

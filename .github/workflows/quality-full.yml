@@ -72,30 +72,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  development_e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NEXT_PUBLIC_SITE_URL: https://example.test
-      AUTH_SECRET: ci-build-only-test-secret-32-characters-long
-      AUTH_URL: https://example.test
-      E2E_SEED: "1"
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-honeycomb
-        with:
-          cache-next: "true"
-      - run: bunx --bun playwright install --with-deps chromium
-      - name: Run complete development E2E with an isolated fixture
-        shell: bash
-        run: |
-          export HONEYCOMB_TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/honeycomb-test.XXXXXXXX")"
-          source scripts/ci-fixture-lifecycle.sh
-          prepare_fixture
-          phase "Development E2E" env PLAYWRIGHT_PORT=3100 bun run test:e2e:development
-
   production_e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -158,7 +134,6 @@ jobs:
       [
         unit_coverage,
         coverage_gate,
-        development_e2e,
         production_e2e,
         bundle_analysis,
       ]
@@ -168,12 +143,10 @@ jobs:
         env:
           UNIT_COVERAGE_RESULT: ${{ needs.unit_coverage.result }}
           COVERAGE_GATE_RESULT: ${{ needs.coverage_gate.result }}
-          DEVELOPMENT_E2E_RESULT: ${{ needs.development_e2e.result }}
           PRODUCTION_E2E_RESULT: ${{ needs.production_e2e.result }}
           BUNDLE_ANALYSIS_RESULT: ${{ needs.bundle_analysis.result }}
         run: |
           test "$UNIT_COVERAGE_RESULT" = success
           test "$COVERAGE_GATE_RESULT" = success
-          test "$DEVELOPMENT_E2E_RESULT" = success
           test "$PRODUCTION_E2E_RESULT" = success
           test "$BUNDLE_ANALYSIS_RESULT" = success

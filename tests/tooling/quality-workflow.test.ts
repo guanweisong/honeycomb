@@ -100,16 +100,16 @@ describe("quality workflow", () => {
     try {
       git("init", "-q");
       git("commit", "-q", "--allow-empty", "-m", "baseline");
-      for (const [file, production] of [
-        ["src/env/schema.ts", false],
-        ["src/app/(blog)/app.css", false],
-        ["src/app/styles/globals.css", false],
-        ["src/app/admin/globals.css", false],
-        ["src/lib/http/client-ip.server.ts", false],
-        ["scripts/build-serwist.ts", true],
-        ["package.json", true],
-        ["bun.lock", true],
-        ["bunfig.toml", true],
+      for (const file of [
+        "src/env/schema.ts",
+        "src/app/(blog)/app.css",
+        "src/app/styles/globals.css",
+        "src/app/admin/globals.css",
+        "src/lib/http/client-ip.server.ts",
+        "scripts/build-serwist.ts",
+        "package.json",
+        "bun.lock",
+        "bunfig.toml",
       ] as const) {
         const base = git("rev-parse", "HEAD");
         const target = join(directory, file);
@@ -127,8 +127,8 @@ describe("quality workflow", () => {
         expect(readFileSync(output, "utf8"), file).toContain(
           "has_test_targets=true",
         );
-        expect(readFileSync(output, "utf8"), file).toContain(
-          `requires_production_e2e=${production}`,
+        expect(readFileSync(output, "utf8"), file).not.toContain(
+          "requires_production_e2e",
         );
       }
     } finally {
@@ -322,7 +322,6 @@ describe("quality workflow", () => {
       "bun run test:unit:process",
       "bun run audit:production",
       "bun --no-env-file scripts/seed-e2e.ts",
-      "bun run test:e2e:development",
       "bun run test:e2e:production",
     ]) {
       expect([workflow, fullWorkflow, fixtureHelper].join("\n")).toContain(
@@ -366,9 +365,7 @@ describe("quality workflow", () => {
       expect(classifier).toContain(path);
     }
     expect(workflow).toContain("needs.specs.outputs.high_risk == 'true'");
-    expect(workflow).toContain(
-      "needs.specs.outputs.requires_production_e2e == 'true'",
-    );
+    expect(workflow).not.toContain("requires_production_e2e");
   });
 
   it("retains the complete dependency audit report even on a failing gate", () => {
@@ -436,7 +433,6 @@ describe("quality workflow", () => {
       "unit_checks",
       "feature_tests",
       "high_risk_unit_tests",
-      "high_risk_development_e2e",
       "high_risk_production_e2e",
       "production_build",
     ]) {
@@ -490,17 +486,9 @@ describe("quality workflow", () => {
       commandsFor(jobSchema.parse(ci.jobs.high_risk_unit_tests)),
     ).toContain(withoutWorkflowContract);
     expect(
-      commandsFor(jobSchema.parse(ci.jobs.high_risk_development_e2e)),
-    ).toContain("PLAYWRIGHT_PORT=3100 bun run test:e2e:development");
-    expect(
       commandsFor(jobSchema.parse(ci.jobs.high_risk_production_e2e)),
     ).toContain("PLAYWRIGHT_PORT=3101 bun run test:e2e:production");
-    for (const name of [
-      "unit_coverage",
-      "development_e2e",
-      "production_e2e",
-      "bundle_analysis",
-    ]) {
+    for (const name of ["unit_coverage", "production_e2e", "bundle_analysis"]) {
       const job = jobSchema.parse(fullCi.jobs[name]);
       const script = commandsFor(job).join("\n");
       expect(job.env?.TURSO_URL).toBeUndefined();
@@ -545,17 +533,21 @@ describe("quality workflow", () => {
     expect(workflow).not.toContain("timeout 10m bun run analyze");
   });
 
-  it("starts high-risk development E2E without waiting for builds or analysis", () => {
-    const commands = commandsFor(
-      jobSchema.parse(ci.jobs.high_risk_development_e2e),
+  it("starts the complete production E2E lane independently for every high-risk change", () => {
+    const job = jobSchema.parse(ci.jobs.high_risk_production_e2e);
+    expect(job.needs).toEqual(["specs"]);
+    expect(job.if).toBe("${{ needs.specs.outputs.high_risk == 'true' }}");
+    expect(commandsFor(job)).toContain(
+      "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
     );
-    expect(commands).toContain(
-      "PLAYWRIGHT_PORT=3100 bun run test:e2e:development",
+    expect(commandsFor(job).join("\n")).not.toMatch(
+      /bun run (?:build|analyze)/,
     );
-    expect(commands.join("\n")).not.toMatch(/bun run (?:build|analyze)/);
     expect(setupAction).toContain("path: .next/cache/turbopack");
-    expect(commandsFor(jobSchema.parse(fullCi.jobs.development_e2e))).toContain(
-      "PLAYWRIGHT_PORT=3100 bun run test:e2e:development",
+    expect(ci.jobs).not.toHaveProperty("high_risk_development_e2e");
+    expect(fullCi.jobs).not.toHaveProperty("development_e2e");
+    expect(commandsFor(jobSchema.parse(fullCi.jobs.production_e2e))).toContain(
+      "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
     );
   });
 
@@ -593,7 +585,6 @@ describe("quality workflow", () => {
     const gate = jobSchema.parse(ci.jobs.verify);
     expect(gate.needs?.slice().sort()).toEqual([
       "feature_tests",
-      "high_risk_development_e2e",
       "high_risk_production_e2e",
       "high_risk_unit_tests",
       "production_build",
@@ -611,12 +602,9 @@ describe("quality workflow", () => {
       SPECS_RESULT: "${{ needs.specs.result }}",
       HAS_TEST_TARGETS: "${{ needs.specs.outputs.has_test_targets }}",
       HIGH_RISK: "${{ needs.specs.outputs.high_risk }}",
-      REQUIRES_PRODUCTION_E2E:
-        "${{ needs.specs.outputs.requires_production_e2e }}",
       UNIT_CHECKS_RESULT: "${{ needs.unit_checks.result }}",
       FEATURE_TESTS_RESULT: "${{ needs.feature_tests.result }}",
       HIGH_RISK_UNIT_RESULT: "${{ needs.high_risk_unit_tests.result }}",
-      HIGH_RISK_E2E_RESULT: "${{ needs.high_risk_development_e2e.result }}",
       HIGH_RISK_PRODUCTION_E2E_RESULT:
         "${{ needs.high_risk_production_e2e.result }}",
       PRODUCTION_BUILD_RESULT: "${{ needs.production_build.result }}",
@@ -625,11 +613,9 @@ describe("quality workflow", () => {
       SPECS_RESULT: "success",
       HAS_TEST_TARGETS: "true",
       HIGH_RISK: "false",
-      REQUIRES_PRODUCTION_E2E: "false",
       UNIT_CHECKS_RESULT: "success",
       FEATURE_TESTS_RESULT: "success",
       HIGH_RISK_UNIT_RESULT: "skipped",
-      HIGH_RISK_E2E_RESULT: "skipped",
       HIGH_RISK_PRODUCTION_E2E_RESULT: "skipped",
       PRODUCTION_BUILD_RESULT: "success",
     };
@@ -637,11 +623,9 @@ describe("quality workflow", () => {
       SPECS_RESULT: "success",
       HAS_TEST_TARGETS: "false",
       HIGH_RISK: "false",
-      REQUIRES_PRODUCTION_E2E: "false",
       UNIT_CHECKS_RESULT: "success",
       FEATURE_TESTS_RESULT: "skipped",
       HIGH_RISK_UNIT_RESULT: "skipped",
-      HIGH_RISK_E2E_RESULT: "skipped",
       HIGH_RISK_PRODUCTION_E2E_RESULT: "skipped",
       PRODUCTION_BUILD_RESULT: "success",
     };
@@ -649,32 +633,13 @@ describe("quality workflow", () => {
       SPECS_RESULT: "success",
       HAS_TEST_TARGETS: "true",
       HIGH_RISK: "true",
-      REQUIRES_PRODUCTION_E2E: "false",
       UNIT_CHECKS_RESULT: "success",
       FEATURE_TESTS_RESULT: "skipped",
       HIGH_RISK_UNIT_RESULT: "success",
-      HIGH_RISK_E2E_RESULT: "success",
-      HIGH_RISK_PRODUCTION_E2E_RESULT: "skipped",
-      PRODUCTION_BUILD_RESULT: "success",
-    };
-    const highRiskProductionChange = {
-      SPECS_RESULT: "success",
-      HAS_TEST_TARGETS: "true",
-      HIGH_RISK: "true",
-      REQUIRES_PRODUCTION_E2E: "true",
-      UNIT_CHECKS_RESULT: "success",
-      FEATURE_TESTS_RESULT: "skipped",
-      HIGH_RISK_UNIT_RESULT: "success",
-      HIGH_RISK_E2E_RESULT: "success",
       HIGH_RISK_PRODUCTION_E2E_RESULT: "success",
       PRODUCTION_BUILD_RESULT: "success",
     };
-    const scenarios = [
-      ordinaryChange,
-      documentationChange,
-      highRiskChange,
-      highRiskProductionChange,
-    ];
+    const scenarios = [ordinaryChange, documentationChange, highRiskChange];
     for (const scenario of scenarios) {
       const result = spawnSync(
         "bash",
@@ -689,21 +654,14 @@ describe("quality workflow", () => {
       if (result.error) throw result.error;
       expect(result.status, JSON.stringify(scenario)).toBe(0);
     }
-    for (const scenario of [
-      ordinaryChange,
-      highRiskChange,
-      highRiskProductionChange,
-    ]) {
+    for (const scenario of [ordinaryChange, highRiskChange]) {
       const required = [
         "SPECS_RESULT",
         "UNIT_CHECKS_RESULT",
         "PRODUCTION_BUILD_RESULT",
         ...(scenario.HIGH_RISK === "true"
-          ? ["HIGH_RISK_UNIT_RESULT", "HIGH_RISK_E2E_RESULT"]
+          ? ["HIGH_RISK_UNIT_RESULT", "HIGH_RISK_PRODUCTION_E2E_RESULT"]
           : ["FEATURE_TESTS_RESULT"]),
-        ...(scenario.REQUIRES_PRODUCTION_E2E === "true"
-          ? ["HIGH_RISK_PRODUCTION_E2E_RESULT"]
-          : []),
       ];
       for (const name of required) {
         for (const status of ["failure", "skipped", "cancelled"]) {
@@ -726,7 +684,6 @@ describe("quality workflow", () => {
     expect(fullGate.needs?.slice().sort()).toEqual([
       "bundle_analysis",
       "coverage_gate",
-      "development_e2e",
       "production_e2e",
       "unit_coverage",
     ]);
@@ -745,7 +702,7 @@ describe("quality workflow", () => {
     );
   }, 30_000);
 
-  it("CI selections are disjoint and together execute the complete Playwright inventory", async () => {
+  it("both CI workflows run the complete production Playwright inventory without filtering", async () => {
     const suite = z.object({
       suites: z.array(z.unknown()).default([]),
       specs: z
@@ -784,17 +741,13 @@ describe("quality workflow", () => {
       return collect(JSON.parse(result.stdout));
     };
     const commands = [
-      ...commandsFor(jobSchema.parse(ci.jobs.high_risk_development_e2e)),
       ...commandsFor(jobSchema.parse(ci.jobs.high_risk_production_e2e)),
-      ...commandsFor(jobSchema.parse(fullCi.jobs.development_e2e)),
       ...commandsFor(jobSchema.parse(fullCi.jobs.production_e2e)),
     ];
-    expect(commands).toContain(
-      "PLAYWRIGHT_PORT=3100 bun run test:e2e:development",
-    );
-    expect(commands).toContain(
+    expect(commands.filter((command) => command.includes("test:e2e"))).toEqual([
       "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
-    );
+      "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
+    ]);
     expect(commands.join("\n")).not.toMatch(
       /PLAYWRIGHT_(?:REUSE_EXISTING_SERVER|USE_DEV_SERVER)=/,
     );
@@ -813,8 +766,9 @@ describe("quality workflow", () => {
     });
     expect(dev.length).toBeGreaterThan(0);
     expect(production.length).toBeGreaterThan(0);
-    expect(dev.filter((id) => production.includes(id))).toEqual([]);
-    expect([...dev, ...production].sort()).toEqual(full.sort());
+    expect(dev.every((id) => production.includes(id))).toBe(true);
+    expect(dev.length).toBeLessThan(production.length);
+    expect(production.sort()).toEqual(full.sort());
   }, 60_000);
 
   it("does not conditionally skip deterministic E2E inventory", () => {
