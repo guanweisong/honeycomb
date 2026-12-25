@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { listMenus } from "@/features/menu/server/menu-queries";
 import { MenuType } from "@/features/menu/types/menu.type";
 import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";

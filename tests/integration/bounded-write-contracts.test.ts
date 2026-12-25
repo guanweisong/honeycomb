@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 
 import { CategoryUpdateSchema } from "@/features/category/schemas/category.update.schema";

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import type { menu } from "@/lib/db/schema";
 import { requireDefined } from "@tests/helpers/require-defined";
 import { describe, it, expect, beforeEach, vi } from "vitest";

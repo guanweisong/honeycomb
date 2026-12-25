@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { commentRouter } from "@/features/comment/router";
 import { CommentStatus } from "@/features/comment/types/comment.status";

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import type { CommentNotificationRepository } from "@/features/comment/server/comment-notification-repository";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

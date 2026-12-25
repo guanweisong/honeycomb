@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { normalizeDeclarationMatrix } from "@tests/helpers/capability-procedure-matrix-test-helpers";
 

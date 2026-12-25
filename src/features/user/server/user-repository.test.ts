@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { UserStatus } from "@/features/user/types/user.status";
 import { UserLevel } from "@/features/user/types/user.level";
 import * as schema from "@/lib/db/schema";

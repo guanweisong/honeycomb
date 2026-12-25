@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { getAdminRoutePermission } from "@/app/admin/constants/route-capabilities";
 import { describe, expect, it } from "vitest";
 

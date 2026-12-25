@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { PostStatus } from "@/features/post/types/post.status";
 import * as tools from "@/lib/db/query/query-builders";
 import * as schema from "@/lib/db/schema";

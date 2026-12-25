@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { incrementPostViews } from "@/features/post/server/post-commands";
 import { incrementPageViews } from "@/features/page/server/page-commands";
 const invalidator = {

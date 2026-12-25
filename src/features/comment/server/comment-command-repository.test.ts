@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { createCommentCommandRepository } from "@/features/comment/server/comment-command-repository";
 import { toPublicCommentSource } from "@/features/comment/server/comment-dto";
 import { toPublicComment } from "@/features/comment/server/comment-public-dto";

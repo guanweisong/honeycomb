@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { migrateDatabase } from "../../scripts/migrate-database";
 import { createClient, type Client } from "@libsql/client/node";
 import {

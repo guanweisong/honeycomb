@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { createClient, type Client } from "@libsql/client/node";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import {

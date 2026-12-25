@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { updateSetting } from "@/features/setting/server/setting-update";
 import { UserLevel } from "@/features/user/types/user.level";
 import { UserStatus } from "@/features/user/types/user.status";

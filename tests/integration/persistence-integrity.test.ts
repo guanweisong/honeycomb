@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import type { Client } from "@libsql/client/node";
 import { withTestDatabase } from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";

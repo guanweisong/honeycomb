@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { saveAllMenus } from "@/features/menu/server/menu-commands";
 import { MenuType } from "@/features/menu/types/menu.type";
 import { UserLevel } from "@/features/user/types/user.level";

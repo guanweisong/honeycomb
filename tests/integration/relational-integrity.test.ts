@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { updatePost } from "@/features/post/server/post-commands";
 import {
   listCategories,
