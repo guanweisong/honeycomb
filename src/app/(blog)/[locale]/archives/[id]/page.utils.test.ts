@@ -53,12 +53,41 @@ describe("archives page utils", () => {
       excerpt: { zh: "简介" },
     } as const;
 
-    expect(getPostTitle(post, "zh")).toContain("电影");
+    expect(getPostTitle(post, "zh")).toBe("电影 (2024)");
     expect(createPostJsonLd(post, "zh")).toMatchObject({
       "@type": "Movie",
+      name: "电影 (2024)",
       image: post.cover.url,
       description: "简介",
     });
+  });
+
+  it.each([
+    ["2026-01-01T01:02:03+08:00", "电影 (2025)"],
+    ["not-a-date", "电影"],
+    ["   ", "电影"],
+    ["", "电影"],
+    [null, "电影"],
+  ])("uses the same movie title in metadata for %s", (movieTime, expected) => {
+    const post = { type: PostType.MOVIE, title: { zh: "电影" }, movieTime };
+    expect(getPostTitle(post, "zh")).toBe(expected);
+    expect(createPostJsonLd(post, "zh").name).toBe(expected);
+  });
+
+  it("preserves missing localized titles and non-movie quote fallback", () => {
+    const movie = { type: PostType.MOVIE, title: { zh: "电影" } };
+    expect(getPostTitle({ ...movie, movieTime: "2024-01-01" }, "en")).toBe(
+      " (2024)",
+    );
+    expect(
+      getPostTitle({ ...movie, movieTime: "invalid" }, "en"),
+    ).toBeUndefined();
+    expect(
+      getPostTitle(
+        { type: PostType.QUOTE, quoteContent: { zh: "引用" } },
+        "zh",
+      ),
+    ).toBe("引用");
   });
 
   it("does not format an absent movie release date", () => {

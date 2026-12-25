@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { notFound } from "next/navigation";
 import { PostType } from "@/features/post/types/post.type";
-import { utcFormat } from "@/lib/ui/utc-format";
+import { formatMovieTitle } from "@/app/(blog)/lib/movie-title";
 import type { MultiLang } from "@/lib/i18n/multi-lang";
 import type { NullableLocalizedInput } from "@/lib/i18n/i18n";
 import type { PostWithRelations } from "@/features/post/types/post.read-model";
@@ -57,10 +57,7 @@ export function getPostTitle(
   locale: keyof MultiLang,
 ): string | null | undefined {
   if (post.type === PostType.MOVIE) {
-    const title = post.title?.[locale];
-    return post.movieTime
-      ? `${title ?? ""} (${utcFormat(post.movieTime, "yyyy")})`
-      : title;
+    return formatMovieTitle(post.title?.[locale], post.movieTime);
   }
   return post.title?.[locale] ?? post.quoteContent?.[locale];
 }

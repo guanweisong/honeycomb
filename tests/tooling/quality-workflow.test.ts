@@ -85,7 +85,7 @@ const commandsFor = (job: z.infer<typeof jobSchema>) =>
   );
 
 describe("quality workflow", () => {
-  it("classifies dependency, environment, and worker build changes by actual Git path", () => {
+  it("classifies dependency, environment, stylesheet and worker build changes by actual Git path", () => {
     const directory = mkdtempSync(join(tmpdir(), "honeycomb-risk-classifier-"));
     const classifier = resolve("scripts/classify-quality-changes.sh");
     const git = (...args: string[]) =>
@@ -102,6 +102,9 @@ describe("quality workflow", () => {
       git("commit", "-q", "--allow-empty", "-m", "baseline");
       for (const [file, production] of [
         ["src/env/schema.ts", false],
+        ["src/app/(blog)/app.css", false],
+        ["src/app/styles/globals.css", false],
+        ["src/app/admin/globals.css", false],
         ["src/lib/http/client-ip.server.ts", false],
         ["scripts/build-serwist.ts", true],
         ["package.json", true],
@@ -121,6 +124,9 @@ describe("quality workflow", () => {
           env: { ...process.env, GITHUB_OUTPUT: output },
         });
         expect(readFileSync(output, "utf8"), file).toContain("high_risk=true");
+        expect(readFileSync(output, "utf8"), file).toContain(
+          "has_test_targets=true",
+        );
         expect(readFileSync(output, "utf8"), file).toContain(
           `requires_production_e2e=${production}`,
         );
