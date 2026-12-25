@@ -1,6 +1,6 @@
 # 依赖维护约定
 
-当前采用 Next.js 16.5、React 19、TypeScript 7、TSRS、Oxlint、Oxfmt、Table 8 与稳定 Drizzle 线。本地和 CI 使用 Bun 1.5.0，Vercel Functions 保留其支持的 Bun 1.4.x；保留 Node 兼容 API，不要求独立 Node.js 运行时。升级以 manifest、锁文件和实际验证为准，不通过预发布包、跨主版本 override 或新增安全豁免消除告警。
+当前采用 Next.js 16.5、React 19、TypeScript 7、Bun check、Oxlint、Bun fmt、Table 8 与稳定 Drizzle 线。本地和 CI 使用 Bun 1.5.0，Vercel Functions 保留其支持的 Bun 1.4.x；保留 Node 兼容 API，不要求独立 Node.js 运行时。升级以 manifest、锁文件和实际验证为准，不通过预发布包、跨主版本 override 或新增安全豁免消除告警。
 
 - 管理员评论通知由模板直接生成转义后的 HTML，通过现有 Resend HTML transport 发送。保留转义、正文/链接、内联样式、请求中止与失败传播；不再安装 React Email、其可选渲染 peer 或 Prettier。
 - 编辑器只注册一次 StarterKit 自带 Link，将原配置放在 `StarterKit.configure({ link: ... })`。Color 使用 text-style 导出，任务列表使用 extension-list；不改变持久化 HTML 和编辑命令。
@@ -9,6 +9,7 @@
 - 统一使用 `tw-animate-css`；Sheet 保留固定 2.5rem 滑动距离，动画时长兼容旧级联值，不复制 enter/exit keyframes。减少动态效果与过渡时长由编译契约和浏览器回归验证。
 - Cravatar 邮箱标识由服务端 `node:crypto` 生成 MD5；保留 trim/lowercase、UTF-8 和 hex 输出，不把该标识哈希描述为密码安全机制。
 - Better Auth 使用独立 Drizzle adapter 和外部迁移，因此采用 `better-auth/minimal`，不引入内置数据库连接或迁移。包体积探针不等于线上性能收益；认证、passkey、权限及实际构建仍须验证。
+- TypeScript 7 保留给 Next 构建和 AST 测试，独立类型检查使用 Bun check；Oxlint 继续使用独立安装的 TSRS 类型感知后端。格式化使用 bunfig.toml，测试工具使用 Bun YAML 与原生文件 glob；保留 npm semver 进行安全审计，因其无效范围语义与 Bun 不一致。
 - Bun 固定版本由 packageManager、README 和 CI 同步；Vercel runtime 独立声明。AWS S3 SDK 两包按兼容版本维护。工具链与安全升级证据见 [TS 7 与 Oxc 迁移记录](ts7-oxc-tooling.md)，不能用直接依赖数量下降宣称安装或部署体积下降。
 - Bun 通过 `package.json` 和 `bun.lock` 的 `patchedDependencies` 应用 `patches/@date-fns%2Futc@2.1.1.patch`。补丁将 ESM 和 CommonJS 的 `UTCDateMini` 基类初始化改为 `super(0)`，避免固定时间输入在 Next 预渲染期间隐式读取当前时间。保留显式输入的 UTC 格式化及无参构造通过 `Date.now()` 读取当前时间的行为。升级时复核上游两个入口，并在隔离环境用未打补丁的候选版本运行 `bun run test:unit:run src/lib/ui/utc-format.test.ts`。确认上游已消除固定输入的时钟读取且回归通过后，再同步移除补丁及两处声明。
 

@@ -21,7 +21,7 @@ runs:
       if: ${{ inputs.cache-next == 'true' }}
       with:
         path: .next/cache/turbopack
-        key: next-${{ runner.os }}-bun${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}-${{ hashFiles('src/**', 'public/**', '*config*', 'scripts/build-serwist.ts', '.github/workflows/quality*.yml') }}
+        key: next-${{ runner.os }}-bun${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}-${{ hashFiles('src/**', 'public/**', 'bunfig.toml', '*config*', 'scripts/build-serwist.ts', '.github/workflows/quality*.yml') }}
         restore-keys: |
           next-${{ runner.os }}-bun${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}-
     - run: bun install --frozen-lockfile

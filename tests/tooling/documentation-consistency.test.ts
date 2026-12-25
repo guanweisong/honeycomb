@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { parse } from "yaml";
+import { parse } from "@tests/helpers/parse-yaml";
 import { z } from "zod";
 
 import { describe, expect, it } from "vitest";

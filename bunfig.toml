@@ -1,0 +1,24 @@
+[fmt]
+flavor = "oxfmt"
+printWidth = 80
+sortPackageJson = false
+ignorePatterns = [
+  ".next/**",
+  "out/**",
+  "build/**",
+  "next-env.d.ts",
+  "**/.next/**",
+  ".compare-head/**",
+  ".worktrees/**",
+  "worktrees/**",
+  ".open-next/**",
+  "coverage/**",
+  "playwright-report/**",
+  "test-results/**",
+  "public/sw.js",
+  "public/sw.js.map",
+  "public/serwist/**",
+  ".serwist-build/**",
+  "public/workbox-*.js",
+  "public/workbox-*.js.map",
+]

@@ -212,8 +212,8 @@ bun run start        # 启动生产服务器
 # 代码质量
 bun run lint             # Oxlint 类型感知检查（TSRS 后端）
 bun run lint:fix         # 自动修复可修复的 Oxlint 问题
-bun run format           # Oxfmt 格式化
-bun run check-types      # Next 路由类型生成 + TSRS 类型检查
+bun run format           # Bun 原生格式化
+bun run check-types      # Next 路由类型生成 + Bun 原生类型检查
 
 # 测试
 bun run test             # 运行测试（监听模式）
@@ -447,7 +447,7 @@ bun run test:unit:coverage
 ### 代码规范
 
 - 使用 TypeScript 严格模式
-- 遵循 Oxfmt 格式化
+- 遵循 Bun fmt 格式化
 - 编写单元测试
 - 添加 JSDoc 注释
 

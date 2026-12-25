@@ -12,7 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { runTestProcess } from "@tests/helpers/run-test-process";
-import { parse } from "yaml";
+import { parse } from "@tests/helpers/parse-yaml";
 import { z } from "zod";
 
 import { describe, expect, it } from "vitest";
@@ -106,6 +106,7 @@ describe("quality workflow", () => {
         ["scripts/build-serwist.ts", true],
         ["package.json", true],
         ["bun.lock", true],
+        ["bunfig.toml", true],
       ] as const) {
         const base = git("rev-parse", "HEAD");
         const target = join(directory, file);
@@ -196,26 +197,104 @@ describe("quality workflow", () => {
     expect(`${workflow}\n${fullWorkflow}`).not.toMatch(/node-version:/);
   });
 
-  it("uses TS 7, type-aware Oxlint and Oxfmt without the former direct tooling", () => {
+  it("uses Bun native checking and formatting with TS 7 and type-aware Oxlint", () => {
     expect(packageJson.devDependencies.typescript).toMatch(/^7\./);
     expect(packageJson.devDependencies.oxlint).toBeDefined();
+    // Oxlint starts the installed TSRS binary for type-aware rules.
     expect(packageJson.devDependencies.tsrs).toMatch(/^7\./);
     expect(packageJson.devDependencies["oxlint-tsgolint"]).toBeUndefined();
     expect(
       packageJson.devDependencies["@typescript/typescript6"],
     ).toBeUndefined();
     expect(packageJson.scripts["check-types"]).toBe(
-      "bun run --bun next typegen && bun run --bun tsrs --noEmit",
+      "bun run --bun next typegen && bun check --incremental",
     );
-    expect(verifyPrScript).toContain(
-      "bun --no-env-file run --bun tsrs --noEmit",
-    );
-    expect(packageJson.devDependencies.oxfmt).toBeDefined();
-    for (const dependency of ["eslint", "eslint-config-next", "prettier"]) {
+    expect(verifyPrScript).toContain("bun --no-env-file check --incremental");
+    expect(packageJson.devDependencies.oxfmt).toBeUndefined();
+    for (const dependency of [
+      "eslint",
+      "eslint-config-next",
+      "prettier",
+      "yaml",
+      "tinyglobby",
+    ]) {
       expect(packageJson.devDependencies[dependency]).toBeUndefined();
     }
-    expect(packageJson.scripts.format).toContain("bun run --bun oxfmt --write");
+    expect(packageJson.scripts.format).toBe('bun fmt "**/*.{ts,tsx,md,css}"');
+    expect(readFileSync("bunfig.toml", "utf8")).toContain("[fmt]");
     expect(verifyPrScript).toContain('phase "Lint" bun --no-env-file run lint');
+  });
+
+  it("native incremental checking rejects new source and generated-route errors", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "honeycomb-bun-check-"));
+    const check = async () =>
+      await runTestProcess("bun", ["--no-env-file", "check", "--incremental"], {
+        cwd: directory,
+        timeout: 10_000,
+      });
+    try {
+      mkdirSync(join(directory, ".next/types"), { recursive: true });
+      writeFileSync(
+        join(directory, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: { strict: true, noEmit: true },
+          include: ["source.ts", ".next/types/**/*.ts"],
+        }),
+      );
+      const valid = 'export const value: string = "ok";\n';
+      const invalid = "export const value: string = 42;\n";
+      const source = join(directory, "source.ts");
+      const route = join(directory, ".next/types/validator.ts");
+      writeFileSync(source, valid);
+      writeFileSync(route, valid);
+      expect((await check()).status).toBe(0);
+      writeFileSync(source, invalid);
+      writeFileSync(route, invalid);
+      const rejected = await check();
+      expect(rejected.status).toBe(1);
+      expect(rejected.stdout + rejected.stderr).toContain("source.ts");
+      expect(rejected.stdout + rejected.stderr).toContain(
+        ".next/types/validator.ts",
+      );
+      expect(rejected.stdout + rejected.stderr).toContain("TS2322");
+      writeFileSync(source, valid);
+      writeFileSync(route, valid);
+      expect((await check()).status).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("native formatting retains generated-file exclusions", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "honeycomb-bun-fmt-"));
+    try {
+      writeFileSync(
+        join(directory, "bunfig.toml"),
+        readFileSync("bunfig.toml"),
+      );
+      mkdirSync(join(directory, "public/serwist"), { recursive: true });
+      const source = join(directory, "source.ts");
+      const generated = join(directory, "public/serwist/sw.ts");
+      const unformatted = "export const value= 42;\n";
+      writeFileSync(source, unformatted);
+      writeFileSync(generated, unformatted);
+      const fmt = async (...args: string[]) =>
+        await runTestProcess(
+          "bun",
+          ["--no-env-file", "fmt", ...args, "**/*.ts"],
+          {
+            cwd: directory,
+            timeout: 10_000,
+          },
+        );
+      expect((await fmt("--check")).status).toBe(1);
+      expect((await fmt()).status).toBe(0);
+      expect(readFileSync(source, "utf8")).toBe("export const value = 42;\n");
+      expect(readFileSync(generated, "utf8")).toBe(unformatted);
+      expect((await fmt("--check")).status).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("keeps Turbopack analysis finite and writes static diagnostics", () => {

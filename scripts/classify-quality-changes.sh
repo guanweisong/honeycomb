@@ -19,13 +19,13 @@ while IFS= read -r path; do
   [[ -n "$path" ]] || continue
 
   case "$path" in
-    src/*.ts|src/*.tsx|src/*.mts|src/*.cts|tests/*.ts|tests/*.tsx|tests/*.mts|tests/*.cts|scripts/*.ts|scripts/*.tsx|scripts/*.mts|scripts/*.cts|next.config.ts|playwright.config.ts|vitest*.config.mts|package.json|bun.lock|patches/*)
+    src/*.ts|src/*.tsx|src/*.mts|src/*.cts|tests/*.ts|tests/*.tsx|tests/*.mts|tests/*.cts|scripts/*.ts|scripts/*.tsx|scripts/*.mts|scripts/*.cts|next.config.ts|playwright.config.ts|vitest*.config.mts|package.json|bun.lock|bunfig.toml|patches/*)
       has_test_targets=true
       ;;
   esac
 
   case "$path" in
-    src/app/*/pwa/*|src/lib/pwa/*|scripts/build-serwist.ts|package.json|bun.lock|patches/*|scripts/e2e-*.ts|scripts/seed-e2e.ts|scripts/ci-fixture-lifecycle.sh|playwright.config.ts|tests/e2e/*)
+    src/app/*/pwa/*|src/lib/pwa/*|scripts/build-serwist.ts|package.json|bun.lock|bunfig.toml|patches/*|scripts/e2e-*.ts|scripts/seed-e2e.ts|scripts/ci-fixture-lifecycle.sh|playwright.config.ts|tests/e2e/*)
       high_risk=true
       requires_production_e2e=true
       ;;

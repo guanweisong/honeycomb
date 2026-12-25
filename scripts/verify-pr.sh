@@ -12,7 +12,7 @@ source scripts/ci-fixture-lifecycle.sh
 prepare_fixture
 
 phase "Type checks" bash -e -o pipefail -c \
-  'bun --no-env-file run --bun next typegen && bun --no-env-file run --bun tsrs --noEmit'
+  'bun --no-env-file run --bun next typegen && bun --no-env-file check --incremental'
 phase "Lint" bun --no-env-file run lint
 phase "OpenSpec and diff checks" bash -e -o pipefail -c \
   'bun --no-env-file run --bun openspec validate --all --strict && bun --no-env-file scripts/check-diff.ts'
