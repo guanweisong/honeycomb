@@ -10,7 +10,7 @@ import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
 import { Dialog } from "@/components/Dialog";
-import { DynamicForm } from "@/components/DynamicForm";
+import { AdminListSearchForm } from "@/app/admin/(dashboard)/components/AdminListSearchForm";
 import { useCommentActions } from "@/app/admin/(dashboard)/comment/comment-actions";
 import { commentTableColumns } from "@/app/admin/(dashboard)/comment/components/columns/comment-columns";
 import { trpc } from "@/lib/trpc/client/trpc";
@@ -124,22 +124,14 @@ export function CommentPageShell() {
             </div>
           )}
           <div className="flex gap-1">
-            <DynamicForm
+            <AdminListSearchForm
               schema={CommentListQuerySchema}
-              fields={[
-                {
-                  name: "content",
-                  type: "text",
-                  label: "搜索评论",
-                  labelHidden: true,
-                  placeholder: "请输入评论内容进行搜索",
-                },
-              ]}
-              onSubmit={({ content }) =>
-                table.getColumn("content")?.setFilterValue(content)
+              name="content"
+              label="搜索评论"
+              placeholder="请输入评论内容进行搜索"
+              onSearch={(value) =>
+                table.getColumn("content")?.setFilterValue(value)
               }
-              inline={true}
-              submitProps={{ children: "查询", variant: "outline" }}
             />
           </div>
         </div>

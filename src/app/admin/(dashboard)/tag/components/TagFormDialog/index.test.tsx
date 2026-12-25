@@ -1,68 +1,126 @@
-import React from "react";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { TagRecord } from "@/features/tag/types/tag.record";
+import { requireDefined } from "@tests/helpers/require-defined";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn().mockResolvedValue(undefined),
-  update: vi.fn().mockResolvedValue(undefined),
+  create: vi.fn(),
+  update: vi.fn(),
+  destroy: vi.fn(),
+  refetch: vi.fn(),
   success: vi.fn(),
   warning: vi.fn(),
   error: vi.fn(),
   formSubmit: undefined as
-    ((values: Record<string, unknown>) => Promise<void>) | undefined,
+    | ((values: Record<string, unknown>) => Promise<void>)
+    | undefined,
 }));
 
 vi.mock("sonner", () => ({
   toast: { success: mocks.success, warning: mocks.warning, error: mocks.error },
 }));
-
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
     tag: {
       create: { useMutation: () => ({ mutateAsync: mocks.create }) },
       update: { useMutation: () => ({ mutateAsync: mocks.update }) },
+      destroy: { useMutation: () => ({ mutateAsync: mocks.destroy }) },
     },
   },
 }));
-
 vi.mock("@/components/Dialog", () => ({
-  Dialog: (props: { children: React.ReactNode }) => <div>{props.children}</div>,
+  Dialog: ({
+    open,
+    title,
+    children,
+    onOpenChange,
+  }: {
+    open: boolean;
+    title: string;
+    children: React.ReactNode;
+    onOpenChange: (open: boolean) => void;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label={title}>
+        <button onClick={() => onOpenChange(false)}>关闭</button>
+        {children}
+      </div>
+    ) : null,
 }));
-
 vi.mock("@/components/DynamicForm", () => ({
-  DynamicForm: (props: {
+  DynamicForm: ({
+    onSubmit,
+  }: {
     onSubmit: (values: Record<string, unknown>) => Promise<void>;
   }) => {
-    mocks.formSubmit = props.onSubmit;
+    mocks.formSubmit = onSubmit;
     return <div>dynamic-form</div>;
   },
 }));
 
-import { ModalType } from "@/app/admin/(dashboard)/types/modal-type";
-import TagFormDialog, { type TagFormDialogProps } from ".";
+import TagFormDialog from ".";
+import {
+  submitTagUpdate,
+  useTagActions,
+} from "@/app/admin/(dashboard)/tag/tag-actions";
 
-describe("TagFormDialog", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+const record = {
+  id: "507f1f77bcf86cd799439011",
+  name: { zh: "旧标签", en: "Old" },
+  createdAt: null,
+  updatedAt: null,
+} satisfies TagRecord;
+const values = { name: { zh: "新标签", en: "New" } };
 
-  afterEach(() => {
-    act(() => root?.unmount());
-    container?.remove();
-    mocks.create.mockReset().mockResolvedValue(undefined);
-    mocks.update.mockReset().mockResolvedValue(undefined);
-    mocks.success.mockClear();
-    mocks.warning.mockClear();
-    mocks.error.mockClear();
+// Exercise the real shared action Hook and form delegation, as the page does.
+function Harness() {
+  const actions = useTagActions({
+    selectedRows: [],
+    onSelectionChange: () => {},
+    refetch: mocks.refetch,
+  });
+  return (
+    <>
+      <button onClick={actions.handleAddNew}>新增</button>
+      <button onClick={() => actions.handleEditItem(record)}>编辑</button>
+      <TagFormDialog
+        state={actions.dialogState}
+        onOpenChange={actions.handleDialogOpenChange}
+        onCreate={actions.handleCreate}
+        onUpdate={actions.handleUpdate}
+      />
+    </>
+  );
+}
+
+function open(mode: "create" | "update") {
+  fireEvent.click(
+    screen.getByRole("button", { name: mode === "create" ? "新增" : "编辑" }),
+  );
+}
+
+async function submit(input: Record<string, unknown> = values) {
+  await act(async () => requireDefined(mocks.formSubmit)(input));
+}
+
+describe("tag actions and form dialog", () => {
+  beforeEach(() => {
+    for (const mock of [
+      mocks.create,
+      mocks.update,
+      mocks.destroy,
+      mocks.refetch,
+      mocks.success,
+      mocks.warning,
+      mocks.error,
+    ])
+      mock.mockReset();
+    mocks.create.mockResolvedValue(undefined);
+    mocks.update.mockResolvedValue(undefined);
     mocks.formSubmit = undefined;
   });
-
-  function render(props: TagFormDialogProps) {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    act(() => root.render(<TagFormDialog {...props} />));
-  }
+  afterEach(cleanup);
 
   it.each(
     ["write", "refresh"].flatMap((phase) =>
@@ -71,52 +129,43 @@ describe("TagFormDialog", () => {
   )(
     "does not close a new session after old $phase completes ($change)",
     async ({ phase, change }) => {
-      let finish: (() => void) | undefined;
+      let finish!: () => void;
       const pending = new Promise<void>((resolve) => {
         finish = resolve;
       });
-      const onClose = vi.fn();
-      const onSuccess = vi.fn(() =>
-        phase === "refresh" ? pending : undefined,
-      );
       if (phase === "write") mocks.create.mockReturnValueOnce(pending);
-      const props = { type: ModalType.ADD, open: true, onClose, onSuccess };
-      render(props);
-      let saving: Promise<void> | undefined;
+      else mocks.refetch.mockReturnValueOnce(pending);
+      const view = render(<Harness />);
+      open("create");
+      let saving!: Promise<void>;
       await act(async () => {
-        saving = mocks.formSubmit?.({ name: { zh: "旧标签", en: "Old" } });
+        saving = requireDefined(mocks.formSubmit)(values);
       });
-      if (change === "unmount") act(() => root.render(null));
-      else if (change === "switch")
-        act(() =>
-          root.render(
-            <TagFormDialog
-              {...props}
-              type={ModalType.EDIT}
-              record={{
-                id: "507f1f77bcf86cd799439012",
-                name: { zh: "新标签", en: "New" },
-                createdAt: null,
-                updatedAt: null,
-              }}
-            />,
-          ),
-        );
+      if (change === "unmount") view.unmount();
+      else if (change === "switch") open("update");
       else {
-        act(() => root.render(<TagFormDialog {...props} open={false} />));
-        act(() => root.render(<TagFormDialog {...props} />));
+        fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+        open("create");
       }
       await act(async () => {
-        finish?.();
+        finish();
         await saving;
       });
-      expect(onClose).not.toHaveBeenCalled();
+      if (change === "unmount") expect(screen.queryByRole("dialog")).toBeNull();
+      else
+        expect(
+          screen.getByRole("dialog", {
+            name: change === "switch" ? "修改标签" : "新增标签",
+          }),
+        ).toBeTruthy();
+      expect(mocks.create).toHaveBeenCalledOnce();
+      expect(mocks.refetch).toHaveBeenCalledOnce();
     },
   );
 
-  describe.each([ModalType.ADD, ModalType.EDIT])(
+  describe.each(["create", "update"] as const)(
     "public-sync feedback for %s",
-    (type) => {
+    (mode) => {
       it.each([
         { publicSync: "completed", refreshFails: false },
         { publicSync: "degraded", refreshFails: false },
@@ -125,35 +174,16 @@ describe("TagFormDialog", () => {
       ])(
         "closes a committed $publicSync write (refresh rejects: $refreshFails)",
         async ({ publicSync, refreshFails }) => {
-          const mutation = type === ModalType.ADD ? mocks.create : mocks.update;
-          mutation.mockResolvedValue({
-            id: "507f1f77bcf86cd799439011",
-            publicSync,
-          });
-          const onClose = vi.fn();
-          const onSuccess = vi.fn();
+          const mutation = mocks[mode];
+          mutation.mockResolvedValue({ id: record.id, publicSync });
           if (refreshFails)
-            onSuccess.mockRejectedValue(new Error("refresh failed"));
-          render({
-            type,
-            open: true,
-            record: {
-              id: "507f1f77bcf86cd799439011",
-              name: { zh: "标签", en: "Tag" },
-              createdAt: null,
-              updatedAt: null,
-            },
-            onClose,
-            onSuccess,
-          });
-
-          await act(async () =>
-            mocks.formSubmit?.({ name: { zh: "新标签", en: "Tag" } }),
-          );
-
+            mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+          render(<Harness />);
+          open(mode);
+          await submit();
           expect(mutation).toHaveBeenCalledOnce();
-          expect(onSuccess).toHaveBeenCalledOnce();
-          expect(onClose).toHaveBeenCalledOnce();
+          expect(mocks.refetch).toHaveBeenCalledOnce();
+          expect(screen.queryByRole("dialog")).toBeNull();
           expect(mocks.error).not.toHaveBeenCalled();
           if (publicSync === "degraded") {
             expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
@@ -162,7 +192,7 @@ describe("TagFormDialog", () => {
             expect(mocks.success).not.toHaveBeenCalled();
           } else {
             expect(mocks.success).toHaveBeenCalledExactlyOnceWith(
-              type === ModalType.ADD ? "添加成功" : "更新成功",
+              mode === "create" ? "添加成功" : "更新成功",
             );
             expect(mocks.warning).not.toHaveBeenCalled();
           }
@@ -172,62 +202,46 @@ describe("TagFormDialog", () => {
   );
 
   it("creates a tag and closes after success", async () => {
-    const onClose = vi.fn();
-    const onSuccess = vi.fn();
-    const values = { name: { zh: "标签", en: "English" } };
-    render({ type: ModalType.ADD, open: true, onClose, onSuccess });
-
-    await act(async () => mocks.formSubmit?.(values));
-
+    render(<Harness />);
+    open("create");
+    await submit();
     expect(mocks.create).toHaveBeenCalledWith(values);
-    expect(onSuccess).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mocks.refetch).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(mocks.success).toHaveBeenCalledWith("添加成功");
   });
 
-  it("updates an existing tag with its id", async () => {
-    const values = { name: { zh: "更新标签", en: "English" } };
-    render({
-      type: ModalType.EDIT,
-      open: true,
-      record: {
-        id: "507f1f77bcf86cd799439011",
-        name: { zh: "旧标签", en: "English" },
-        createdAt: null,
-        updatedAt: null,
-      },
-    });
-
-    await act(async () => mocks.formSubmit?.(values));
-
-    expect(mocks.update).toHaveBeenCalledWith({
-      ...values,
-      id: "507f1f77bcf86cd799439011",
-    });
+  it("updates only the selected tag, never a submitted id", async () => {
+    render(<Harness />);
+    open("update");
+    await submit({ ...values, id: "forged-id" });
+    expect(mocks.update).toHaveBeenCalledWith({ ...values, id: record.id });
     expect(mocks.success).toHaveBeenCalledWith("更新成功");
   });
 
-  it("rejects an edit submission when the tag record is missing", async () => {
-    render({ type: ModalType.EDIT, open: true });
-
-    await act(async () =>
-      mocks.formSubmit?.({ name: { zh: "更新标签", en: "English" } }),
-    );
-
+  it("rejects an update when the tag record is missing", async () => {
+    await expect(
+      submitTagUpdate({
+        record: undefined,
+        values: { ...values, id: "forged-id" },
+        update: mocks.update,
+        refetch: mocks.refetch,
+        notifySuccess: mocks.success,
+        notifyWarning: mocks.warning,
+        notifyError: mocks.error,
+      }),
+    ).resolves.toBe("missing-target");
     expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.refetch).not.toHaveBeenCalled();
     expect(mocks.error).toHaveBeenCalledWith("标签不存在，无法更新");
   });
 
   it("reports a failed create without closing the dialog", async () => {
     mocks.create.mockRejectedValueOnce(new Error("network error"));
-    const onClose = vi.fn();
-    render({ type: ModalType.ADD, open: true, onClose });
-
-    await act(async () =>
-      mocks.formSubmit?.({ name: { zh: "标签", en: "English" } }),
-    );
-
+    render(<Harness />);
+    open("create");
+    await submit();
     expect(mocks.error).toHaveBeenCalledWith("添加失败");
-    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });
