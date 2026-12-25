@@ -1,18 +1,21 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/libsql";
 import {
-  existsSync,
-  lstatSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
+import { drizzle } from "drizzle-orm/libsql";
+import { join } from "node:path";
+import {
+  afterEach,
+  aroundEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import { UserLevel } from "@/features/user/types/user.level";
@@ -46,45 +49,29 @@ const invalidator = {
 };
 
 describe("administrator-managed login names", () => {
-  let directory: string | undefined;
-  let client: Client | undefined;
   let db: Database;
+  let snapshot: Uint8Array;
 
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-login-name-"));
-    // The registered afterEach cleans up even if safety checks or migrations fail.
-    const stat = lstatSync(directory);
-    expect(stat.isSymbolicLink()).toBe(false);
-    if (typeof process.getuid === "function") {
-      expect(stat.uid).toBe(process.getuid());
-    }
-    const databasePath = resolve(directory, "login.db");
-    expect(dirname(databasePath)).toBe(directory);
-    const url = `file:${databasePath}`;
-    vi.stubEnv("TURSO_URL", url);
-    vi.stubEnv("TURSO_TOKEN", "local-test-only");
-    vi.resetModules();
-    client = createClient({ url });
-    await client.execute("pragma foreign_keys = on");
-    for (const file of readdirSync("drizzle")
-      .filter((name) => name.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(join("drizzle", file), "utf8"));
-    }
-    db = drizzle(client, { schema });
-    authDatabase.getDb.mockReturnValue(db);
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await client.execute("pragma foreign_keys = on");
+      await applyTestSqlMigrations(client);
+    });
   });
 
-  afterEach(() => {
-    client?.close();
-    client = undefined;
-    vi.unstubAllEnvs();
-    if (directory) {
-      rmSync(directory, { recursive: true, force: true });
-      expect(existsSync(directory)).toBe(false);
-      directory = undefined;
-    }
-  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (client, directory) => {
+      vi.stubEnv("TURSO_URL", `file:${join(directory, "test.db")}`);
+      vi.stubEnv("TURSO_TOKEN", "local-test-only");
+      vi.resetModules();
+      await client.execute("pragma foreign_keys = on");
+      db = drizzle(client, { schema });
+      authDatabase.getDb.mockReturnValue(db);
+      await runTest();
+    }, snapshot),
+  );
+
+  afterEach(() => vi.unstubAllEnvs());
 
   async function login(username: string, credentialPassword = password) {
     const { auth } = await import("@/auth");

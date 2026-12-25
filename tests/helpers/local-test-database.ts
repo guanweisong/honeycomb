@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -28,6 +29,7 @@ function assertOwnedDirectory(directory: string) {
 /** Each callback owns one disposable file database; no inherited database URL is read. */
 export async function withTestDatabase<T>(
   run: (client: Client, directory: string) => Promise<T>,
+  snapshot?: Uint8Array,
 ): Promise<T> {
   const directory = mkdtempSync(join(tmpdir(), "honeycomb-test-database-"));
   let client: Client | undefined;
@@ -52,6 +54,7 @@ export async function withTestDatabase<T>(
   });
   try {
     assertOwnedDirectory(directory);
+    if (snapshot) writeFileSync(join(directory, "test.db"), snapshot);
     client = createClient({
       url: `file:${join(directory, "test.db")}`,
       authToken: "test-local-only",
@@ -65,6 +68,26 @@ export async function withTestDatabase<T>(
         process.removeListener(signal, handler);
     }
   }
+}
+
+/** Materialize a standalone fixture; each test opens a separate writable copy. */
+export function createTestDatabaseSnapshot(
+  prepare: (client: Client, directory: string) => Promise<void>,
+): Promise<Uint8Array> {
+  return withTestDatabase(async (client, directory) => {
+    await prepare(client, directory);
+    const path = join(directory, "snapshot.db");
+    await client.execute({ sql: "VACUUM INTO ?", args: [path] });
+    return readFileSync(path);
+  });
+}
+
+/** Apply the raw SQL chain used by repository-level tests. */
+export async function applyTestSqlMigrations(client: Client) {
+  for (const file of readdirSync("drizzle")
+    .filter((file) => file.endsWith(".sql"))
+    .sort())
+    await client.executeMultiple(readFileSync(join("drizzle", file), "utf8"));
 }
 
 /** Copy the real migration chain through an explicit inclusive journal index. */

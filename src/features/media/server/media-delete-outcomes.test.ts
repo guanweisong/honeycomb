@@ -1,17 +1,12 @@
 // @vitest-environment node
+import type { Client } from "@libsql/client/node";
 import {
-  existsSync,
-  lstatSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createClient } from "@libsql/client/node";
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import { TagType } from "@/features/tag/types/tag.type";
@@ -32,28 +27,11 @@ vi.mock("@/env/client", () => ({
   clientEnv: { NEXT_PUBLIC_ASSET_URL: "https://assets.example.test" },
 }));
 
-async function withDatabase(
-  run: (
-    db: ReturnType<typeof drizzle<typeof schema>>,
-    client: ReturnType<typeof createClient>,
-  ) => Promise<void>,
-) {
-  const directory = mkdtempSync(join(tmpdir(), "honeycomb-related-version-"));
-  let client: ReturnType<typeof createClient> | undefined;
-  try {
-    const stat = lstatSync(directory);
-    expect(stat.isSymbolicLink()).toBe(false);
-    if (process.getuid) expect(stat.uid).toBe(process.getuid());
-    client = createClient({
-      url: `file:${join(directory, "test.db")}`,
-      authToken: "local-test-sentinel",
-    });
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
+    await applyTestSqlMigrations(client);
     const db = drizzle(client, { schema });
-    for (const file of readdirSync("drizzle")
-      .filter((file) => file.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(`drizzle/${file}`, "utf8"));
-    }
     await db.insert(schema.user).values({
       id: "author",
       name: "Author",
@@ -97,12 +75,17 @@ async function withDatabase(
       { postId: "also-affected", tagId: "b", type: TagType.ACTOR },
       { postId: "unaffected", tagId: "keep", type: TagType.ACTOR },
     ]);
-    await run(db, client);
-  } finally {
-    client?.close();
-    rmSync(directory, { recursive: true, force: true });
-    expect(existsSync(directory)).toBe(false);
-  }
+  });
+});
+async function withDatabase(
+  run: (
+    db: ReturnType<typeof drizzle<typeof schema>>,
+    client: Client,
+  ) => Promise<void>,
+) {
+  return withTestDatabase(async (client) => {
+    await run(drizzle(client, { schema }), client);
+  }, snapshot);
 }
 const invalidator = () => ({
   invalidate: vi.fn().mockResolvedValue({ state: "completed" as const }),

@@ -1,18 +1,14 @@
 // @vitest-environment node
 
 import { migrateDatabase } from "../../scripts/migrate-database";
-import { createClient, type Client } from "@libsql/client/node";
-import {
-  existsSync,
-  lstatSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import type { Client } from "@libsql/client/node";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 
 const legacyMultilingualColumns = {
   category: ["description", "title"],
@@ -89,28 +85,24 @@ async function seedValidLegacyData(client: Client) {
 }
 
 describe("normalized translation migration", () => {
-  let directory: string;
   let client: Client;
+  let snapshot: Uint8Array;
 
-  beforeEach(async () => {
-    directory = mkdtempSync(
-      join(tmpdir(), `honeycomb-translation-${process.getuid?.() ?? "user"}-`),
-    );
-    const stat = lstatSync(directory);
-    expect(stat.isSymbolicLink()).toBe(false);
-    if (typeof process.getuid === "function")
-      expect(stat.uid).toBe(process.getuid());
-    client = createClient({ url: `file:${join(directory, "migration.db")}` });
-    await client.execute("pragma foreign_keys = on");
-    await client.executeMultiple(migrationSql("0000"));
-    await client.executeMultiple(migrationSql("0001"));
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await client.execute("pragma foreign_keys = on");
+      await client.executeMultiple(migrationSql("0000"));
+      await client.executeMultiple(migrationSql("0001"));
+    });
   });
 
-  afterEach(() => {
-    client.close();
-    rmSync(directory, { recursive: true });
-    expect(existsSync(directory)).toBe(false);
-  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      client = localClient;
+      await client.execute("pragma foreign_keys = on");
+      await runTest();
+    }, snapshot),
+  );
 
   it("uses guard statements accepted by the Turso remote protocol", () => {
     const sql = `${migrationSql("0001")}\n${migrationSql("0002")}`;

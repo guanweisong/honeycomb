@@ -1,15 +1,21 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { Client, InArgs, InStatement } from "@libsql/client/node";
 import {
-  createClient,
-  type InArgs,
-  type InStatement,
-} from "@libsql/client/node";
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  aroundEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { commentRouter } from "@/features/comment/router";
 import { pageRouter } from "@/features/page/router";
 import { postRouter } from "@/features/post/router";
@@ -37,8 +43,8 @@ const privateCommentFields = [
 ];
 
 describe("admin read boundaries with real role permissions and SQLite", () => {
-  let directory: string;
-  let client: ReturnType<typeof createClient>;
+  let client: Client;
+  let snapshot: Uint8Array;
   let db: ReturnType<typeof drizzle<typeof schema>>;
 
   function context(level: UserLevel | null): Context {
@@ -98,88 +104,90 @@ describe("admin read boundaries with real role permissions and SQLite", () => {
     });
   }
 
-  beforeEach(async () => {
-    configureObservability(createMemoryObservability());
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-guest-read-"));
-    client = createClient({ url: `file:${join(directory, "test.db")}` });
-    db = drizzle(client, { schema });
-    for (const file of readdirSync("drizzle")
-      .filter((file) => file.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(`drizzle/${file}`, "utf8"));
-    }
-    await db.insert(schema.user).values({
-      id: id("author"),
-      name: "Author",
-      email: "author@example.test",
-    });
-    await db
-      .insert(schema.category)
-      .values({ id: id("category"), path: "category" });
-    await db.insert(schema.categoryTranslation).values(
-      [MultiLangEnum.En, MultiLangEnum.Zh].map((locale) => ({
-        categoryId: id("category"),
-        locale,
-        title: "Category",
-        description: "Category",
-      })),
-    );
-    for (const status of statuses) {
-      const postId = id(`post-${status}`);
-      const pageId = id(`page-${status}`);
-      await db.insert(schema.post).values({
-        id: postId,
-        authorId: id("author"),
-        categoryId: id("category"),
-        status,
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await applyTestSqlMigrations(client);
+      const db = drizzle(client, { schema });
+      await db.insert(schema.user).values({
+        id: id("author"),
+        name: "Author",
+        email: "author@example.test",
       });
       await db
-        .insert(schema.page)
-        .values({ id: pageId, authorId: id("author"), status });
-      for (const locale of [MultiLangEnum.En, MultiLangEnum.Zh]) {
-        await db.insert(schema.postTranslation).values({
-          postId,
+        .insert(schema.category)
+        .values({ id: id("category"), path: "category" });
+      await db.insert(schema.categoryTranslation).values(
+        [MultiLangEnum.En, MultiLangEnum.Zh].map((locale) => ({
+          categoryId: id("category"),
           locale,
-          title: `post-${status}`,
-          content: `post-content-${status}`,
+          title: "Category",
+          description: "Category",
+        })),
+      );
+      for (const status of statuses) {
+        const postId = id(`post-${status}`);
+        const pageId = id(`page-${status}`);
+        await db.insert(schema.post).values({
+          id: postId,
+          authorId: id("author"),
+          categoryId: id("category"),
+          status,
         });
-        await db.insert(schema.pageTranslation).values({
-          pageId,
-          locale,
-          title: `page-${status}`,
-          content: `page-content-${status}`,
-        });
+        await db
+          .insert(schema.page)
+          .values({ id: pageId, authorId: id("author"), status });
+        for (const locale of [MultiLangEnum.En, MultiLangEnum.Zh]) {
+          await db.insert(schema.postTranslation).values({
+            postId,
+            locale,
+            title: `post-${status}`,
+            content: `post-content-${status}`,
+          });
+          await db.insert(schema.pageTranslation).values({
+            pageId,
+            locale,
+            title: `page-${status}`,
+            content: `page-content-${status}`,
+          });
+        }
+        for (const [kind, target] of [
+          ["post", { postId }],
+          ["page", { pageId }],
+          ["custom", { customId: postId }],
+        ] as const) {
+          await db.insert(schema.comment).values({
+            id: id(`${kind}-${status}`),
+            author: "Visitor",
+            content: `${kind}-comment-${status}`,
+            email: "private@example.test",
+            ip: "203.0.113.42",
+            userAgent: "Private Browser",
+            site: "https://example.test",
+            ...target,
+          });
+        }
       }
-      for (const [kind, target] of [
-        ["post", { postId }],
-        ["page", { pageId }],
-        ["custom", { customId: postId }],
-      ] as const) {
-        await db.insert(schema.comment).values({
-          id: id(`${kind}-${status}`),
-          author: "Visitor",
-          content: `${kind}-comment-${status}`,
-          email: "private@example.test",
-          ip: "203.0.113.42",
-          userAgent: "Private Browser",
-          site: "https://example.test",
-          ...target,
-        });
-      }
-    }
-    await db.insert(schema.comment).values({
-      id: id("orphan-custom"),
-      customId: id("missing-post"),
-      author: "Visitor",
-      content: "orphan comment",
-      email: "orphan@example.test",
+      await db.insert(schema.comment).values({
+        id: id("orphan-custom"),
+        customId: id("missing-post"),
+        author: "Visitor",
+        content: "orphan comment",
+        email: "orphan@example.test",
+      });
     });
   });
 
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      configureObservability(createMemoryObservability());
+      client = localClient;
+      db = drizzle(client, { schema });
+      await runTest();
+    }, snapshot),
+  );
+
   afterEach(() => {
     vi.restoreAllMocks();
-    client.close();
-    rmSync(directory, { recursive: true, force: true });
     configureObservability();
   });
 
