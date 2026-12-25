@@ -59,7 +59,7 @@ export function getPostTitle(
   if (post.type === PostType.MOVIE) {
     const title = post.title?.[locale];
     return post.movieTime
-      ? `${title ?? ""} (${utcFormat(post.movieTime, "YYYY")})`
+      ? `${title ?? ""} (${utcFormat(post.movieTime, "yyyy")})`
       : title;
   }
   return post.title?.[locale] ?? post.quoteContent?.[locale];

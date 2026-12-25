@@ -165,7 +165,7 @@ function PostListContent({
    * @returns {JSX.Element} 文章卡片。
    */
   const renderCard = (item: PublicPostListItem): JSX.Element => {
-    const movieYear = item.movieTime ? utcFormat(item.movieTime, "YYYY") : "";
+    const movieYear = item.movieTime ? utcFormat(item.movieTime, "yyyy") : "";
     return (
       <div className="bg-auto-back-gray/60" key={item.id}>
         {hasCardCover(item) && (

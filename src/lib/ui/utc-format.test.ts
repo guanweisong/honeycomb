@@ -11,17 +11,17 @@ describe("utcFormat", () => {
     expect(utcFormat("2026-01-01T01:02:03+08:00")).toBe("2025-12-31");
   });
 
-  it("preserves supported dayjs tokens and time fields", () => {
-    expect(utcFormat("2026-02-03T04:05:06Z", "YY/M/D HH:mm:ss")).toBe(
+  it("formats native date-fns tokens and time fields", () => {
+    expect(utcFormat("2026-02-03T04:05:06Z", "yy/M/d HH:mm:ss")).toBe(
       "26/2/3 04:05:06",
     );
   });
 
-  it("preserves literal text and numeric date-fns aliases", () => {
+  it("preserves native date-fns literal text and numeric tokens", () => {
     expect(
       utcFormat(
         "2026-02-03T16:05:06.007Z",
-        "[YYYY] yyyy/MM/dd 'at' hh:mm:ss.SSS a xx",
+        "'YYYY' yyyy/MM/dd 'at' hh:mm:ss.SSS a xx",
       ),
     ).toBe("YYYY 2026/02/03 at 04:05:06.007 PM +0000");
   });
@@ -30,6 +30,10 @@ describe("utcFormat", () => {
     expect(utcFormat("2026-02-03T04:05:06Z", "EEEE, MMMM do yyyy")).toBe(
       "Tuesday, February 3rd 2026",
     );
+  });
+
+  it("passes native date-fns patterns through unchanged", () => {
+    expect(utcFormat("2026-02-03T04:05:06Z", "[yyyy]")).toBe("[2026]");
   });
 
   it("returns an empty string for invalid input", () => {
@@ -52,12 +56,12 @@ describe("UTC format host-timezone independence", () => {
           `
       import { utcFormat } from ${JSON.stringify(moduleUrl)};
       console.log(JSON.stringify([
-        utcFormat("2026-03-08T02:30:00Z", "YYYY-MM-DD HH:mm"),
+        utcFormat("2026-03-08T02:30:00Z", "yyyy-MM-dd HH:mm"),
         utcFormat("2011-12-30T12:00:00Z"),
         utcFormat("0007-02-03T04:05:06Z"),
         utcFormat("2026-01-01T01:02:03+08:00"),
         utcFormat("not-a-date"),
-        utcFormat("2026-02-03T04:05:06Z", "'year' YYYY 'day' DD")
+        utcFormat("2026-02-03T04:05:06Z", "'year' yyyy 'day' dd")
       ]));
     `,
         ],
@@ -108,12 +112,12 @@ describe("UTC format deterministic prerendering", () => {
           });
           const { utcFormat } = await import(${JSON.stringify(moduleUrl)});
           console.log(JSON.stringify([
-            utcFormat("2026-03-08T02:30:00Z", "YYYY-MM-DD HH:mm"),
+            utcFormat("2026-03-08T02:30:00Z", "yyyy-MM-dd HH:mm"),
             utcFormat("2011-12-30T12:00:00Z"),
             utcFormat("0007-02-03T04:05:06Z"),
             utcFormat("not-a-date"),
             utcFormat("2026-02-03T04:05:06Z", "EEEE, MMMM do yyyy"),
-            utcFormat("2026-02-03T16:05:06.007Z", "[YYYY] yyyy/MM/dd 'at' hh:mm:ss.SSS a xx")
+            utcFormat("2026-02-03T16:05:06.007Z", "'YYYY' yyyy/MM/dd 'at' hh:mm:ss.SSS a xx")
           ]));
           `,
         ],
