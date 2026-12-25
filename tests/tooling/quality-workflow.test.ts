@@ -159,6 +159,40 @@ describe("quality workflow", () => {
     }
   });
 
+  it("restores only the exact Bun dependency cache and installs only the CI browser", () => {
+    const action = z
+      .object({
+        runs: z.object({
+          steps: z.array(
+            z.object({
+              with: z.record(z.string(), z.string()).optional(),
+            }),
+          ),
+        }),
+      })
+      .parse(parse(setupAction));
+    const bunCache = action.runs.steps
+      .map((step) => step.with)
+      .find((inputs) => inputs?.path === "~/.bun/install/cache");
+    expect(bunCache?.key).toBe(
+      "bun-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}",
+    );
+    expect(bunCache).not.toHaveProperty("restore-keys");
+
+    for (const job of [
+      jobSchema.parse(ci.jobs.high_risk_production_e2e),
+      jobSchema.parse(fullCi.jobs.production_e2e),
+    ]) {
+      expect(
+        commandsFor(job).filter((command) =>
+          command.startsWith("bunx --bun playwright install"),
+        ),
+      ).toEqual([
+        "bunx --bun playwright install --with-deps --only-shell chromium",
+      ]);
+    }
+  });
+
   it("exposes the local PR verification command", () => {
     expect(packageJson.scripts["verify:pr"]).toBe("bash scripts/verify-pr.sh");
   });

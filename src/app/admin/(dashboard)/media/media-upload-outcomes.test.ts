@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it, vi } from "vitest";
 import { submitMediaUpload } from "@/app/admin/(dashboard)/media/media-actions";
 import { File as NodeFile } from "node:buffer";

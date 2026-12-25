@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { isValidElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "next-themes";
@@ -44,5 +46,4 @@ describe("public feedback host", () => {
       disableTransitionOnChange: true,
     });
   });
-
 });

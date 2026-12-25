@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { findMenuTitle } from "@/app/admin/(dashboard)/components/AdminLayout/menu-title";
 

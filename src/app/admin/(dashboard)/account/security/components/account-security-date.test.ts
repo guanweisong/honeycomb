@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { formatAccountSecurityDate } from "@/app/admin/(dashboard)/account/security/components/account-security-date";
 

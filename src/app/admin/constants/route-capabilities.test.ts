@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { join } from "node:path";
 import { sourceFiles } from "@tests/helpers/source-files";

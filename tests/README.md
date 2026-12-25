@@ -108,7 +108,7 @@ macOS 本地开发 E2E 若在测试启动前遇到 Turbopack `unable to start FS
 
 [`quality-full`](../.github/workflows/quality-full.yml) 每日定时运行，也可手动触发。它将普通单元和集成测试分到两个独立覆盖率 shard，每个文件执行一次。`vitest.shard.config.mts` 继承完整测试清单、覆盖率分母和隔离配置，将阈值检查延后到合并阶段。`coverage_gate` 必须取得两个指定 blob，合并后执行全部全局和关键文件阈值；缺片、测试失败或合并失败都不能通过 `verify`。分片必须把未导入源码纳入分母。
 
-完整工作流的生产 E2E 和 bundle 分析是独立任务，各自使用随机独占临时数据库。生产 E2E 由 Playwright 一次构建并启动应用，运行完整 Chromium 清单；bundle 分析在自己的任务中构建。开发 E2E 命令仍可用于本地诊断，不作为 CI 门禁。测试登录准备步骤仅在服务端实际返回有界的限流等待时重试一次，不关闭生产限流或复用退出登录的会话。各 CI Playwright 任务使用单 worker 和专属服务。生产构建的缓存仅包含 `.next/cache/turbopack`。
+完整工作流的生产 E2E 和 bundle 分析是独立任务，各自使用随机独占临时数据库。生产 E2E 由 Playwright 一次构建并启动应用，运行完整 Chromium 清单；bundle 分析在自己的任务中构建。开发 E2E 命令仍可用于本地诊断，不作为 CI 门禁。测试登录准备步骤仅在服务端实际返回有界的限流等待时重试一次，不关闭生产限流或复用退出登录的会话。各 CI Playwright 任务使用单 worker 和专属服务，仅安装 Chromium Headless Shell 及 FFmpeg 和所需系统依赖；本地 headed 调试仍可安装完整 Chromium。依赖缓存按操作系统、架构、Bun 版本和锁文件精确匹配，不回退到其他锁文件的缓存；生产构建的缓存仅包含 `.next/cache/turbopack`。
 
 独占数据库是整个验证 step 的安全边界，不代表整个 step 都在建库。每条构建/测试/迁移/种子命令分别输出耗时并写入 Actions step summary；清理单独记录耗时。所有阶段仍在同一 EXIT/signal 清理边界内，任何命令失败都保留非零退出码。
 

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, it } from "vitest";
 import { StatusBadgeTone } from "@/components/StatusBadge";
 import { PageStatus } from "@/features/page/types/page.status";

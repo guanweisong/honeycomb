@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 vi.mock("@/app/(blog)/components/ContentViewTracker", () => ({
   ContentViewTracker: () => null,
 }));

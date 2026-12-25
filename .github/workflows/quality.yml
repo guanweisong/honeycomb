@@ -141,7 +141,7 @@ jobs:
       - uses: ./.github/actions/setup-honeycomb
         with:
           cache-next: "true"
-      - run: bunx --bun playwright install --with-deps chromium
+      - run: bunx --bun playwright install --with-deps --only-shell chromium
       - name: Run complete production E2E with an isolated fixture
         shell: bash
         run: |

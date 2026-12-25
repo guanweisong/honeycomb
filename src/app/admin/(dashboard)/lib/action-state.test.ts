@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it, vi } from "vitest";
 import { ModalType } from "@/app/admin/(dashboard)/types/modal-type";
 import {
