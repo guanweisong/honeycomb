@@ -8,7 +8,7 @@ import {
 import { StatusBadge } from "@/components/StatusBadge";
 import { getStatusBadgeTone } from "@/components/StatusBadge/status-tone";
 import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
-import { publicationStatusToneMap } from "@/app/admin/(dashboard)/post/list/components/publication-status-tone";
+import { publicationStatusToneMap } from "@/app/admin/(dashboard)/lib/publication-status-tone";
 
 /**
  * 文章列表的表格列定义。

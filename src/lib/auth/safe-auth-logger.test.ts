@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { safeAuthLogger } from "@/lib/auth/safe-auth-logger";
 

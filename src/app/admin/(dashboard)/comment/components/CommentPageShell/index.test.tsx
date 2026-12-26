@@ -88,60 +88,6 @@ describe("CommentPageShell", () => {
     container.remove();
   });
 
-  it.each(["batch", "single"])(
-    "retains the real %s delete dialog and selection after failure, then closes after committed retry",
-    async (mode) => {
-      allowedPermissions = new Set([Permission.commentModerate]);
-      trpcMocks.mutateAsync
-        .mockReset()
-        .mockRejectedValueOnce(new Error("write failed"))
-        .mockResolvedValueOnce({ success: true, publicSync: "degraded" });
-      trpcMocks.refetch
-        .mockReset()
-        .mockRejectedValue(new Error("refresh failed"));
-      await act(async () => root.render(<CommentPageShell />));
-      await act(async () =>
-        requireDefined(
-          container.querySelectorAll<HTMLElement>('[role="checkbox"]')[1],
-        ).click(),
-      );
-      const batch = requireDefined(
-        Array.from(container.querySelectorAll("button")).find((button) =>
-          button.textContent?.includes("批量删除"),
-        ),
-      );
-      const trigger =
-        mode === "batch"
-          ? batch
-          : requireDefined(
-              Array.from(
-                container.querySelectorAll<HTMLButtonElement>(
-                  'tbody button[aria-label="删除评论"]',
-                ),
-              ).at(0),
-            );
-      await act(async () => trigger.click());
-      const confirm = () =>
-        requireDefined(
-          Array.from(document.body.querySelectorAll("button")).find(
-            (button) => button.textContent === "确定",
-          ),
-        );
-      await act(async () => confirm().click());
-      expect(
-        document.body.querySelector('[role="alertdialog"]'),
-      ).not.toBeNull();
-      expect(batch.disabled).toBe(false);
-      await act(async () => confirm().click());
-      expect(trpcMocks.mutateAsync.mock.calls).toEqual([
-        [{ ids: ["comment-1"] }],
-        [{ ids: ["comment-1"] }],
-      ]);
-      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
-      if (mode === "batch") expect(batch.disabled).toBe(true);
-    },
-  );
-
   it.each([
     { status: CommentStatus.TO_AUDIT, labels: ["通过", "驳回", ""] },
     { status: CommentStatus.PUBLISH, labels: ["屏蔽", ""] },

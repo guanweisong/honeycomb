@@ -1,13 +1,15 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@libsql/client/node";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { eq } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import { requireDefined } from "@tests/helpers/require-defined";
 import sharp from "sharp";
 import * as schema from "@/lib/db/schema";
@@ -24,21 +26,9 @@ import { verifyUploadIntent } from "@/features/media/server/upload-intent";
 vi.mock("@/env/client", () => ({
   clientEnv: { NEXT_PUBLIC_ASSET_URL: "https://assets.example.test" },
 }));
-async function withDatabase(
-  run: (
-    db: ReturnType<typeof drizzle<typeof schema>>,
-    url: string,
-  ) => Promise<void>,
-) {
-  const directory = mkdtempSync(join(tmpdir(), "honeycomb-registration-"));
-  let client: ReturnType<typeof createClient> | undefined;
-  try {
-    expect(lstatSync(directory).isSymbolicLink()).toBe(false);
-    if (process.getuid) expect(lstatSync(directory).uid).toBe(process.getuid());
-    client = createClient({
-      url: `file:${join(directory, "test.db")}`,
-      authToken: "local-test-sentinel",
-    });
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
     const db = drizzle(client, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
     await client.execute("PRAGMA foreign_keys=ON");
@@ -48,12 +38,21 @@ async function withDatabase(
       name: "Actor",
       level: UserLevel.ADMIN,
     });
-    await run(db, `file:${join(directory, "test.db")}`);
-  } finally {
-    client?.close();
-    rmSync(directory, { recursive: true, force: true });
-    expect(existsSync(directory)).toBe(false);
-  }
+  });
+});
+async function withDatabase(
+  run: (
+    db: ReturnType<typeof drizzle<typeof schema>>,
+    url: string,
+  ) => Promise<void>,
+) {
+  return withTestDatabase(async (client, directory) => {
+    await client.execute("PRAGMA foreign_keys=ON");
+    await run(
+      drizzle(client, { schema }),
+      `file:${join(directory, "test.db")}`,
+    );
+  }, snapshot);
 }
 async function fixture(db: Parameters<typeof createMediaRepository>[0]) {
   const bytes = await sharp({
@@ -378,7 +377,8 @@ it("keeps shared historical keys protected by another ordinary row", () =>
   }));
 it("checks known body references before deleting and rejects new references after deletion", () =>
   withDatabase(async (db) => {
-    const { assertMediaReferencesExist } = await import("@/features/media/server/media-references");
+    const { assertMediaReferencesExist } =
+      await import("@/features/media/server/media-references");
     const { repo, storage, started } = await fixture(db);
     const media = await registerMediaUpload(
       repo,
@@ -418,7 +418,8 @@ it("checks known body references before deleting and rejects new references afte
   }));
 it("serializes deletion against a competing content write without creating a broken reference", () =>
   withDatabase(async (db, url) => {
-    const { assertMediaReferencesExist } = await import("@/features/media/server/media-references");
+    const { assertMediaReferencesExist } =
+      await import("@/features/media/server/media-references");
     const { repo, storage, started, objects } = await fixture(db);
     const media = await registerMediaUpload(
       repo,

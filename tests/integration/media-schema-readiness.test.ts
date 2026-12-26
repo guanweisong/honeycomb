@@ -2,12 +2,13 @@
 import type { Client } from "@libsql/client/node";
 import {
   withTestDatabase,
+  createTestDatabaseSnapshot,
   prepareMigrationFolder,
 } from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createPage } from "@/features/page/server/page-commands";
 import {
   getPost,
@@ -43,15 +44,19 @@ vi.mock("@/env/client", () => ({
   clientEnv: { NEXT_PUBLIC_ASSET_URL: "https://assets.example.test" },
 }));
 
-async function withLegacyDatabase(run: (client: Client) => Promise<void>) {
-  return withTestDatabase(async (client, directory) => {
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client, directory) => {
     const migrationsFolder = prepareMigrationFolder(directory, 7);
     await migrate(drizzle(client), { migrationsFolder });
     await client.execute(
       "INSERT INTO user (id, email, level, status) VALUES ('author', 'author@example.test', 'ADMIN', 'ENABLE')",
     );
-    await run(client);
   });
+});
+
+async function withLegacyDatabase(run: (client: Client) => Promise<void>) {
+  return withTestDatabase(run, snapshot);
 }
 
 async function fixture() {

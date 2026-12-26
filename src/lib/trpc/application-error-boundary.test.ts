@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, it } from "vitest";
 import { ApplicationError } from "@/lib/errors/application-error";
 import { createMockContext } from "@tests/helpers/test-utils";

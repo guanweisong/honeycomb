@@ -152,9 +152,10 @@ describe("usePostEditor submission outcomes and validation", () => {
       await act(async () => {
         const submit = requireDefined(editor).submit;
         first = submit(PostStatus.PUBLISHED);
-        void first.then(() => {
+        const markSettled = () => {
           settled = true;
-        });
+        };
+        void first.then(markSettled, markSettled);
         duplicate = submit(PostStatus.DRAFT);
       });
 

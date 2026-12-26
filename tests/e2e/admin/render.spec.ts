@@ -171,6 +171,29 @@ test.describe("@smoke admin page rendering with real local reads", () => {
     });
   }
 
+  test("@regression tag form dialog restores focus when cancelled", async ({
+    page,
+  }) => {
+    await visit(page, "/admin/tag", ["tag.index"]);
+    for (const { opener, title } of [
+      {
+        opener: page.getByRole("button", { name: "添加新标签" }),
+        title: "新增标签",
+      },
+      {
+        opener: page.getByRole("button", { name: "编辑标签" }).first(),
+        title: "修改标签",
+      },
+    ]) {
+      await opener.click();
+      const dialog = page.getByRole("dialog", { name: title });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    }
+  });
+
   for (const kind of ["post", "page"] as const) {
     for (const editing of [false, true]) {
       test(`${kind} ${editing ? "edit" : "create"}`, async ({ page }) => {

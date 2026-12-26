@@ -18,6 +18,8 @@
 
 ## 测试文件与展开用例
 
+下表记录原迁移批次的冻结口径。后续已将文章与页面发布规则测试合并到 `src/lib/validation/publication-status.test.ts`，两种内容的状态转换、错误码与撤回提示仍分别验证。
+
 | 目标文件                                              | 展开用例 |
 | ----------------------------------------------------- | -------- |
 | tests/integration/content-command-enums.test.ts       | 1        |

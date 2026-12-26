@@ -1,7 +1,9 @@
+// @vitest-environment node
+
 import { requireDefined } from "@tests/helpers/require-defined";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-type SentrySdk = typeof import("@sentry/nextjs");
+type SentrySdk = typeof import("@sentry/browser");
 
 const sdk = vi.hoisted(() => ({
   init: vi.fn<SentrySdk["init"]>(),
@@ -15,7 +17,7 @@ const sdk = vi.hoisted(() => ({
     name: "Dedupe",
   })),
 }));
-vi.mock("@sentry/nextjs", () => sdk);
+vi.mock("@sentry/browser", () => sdk);
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
@@ -30,15 +32,18 @@ describe("browser error instrumentation", () => {
   });
   it("initializes only error handlers and drops logs/metrics", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://public@example.invalid/1");
+    vi.stubEnv("SENTRY_ENVIRONMENT", "");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_TARGET_ENV", "preview");
     await import("@/instrumentation-client");
     expect(sdk.init).toHaveBeenCalledWith(
       expect.objectContaining({
         dsn: "https://public@example.invalid/1",
+        environment: "preview",
         defaultIntegrations: false,
         tracesSampleRate: 0,
       }),
     );
-    const [options] = requireDefined(sdk.init.mock.calls[0]);
+    const options = requireDefined(sdk.init.mock.calls[0]?.[0]);
     const integrations = options.integrations;
     if (!Array.isArray(integrations)) {
       throw new Error("Expected an explicit browser integration list");

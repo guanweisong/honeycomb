@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { Suspense } from "react";
 import { describe, expect, it, vi } from "vitest";
 

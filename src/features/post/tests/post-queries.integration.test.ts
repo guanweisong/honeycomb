@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
+import type { Client } from "@libsql/client/node";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import {
@@ -27,49 +28,40 @@ vi.mock("@/lib/observability/server", () => ({
 }));
 
 const queries: Array<{ sql: string; params: unknown[] }> = [];
-let directory: string | undefined;
-let client: Client | undefined;
+let client: Client;
 let db: Database;
-const cleanup = () => {
-  client?.close();
-  client = undefined;
-  if (directory) {
-    rmSync(directory, { recursive: true, force: true });
-    expect(existsSync(directory)).toBe(false);
-    directory = undefined;
-  }
-};
-
-beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), "honeycomb-post-queries-"));
-  // The enclosing test command also installs EXIT/HUP/INT/TERM cleanup before running.
-  const stat = lstatSync(directory);
-  expect(stat.isSymbolicLink()).toBe(false);
-  expect(stat.uid).toBe(process.getuid?.());
-  const file = resolve(directory, "queries.db");
-  expect(dirname(file)).toBe(directory);
-  client = createClient({ url: `file:${file}` });
-  db = drizzle(client, {
-    schema,
-    logger: { logQuery: (sql, params) => queries.push({ sql, params }) },
-  });
-  await migrate(db, { migrationsFolder: "drizzle" });
-  await client.execute("pragma foreign_keys = on");
-  await db
-    .insert(schema.user)
-    .values([
-      { id: "author", name: "Author", level: UserLevel.ADMIN },
-      { id: "other-author" },
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
+    const db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await client.execute("pragma foreign_keys = on");
+    await db
+      .insert(schema.user)
+      .values([
+        { id: "author", name: "Author", level: UserLevel.ADMIN },
+        { id: "other-author" },
+      ]);
+    await db.insert(schema.category).values([
+      { id: "root", path: "root" },
+      { id: "child", path: "child", parent: "root" },
+      { id: "outside", path: "outside" },
     ]);
-  await db.insert(schema.category).values([
-    { id: "root", path: "root" },
-    { id: "child", path: "child", parent: "root" },
-    { id: "outside", path: "outside" },
-  ]);
-  await db.insert(schema.tag).values([{ id: "tag" }, { id: "empty-tag" }]);
-  queries.length = 0;
+    await db.insert(schema.tag).values([{ id: "tag" }, { id: "empty-tag" }]);
+  });
 });
-afterEach(cleanup);
+aroundEach((runTest) =>
+  withTestDatabase(async (localClient) => {
+    client = localClient;
+    await client.execute("pragma foreign_keys = on");
+    queries.length = 0;
+    db = drizzle(client, {
+      schema,
+      logger: { logQuery: (sql, params) => queries.push({ sql, params }) },
+    });
+    await runTest();
+  }, snapshot),
+);
 
 function postValues(
   id: string,

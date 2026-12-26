@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { MenuType } from "@/features/menu/types/menu.type";
 import { describe, expect, it, vi } from "vitest";
 
@@ -78,8 +80,6 @@ describe("runtime sitemap", () => {
       },
     ]);
 
-    expect(sitemap).toContain(
-      "<lastmod>2026-11-26T12:00:00.000Z</lastmod>",
-    );
+    expect(sitemap).toContain("<lastmod>2026-11-26T12:00:00.000Z</lastmod>");
   });
 });

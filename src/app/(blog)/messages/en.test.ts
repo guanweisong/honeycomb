@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "@/app/(blog)/messages/en.json";

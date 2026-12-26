@@ -11,7 +11,7 @@ import { runAdminMutation } from "@/app/admin/(dashboard)/lib/action-state";
 import { postListTableColumns } from "@/app/admin/(dashboard)/post/list/components/constants/post-list-table-columns";
 import { Button } from "@/components/ui/button";
 import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
-import { DynamicForm } from "@/components/DynamicForm";
+import { AdminListSearchForm } from "@/app/admin/(dashboard)/components/AdminListSearchForm";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import type { PostDelete } from "@/features/post/types/post.delete";
@@ -112,22 +112,14 @@ export default function PostListClient() {
                 />
               )}
             </div>
-            <DynamicForm
+            <AdminListSearchForm
               schema={PostListQuerySchema}
-              fields={[
-                {
-                  name: "title",
-                  label: "搜索文章",
-                  labelHidden: true,
-                  type: "text",
-                  placeholder: "请输入文章名称进行搜索",
-                },
-              ]}
-              onSubmit={({ title }) =>
-                table.getColumn("title")?.setFilterValue(title)
+              name="title"
+              label="搜索文章"
+              placeholder="请输入文章名称进行搜索"
+              onSearch={(value) =>
+                table.getColumn("title")?.setFilterValue(value)
               }
-              inline
-              submitProps={{ children: "查询", variant: "outline" }}
             />
           </div>
         )}

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MultiLangEnum } from "@/lib/i18n/multi-lang";

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { hashCanonicalInput } from "@/lib/canonical-input-hash";
 

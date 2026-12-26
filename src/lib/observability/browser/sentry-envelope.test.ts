@@ -1,22 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 type TransportFactory = NonNullable<
-  Parameters<typeof Sentry.init>[0]["transport"]
+  NonNullable<Parameters<typeof Sentry.init>[0]>["transport"]
 >;
 type Envelope = Parameters<ReturnType<TransportFactory>["send"]>[0];
 const captured = vi.hoisted(() => ({ envelopes: [] as Envelope[] }));
 
-// Use the installed SDK's actual browser entry, replacing only the transport.
-// The normal Node test resolver otherwise chooses Sentry's server SDK.
-vi.mock("@sentry/nextjs", async () => {
-  const { createRequire } = await import("node:module");
-  const { dirname, join } = await import("node:path");
-  const require = createRequire(import.meta.url);
-  const actual = require(
-    join(
-      dirname(require.resolve("@sentry/nextjs/package.json")),
-      "build/cjs/index.client.js",
-    ),
-  ) as typeof import("@sentry/nextjs");
+// Use the actual browser SDK, replacing only its transport.
+vi.mock("@sentry/browser", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sentry/browser")>();
   return {
     ...actual,
     init: (options: Parameters<typeof actual.init>[0]) =>
@@ -32,7 +23,7 @@ vi.mock("@sentry/nextjs", async () => {
       }),
   };
 });
-import * as Sentry from "@sentry/nextjs";
+import * as Sentry from "@sentry/browser";
 
 afterEach(async () => {
   await Sentry.close(1000);
@@ -70,6 +61,11 @@ it("sends only redacted browser exceptions for global errors, rejections and man
   Sentry.captureException(new ReferenceError("private-boundary"));
   Sentry.logger.info("private-log");
   Sentry.startSpan({ name: "private-span" }, () => undefined);
+  Sentry.captureException(
+    Object.assign(new Error("navigation"), {
+      digest: "NEXT_REDIRECT;replace;/zh;307;",
+    }),
+  );
   await Sentry.flush(1000);
   const items = captured.envelopes.flatMap<Envelope[1][number]>((e) => e[1]);
   expect(items).toHaveLength(3);

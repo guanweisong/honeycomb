@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { parse } from "yaml";
+import { parse } from "@tests/helpers/parse-yaml";
 import { z } from "zod";
 
 import { describe, expect, it } from "vitest";
@@ -74,9 +74,17 @@ describe("repository documentation consistency", () => {
       "test:e2e:regression",
     ];
 
+    const referencedScripts = new Set(
+      Array.from(
+        readme.matchAll(/(?:^|`)bun run ([\w:-]+)(?=\s|`|$)/gm),
+        (match) => match[1] ?? "",
+      ),
+    );
+    for (const script of referencedScripts) {
+      expect(Object.hasOwn(packageJson.scripts, script), script).toBe(true);
+    }
     for (const script of documentedScripts) {
-      expect(packageJson.scripts[script], script).toBeTypeOf("string");
-      expect(readme).toContain(`bun run ${script}`);
+      expect(referencedScripts).toContain(script);
     }
   });
 
@@ -118,6 +126,9 @@ describe("repository documentation consistency", () => {
       dependencies: Record<string, string>;
     };
     expect(packageJson.dependencies["@sentry/nextjs"]).toBeTypeOf("string");
+    expect(packageJson.dependencies["@sentry/browser"]).toBe(
+      packageJson.dependencies["@sentry/nextjs"],
+    );
     expect(readme).toContain("docs/sentry-logging.md");
     expect(existsSync("docs/sentry-logging.md")).toBe(true);
   });

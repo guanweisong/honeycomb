@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { after, warn } = vi.hoisted(() => ({ after: vi.fn(), warn: vi.fn() }));
@@ -27,7 +29,8 @@ describe("post detail cache warmup", () => {
 
   function runScheduled() {
     const callback = after.mock.calls[0]?.[0] as
-      (() => Promise<void>) | undefined;
+      | (() => Promise<void>)
+      | undefined;
     if (!callback) throw new Error("Expected a warmup callback");
     return callback();
   }

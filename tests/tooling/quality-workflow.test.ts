@@ -12,7 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { runTestProcess } from "@tests/helpers/run-test-process";
-import { parse } from "yaml";
+import { parse } from "@tests/helpers/parse-yaml";
 import { z } from "zod";
 
 import { describe, expect, it } from "vitest";
@@ -85,7 +85,7 @@ const commandsFor = (job: z.infer<typeof jobSchema>) =>
   );
 
 describe("quality workflow", () => {
-  it("classifies dependency, environment, and worker build changes by actual Git path", () => {
+  it("classifies dependency, environment, stylesheet and worker build changes by actual Git path", () => {
     const directory = mkdtempSync(join(tmpdir(), "honeycomb-risk-classifier-"));
     const classifier = resolve("scripts/classify-quality-changes.sh");
     const git = (...args: string[]) =>
@@ -100,12 +100,16 @@ describe("quality workflow", () => {
     try {
       git("init", "-q");
       git("commit", "-q", "--allow-empty", "-m", "baseline");
-      for (const [file, production] of [
-        ["src/env/schema.ts", false],
-        ["src/lib/http/client-ip.server.ts", false],
-        ["scripts/build-serwist.ts", true],
-        ["package.json", true],
-        ["bun.lock", true],
+      for (const file of [
+        "src/env/schema.ts",
+        "src/app/(blog)/app.css",
+        "src/app/styles/globals.css",
+        "src/app/admin/globals.css",
+        "src/lib/http/client-ip.server.ts",
+        "scripts/build-serwist.ts",
+        "package.json",
+        "bun.lock",
+        "bunfig.toml",
       ] as const) {
         const base = git("rev-parse", "HEAD");
         const target = join(directory, file);
@@ -121,7 +125,10 @@ describe("quality workflow", () => {
         });
         expect(readFileSync(output, "utf8"), file).toContain("high_risk=true");
         expect(readFileSync(output, "utf8"), file).toContain(
-          `requires_production_e2e=${production}`,
+          "has_test_targets=true",
+        );
+        expect(readFileSync(output, "utf8"), file).not.toContain(
+          "requires_production_e2e",
         );
       }
     } finally {
@@ -149,6 +156,40 @@ describe("quality workflow", () => {
           ),
         ).toBe(true);
       }
+    }
+  });
+
+  it("restores only the exact Bun dependency cache and installs only the CI browser", () => {
+    const action = z
+      .object({
+        runs: z.object({
+          steps: z.array(
+            z.object({
+              with: z.record(z.string(), z.string()).optional(),
+            }),
+          ),
+        }),
+      })
+      .parse(parse(setupAction));
+    const bunCache = action.runs.steps
+      .map((step) => step.with)
+      .find((inputs) => inputs?.path === "~/.bun/install/cache");
+    expect(bunCache?.key).toBe(
+      "bun-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}",
+    );
+    expect(bunCache).not.toHaveProperty("restore-keys");
+
+    for (const job of [
+      jobSchema.parse(ci.jobs.high_risk_production_e2e),
+      jobSchema.parse(fullCi.jobs.production_e2e),
+    ]) {
+      expect(
+        commandsFor(job).filter((command) =>
+          command.startsWith("bunx --bun playwright install"),
+        ),
+      ).toEqual([
+        "bunx --bun playwright install --with-deps --only-shell chromium",
+      ]);
     }
   });
 
@@ -196,26 +237,104 @@ describe("quality workflow", () => {
     expect(`${workflow}\n${fullWorkflow}`).not.toMatch(/node-version:/);
   });
 
-  it("uses TS 7, type-aware Oxlint and Oxfmt without the former direct tooling", () => {
+  it("uses Bun native checking and formatting with TS 7 and type-aware Oxlint", () => {
     expect(packageJson.devDependencies.typescript).toMatch(/^7\./);
     expect(packageJson.devDependencies.oxlint).toBeDefined();
+    // Oxlint starts the installed TSRS binary for type-aware rules.
     expect(packageJson.devDependencies.tsrs).toMatch(/^7\./);
     expect(packageJson.devDependencies["oxlint-tsgolint"]).toBeUndefined();
     expect(
       packageJson.devDependencies["@typescript/typescript6"],
     ).toBeUndefined();
     expect(packageJson.scripts["check-types"]).toBe(
-      "bun run --bun next typegen && bun run --bun tsrs --noEmit",
+      "bun run --bun next typegen && bun check --incremental",
     );
-    expect(verifyPrScript).toContain(
-      "bun --no-env-file run --bun tsrs --noEmit",
-    );
-    expect(packageJson.devDependencies.oxfmt).toBeDefined();
-    for (const dependency of ["eslint", "eslint-config-next", "prettier"]) {
+    expect(verifyPrScript).toContain("bun --no-env-file check --incremental");
+    expect(packageJson.devDependencies.oxfmt).toBeUndefined();
+    for (const dependency of [
+      "eslint",
+      "eslint-config-next",
+      "prettier",
+      "yaml",
+      "tinyglobby",
+    ]) {
       expect(packageJson.devDependencies[dependency]).toBeUndefined();
     }
-    expect(packageJson.scripts.format).toContain("bun run --bun oxfmt --write");
+    expect(packageJson.scripts.format).toBe('bun fmt "**/*.{ts,tsx,md,css}"');
+    expect(readFileSync("bunfig.toml", "utf8")).toContain("[fmt]");
     expect(verifyPrScript).toContain('phase "Lint" bun --no-env-file run lint');
+  });
+
+  it("native incremental checking rejects new source and generated-route errors", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "honeycomb-bun-check-"));
+    const check = async () =>
+      await runTestProcess("bun", ["--no-env-file", "check", "--incremental"], {
+        cwd: directory,
+        timeout: 10_000,
+      });
+    try {
+      mkdirSync(join(directory, ".next/types"), { recursive: true });
+      writeFileSync(
+        join(directory, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: { strict: true, noEmit: true },
+          include: ["source.ts", ".next/types/**/*.ts"],
+        }),
+      );
+      const valid = 'export const value: string = "ok";\n';
+      const invalid = "export const value: string = 42;\n";
+      const source = join(directory, "source.ts");
+      const route = join(directory, ".next/types/validator.ts");
+      writeFileSync(source, valid);
+      writeFileSync(route, valid);
+      expect((await check()).status).toBe(0);
+      writeFileSync(source, invalid);
+      writeFileSync(route, invalid);
+      const rejected = await check();
+      expect(rejected.status).toBe(1);
+      expect(rejected.stdout + rejected.stderr).toContain("source.ts");
+      expect(rejected.stdout + rejected.stderr).toContain(
+        ".next/types/validator.ts",
+      );
+      expect(rejected.stdout + rejected.stderr).toContain("TS2322");
+      writeFileSync(source, valid);
+      writeFileSync(route, valid);
+      expect((await check()).status).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("native formatting retains generated-file exclusions", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "honeycomb-bun-fmt-"));
+    try {
+      writeFileSync(
+        join(directory, "bunfig.toml"),
+        readFileSync("bunfig.toml"),
+      );
+      mkdirSync(join(directory, "public/serwist"), { recursive: true });
+      const source = join(directory, "source.ts");
+      const generated = join(directory, "public/serwist/sw.ts");
+      const unformatted = "export const value= 42;\n";
+      writeFileSync(source, unformatted);
+      writeFileSync(generated, unformatted);
+      const fmt = async (...args: string[]) =>
+        await runTestProcess(
+          "bun",
+          ["--no-env-file", "fmt", ...args, "**/*.ts"],
+          {
+            cwd: directory,
+            timeout: 10_000,
+          },
+        );
+      expect((await fmt("--check")).status).toBe(1);
+      expect((await fmt()).status).toBe(0);
+      expect(readFileSync(source, "utf8")).toBe("export const value = 42;\n");
+      expect(readFileSync(generated, "utf8")).toBe(unformatted);
+      expect((await fmt("--check")).status).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("keeps Turbopack analysis finite and writes static diagnostics", () => {
@@ -237,7 +356,6 @@ describe("quality workflow", () => {
       "bun run test:unit:process",
       "bun run audit:production",
       "bun --no-env-file scripts/seed-e2e.ts",
-      "bun run test:e2e:development",
       "bun run test:e2e:production",
     ]) {
       expect([workflow, fullWorkflow, fixtureHelper].join("\n")).toContain(
@@ -281,9 +399,7 @@ describe("quality workflow", () => {
       expect(classifier).toContain(path);
     }
     expect(workflow).toContain("needs.specs.outputs.high_risk == 'true'");
-    expect(workflow).toContain(
-      "needs.specs.outputs.requires_production_e2e == 'true'",
-    );
+    expect(workflow).not.toContain("requires_production_e2e");
   });
 
   it("retains the complete dependency audit report even on a failing gate", () => {
@@ -351,7 +467,6 @@ describe("quality workflow", () => {
       "unit_checks",
       "feature_tests",
       "high_risk_unit_tests",
-      "high_risk_development_e2e",
       "high_risk_production_e2e",
       "production_build",
     ]) {
@@ -405,17 +520,9 @@ describe("quality workflow", () => {
       commandsFor(jobSchema.parse(ci.jobs.high_risk_unit_tests)),
     ).toContain(withoutWorkflowContract);
     expect(
-      commandsFor(jobSchema.parse(ci.jobs.high_risk_development_e2e)),
-    ).toContain("PLAYWRIGHT_PORT=3100 bun run test:e2e:development");
-    expect(
       commandsFor(jobSchema.parse(ci.jobs.high_risk_production_e2e)),
     ).toContain("PLAYWRIGHT_PORT=3101 bun run test:e2e:production");
-    for (const name of [
-      "unit_coverage",
-      "development_e2e",
-      "production_e2e",
-      "bundle_analysis",
-    ]) {
+    for (const name of ["unit_coverage", "production_e2e", "bundle_analysis"]) {
       const job = jobSchema.parse(fullCi.jobs[name]);
       const script = commandsFor(job).join("\n");
       expect(job.env?.TURSO_URL).toBeUndefined();
@@ -460,17 +567,21 @@ describe("quality workflow", () => {
     expect(workflow).not.toContain("timeout 10m bun run analyze");
   });
 
-  it("starts high-risk development E2E without waiting for builds or analysis", () => {
-    const commands = commandsFor(
-      jobSchema.parse(ci.jobs.high_risk_development_e2e),
+  it("starts the complete production E2E lane independently for every high-risk change", () => {
+    const job = jobSchema.parse(ci.jobs.high_risk_production_e2e);
+    expect(job.needs).toEqual(["specs"]);
+    expect(job.if).toBe("${{ needs.specs.outputs.high_risk == 'true' }}");
+    expect(commandsFor(job)).toContain(
+      "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
     );
-    expect(commands).toContain(
-      "PLAYWRIGHT_PORT=3100 bun run test:e2e:development",
+    expect(commandsFor(job).join("\n")).not.toMatch(
+      /bun run (?:build|analyze)/,
     );
-    expect(commands.join("\n")).not.toMatch(/bun run (?:build|analyze)/);
     expect(setupAction).toContain("path: .next/cache/turbopack");
-    expect(commandsFor(jobSchema.parse(fullCi.jobs.development_e2e))).toContain(
-      "PLAYWRIGHT_PORT=3100 bun run test:e2e:development",
+    expect(ci.jobs).not.toHaveProperty("high_risk_development_e2e");
+    expect(fullCi.jobs).not.toHaveProperty("development_e2e");
+    expect(commandsFor(jobSchema.parse(fullCi.jobs.production_e2e))).toContain(
+      "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
     );
   });
 
@@ -508,7 +619,6 @@ describe("quality workflow", () => {
     const gate = jobSchema.parse(ci.jobs.verify);
     expect(gate.needs?.slice().sort()).toEqual([
       "feature_tests",
-      "high_risk_development_e2e",
       "high_risk_production_e2e",
       "high_risk_unit_tests",
       "production_build",
@@ -526,12 +636,9 @@ describe("quality workflow", () => {
       SPECS_RESULT: "${{ needs.specs.result }}",
       HAS_TEST_TARGETS: "${{ needs.specs.outputs.has_test_targets }}",
       HIGH_RISK: "${{ needs.specs.outputs.high_risk }}",
-      REQUIRES_PRODUCTION_E2E:
-        "${{ needs.specs.outputs.requires_production_e2e }}",
       UNIT_CHECKS_RESULT: "${{ needs.unit_checks.result }}",
       FEATURE_TESTS_RESULT: "${{ needs.feature_tests.result }}",
       HIGH_RISK_UNIT_RESULT: "${{ needs.high_risk_unit_tests.result }}",
-      HIGH_RISK_E2E_RESULT: "${{ needs.high_risk_development_e2e.result }}",
       HIGH_RISK_PRODUCTION_E2E_RESULT:
         "${{ needs.high_risk_production_e2e.result }}",
       PRODUCTION_BUILD_RESULT: "${{ needs.production_build.result }}",
@@ -540,11 +647,9 @@ describe("quality workflow", () => {
       SPECS_RESULT: "success",
       HAS_TEST_TARGETS: "true",
       HIGH_RISK: "false",
-      REQUIRES_PRODUCTION_E2E: "false",
       UNIT_CHECKS_RESULT: "success",
       FEATURE_TESTS_RESULT: "success",
       HIGH_RISK_UNIT_RESULT: "skipped",
-      HIGH_RISK_E2E_RESULT: "skipped",
       HIGH_RISK_PRODUCTION_E2E_RESULT: "skipped",
       PRODUCTION_BUILD_RESULT: "success",
     };
@@ -552,11 +657,9 @@ describe("quality workflow", () => {
       SPECS_RESULT: "success",
       HAS_TEST_TARGETS: "false",
       HIGH_RISK: "false",
-      REQUIRES_PRODUCTION_E2E: "false",
       UNIT_CHECKS_RESULT: "success",
       FEATURE_TESTS_RESULT: "skipped",
       HIGH_RISK_UNIT_RESULT: "skipped",
-      HIGH_RISK_E2E_RESULT: "skipped",
       HIGH_RISK_PRODUCTION_E2E_RESULT: "skipped",
       PRODUCTION_BUILD_RESULT: "success",
     };
@@ -564,32 +667,13 @@ describe("quality workflow", () => {
       SPECS_RESULT: "success",
       HAS_TEST_TARGETS: "true",
       HIGH_RISK: "true",
-      REQUIRES_PRODUCTION_E2E: "false",
       UNIT_CHECKS_RESULT: "success",
       FEATURE_TESTS_RESULT: "skipped",
       HIGH_RISK_UNIT_RESULT: "success",
-      HIGH_RISK_E2E_RESULT: "success",
-      HIGH_RISK_PRODUCTION_E2E_RESULT: "skipped",
-      PRODUCTION_BUILD_RESULT: "success",
-    };
-    const highRiskProductionChange = {
-      SPECS_RESULT: "success",
-      HAS_TEST_TARGETS: "true",
-      HIGH_RISK: "true",
-      REQUIRES_PRODUCTION_E2E: "true",
-      UNIT_CHECKS_RESULT: "success",
-      FEATURE_TESTS_RESULT: "skipped",
-      HIGH_RISK_UNIT_RESULT: "success",
-      HIGH_RISK_E2E_RESULT: "success",
       HIGH_RISK_PRODUCTION_E2E_RESULT: "success",
       PRODUCTION_BUILD_RESULT: "success",
     };
-    const scenarios = [
-      ordinaryChange,
-      documentationChange,
-      highRiskChange,
-      highRiskProductionChange,
-    ];
+    const scenarios = [ordinaryChange, documentationChange, highRiskChange];
     for (const scenario of scenarios) {
       const result = spawnSync(
         "bash",
@@ -604,21 +688,14 @@ describe("quality workflow", () => {
       if (result.error) throw result.error;
       expect(result.status, JSON.stringify(scenario)).toBe(0);
     }
-    for (const scenario of [
-      ordinaryChange,
-      highRiskChange,
-      highRiskProductionChange,
-    ]) {
+    for (const scenario of [ordinaryChange, highRiskChange]) {
       const required = [
         "SPECS_RESULT",
         "UNIT_CHECKS_RESULT",
         "PRODUCTION_BUILD_RESULT",
         ...(scenario.HIGH_RISK === "true"
-          ? ["HIGH_RISK_UNIT_RESULT", "HIGH_RISK_E2E_RESULT"]
+          ? ["HIGH_RISK_UNIT_RESULT", "HIGH_RISK_PRODUCTION_E2E_RESULT"]
           : ["FEATURE_TESTS_RESULT"]),
-        ...(scenario.REQUIRES_PRODUCTION_E2E === "true"
-          ? ["HIGH_RISK_PRODUCTION_E2E_RESULT"]
-          : []),
       ];
       for (const name of required) {
         for (const status of ["failure", "skipped", "cancelled"]) {
@@ -641,7 +718,6 @@ describe("quality workflow", () => {
     expect(fullGate.needs?.slice().sort()).toEqual([
       "bundle_analysis",
       "coverage_gate",
-      "development_e2e",
       "production_e2e",
       "unit_coverage",
     ]);
@@ -660,7 +736,7 @@ describe("quality workflow", () => {
     );
   }, 30_000);
 
-  it("CI selections are disjoint and together execute the complete Playwright inventory", async () => {
+  it("both CI workflows run the complete production Playwright inventory without filtering", async () => {
     const suite = z.object({
       suites: z.array(z.unknown()).default([]),
       specs: z
@@ -699,17 +775,13 @@ describe("quality workflow", () => {
       return collect(JSON.parse(result.stdout));
     };
     const commands = [
-      ...commandsFor(jobSchema.parse(ci.jobs.high_risk_development_e2e)),
       ...commandsFor(jobSchema.parse(ci.jobs.high_risk_production_e2e)),
-      ...commandsFor(jobSchema.parse(fullCi.jobs.development_e2e)),
       ...commandsFor(jobSchema.parse(fullCi.jobs.production_e2e)),
     ];
-    expect(commands).toContain(
-      "PLAYWRIGHT_PORT=3100 bun run test:e2e:development",
-    );
-    expect(commands).toContain(
+    expect(commands.filter((command) => command.includes("test:e2e"))).toEqual([
       "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
-    );
+      "PLAYWRIGHT_PORT=3101 bun run test:e2e:production",
+    ]);
     expect(commands.join("\n")).not.toMatch(
       /PLAYWRIGHT_(?:REUSE_EXISTING_SERVER|USE_DEV_SERVER)=/,
     );
@@ -728,8 +800,9 @@ describe("quality workflow", () => {
     });
     expect(dev.length).toBeGreaterThan(0);
     expect(production.length).toBeGreaterThan(0);
-    expect(dev.filter((id) => production.includes(id))).toEqual([]);
-    expect([...dev, ...production].sort()).toEqual(full.sort());
+    expect(dev.every((id) => production.includes(id))).toBe(true);
+    expect(dev.length).toBeLessThan(production.length);
+    expect(production.sort()).toEqual(full.sort());
   }, 60_000);
 
   it("does not conditionally skip deterministic E2E inventory", () => {

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, it, vi } from "vitest";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";

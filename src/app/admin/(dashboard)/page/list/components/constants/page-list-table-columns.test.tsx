@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, it } from "vitest";
 import { pageListTableColumns } from "@/app/admin/(dashboard)/page/list/components/constants/page-list-table-columns";
 it("labels page titles and creation dates accurately without changing the sort fields", () => {

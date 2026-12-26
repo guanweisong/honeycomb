@@ -243,6 +243,21 @@ describe("immutable candidate storage", () => {
       ContentType: "image/png",
     });
   });
+  it("maps the size and content type of an existing object", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValue({ ContentLength: 123, ContentType: "image/png" });
+    vi.spyOn(S3Client.prototype, "send").mockImplementation(send);
+    await expect(R2Storage.headObject("media/a.png")).resolves.toEqual({
+      size: 123,
+      type: "image/png",
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0]).toMatchObject({
+      input: { Key: "media/a.png" },
+    });
+  });
+
   it("distinguishes absence from forbidden or unknown HEAD results", async () => {
     const send = vi
       .spyOn(S3Client.prototype, "send")

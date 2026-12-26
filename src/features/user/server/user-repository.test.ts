@@ -1,15 +1,19 @@
+// @vitest-environment node
+
 import { UserStatus } from "@/features/user/types/user.status";
 import { UserLevel } from "@/features/user/types/user.level";
 import * as schema from "@/lib/db/schema";
-import { createClient, type Client } from "@libsql/client/node";
+import type { Client } from "@libsql/client/node";
 import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";
 import { verifyPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { updateUser } from "@/features/user/server/user-commands";
 import { createUserRepository } from "@/features/user/server/user-repository";
 
@@ -24,48 +28,45 @@ vi.mock("@/lib/observability/server", () => ({
 describe("administrator credential resets", () => {
   let client: Client;
   let db: ReturnType<typeof drizzle<typeof schema>>;
-  let directory: string;
-
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-user-credentials-"));
-    client = createClient({ url: `file:${join(directory, "credentials.db")}` });
-    db = drizzle(client, { schema });
-    for (const file of readdirSync("drizzle")
-      .filter((name) => name.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(join("drizzle", file), "utf8"));
-    }
-    await db.insert(schema.user).values(
-      ["target", "other"].map((id) => ({
-        id,
-        name: id,
-        email: `${id}@example.com`,
-      })),
-    );
-    await db.insert(schema.account).values({
-      id: "target-credential",
-      accountId: "target",
-      providerId: "credential",
-      userId: "target",
-      password: "original-hash",
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await applyTestSqlMigrations(client);
+      const db = drizzle(client, { schema });
+      await db.insert(schema.user).values(
+        ["target", "other"].map((id) => ({
+          id,
+          name: id,
+          email: `${id}@example.com`,
+        })),
+      );
+      await db.insert(schema.account).values({
+        id: "target-credential",
+        accountId: "target",
+        providerId: "credential",
+        userId: "target",
+        password: "original-hash",
+      });
     });
-    const now = new Date();
-    await db.insert(schema.session).values(
-      ["target-1", "target-2", "other-1"].map((id) => ({
-        id,
-        token: `${id}-token`,
-        userId: id.startsWith("target") ? "target" : "other",
-        createdAt: now,
-        updatedAt: now,
-        expiresAt: new Date(now.getTime() + 60_000),
-      })),
-    );
   });
-
-  afterEach(() => {
-    client.close();
-    rmSync(directory, { recursive: true });
-  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      client = localClient;
+      db = drizzle(client, { schema });
+      const now = new Date();
+      await db.insert(schema.session).values(
+        ["target-1", "target-2", "other-1"].map((id) => ({
+          id,
+          token: `${id}-token`,
+          userId: id.startsWith("target") ? "target" : "other",
+          createdAt: now,
+          updatedAt: now,
+          expiresAt: new Date(now.getTime() + 60_000),
+        })),
+      );
+      await runTest();
+    }, snapshot),
+  );
 
   it("allows an ordinary user's level change", async () => {
     await db

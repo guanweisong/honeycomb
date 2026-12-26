@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { userRouter } from "@/features/user/router";
 import { UserLevel } from "@/features/user/types/user.level";

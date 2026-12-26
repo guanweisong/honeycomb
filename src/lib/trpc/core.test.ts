@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -46,6 +48,28 @@ function expectApiMetrics(
   });
 }
 
+function forbidWallClock() {
+  const originalDate = Date;
+  const reject = () => {
+    throw new Error("Wall-clock time is unavailable during prerendering");
+  };
+  const now = vi.spyOn(originalDate, "now").mockImplementation(reject);
+  const date = new Proxy(originalDate, {
+    construct(target, args, newTarget) {
+      if (args.length === 0) reject();
+      return Reflect.construct(target, args, newTarget);
+    },
+    apply() {
+      return reject();
+    },
+  });
+  vi.stubGlobal("Date", date);
+  return () => {
+    vi.unstubAllGlobals();
+    now.mockRestore();
+  };
+}
+
 describe("tRPC observability middleware", () => {
   afterEach(() => {
     configureObservability();
@@ -58,15 +82,13 @@ describe("tRPC observability middleware", () => {
       observed: publicProcedure.query(() => "ok"),
     });
 
-    const now = vi.spyOn(Date, "now").mockImplementation(() => {
-      throw new Error("Wall-clock time is unavailable during prerendering");
-    });
+    const restoreWallClock = forbidWallClock();
     try {
       await expect(
         router.createCaller(createContext()).observed(),
       ).resolves.toBe("ok");
     } finally {
-      now.mockRestore();
+      restoreWallClock();
     }
 
     expect(memory.logEvents).toEqual([
@@ -101,9 +123,7 @@ describe("tRPC observability middleware", () => {
     const router = createTRPCRouter({
       observed: publicProcedure.query(() => "ok"),
     });
-    const now = vi.spyOn(Date, "now").mockImplementation(() => {
-      throw new Error("Wall-clock time is unavailable during prerendering");
-    });
+    const restoreWallClock = forbidWallClock();
 
     try {
       await expect(
@@ -115,7 +135,7 @@ describe("tRPC observability middleware", () => {
           .observed(),
       ).resolves.toBe("ok");
     } finally {
-      now.mockRestore();
+      restoreWallClock();
     }
 
     expect(memory.logEvents).toEqual([]);

@@ -1,8 +1,10 @@
+// @vitest-environment node
+
 import { runTestProcess } from "@tests/helpers/run-test-process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { glob } from "tinyglobby";
+import { glob } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import type { TestUserConfig } from "vitest/config";
 
@@ -89,14 +91,22 @@ describe("coverage governance", () => {
   });
 
   it("keeps feature operations, rules, schemas, UI and security cores in coverage", async () => {
-    const requiredFiles = await glob(protectedProductionPatterns, {
-      ignore: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/*.d.ts"],
-    });
+    const requiredFiles = await Array.fromAsync(
+      glob(protectedProductionPatterns, {
+        exclude: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/*.d.ts"],
+      }),
+    );
     const coveredFiles = new Set(
-      await glob(coverage?.include ?? [], { ignore: coverage?.exclude ?? [] }),
+      await Array.fromAsync(
+        glob(coverage?.include ?? [], { exclude: coverage?.exclude ?? [] }),
+      ),
     );
 
     expect(requiredFiles.length).toBeGreaterThan(0);
+    expect(requiredFiles).toContain(
+      "src/app/(blog)/components/features/media/public/RichText/index.tsx",
+    );
+    expect(coveredFiles.has("src/app/(blog)/pwa/sw.ts")).toBe(false);
     expect(requiredFiles.filter((file) => !coveredFiles.has(file))).toEqual([]);
   });
 
@@ -154,7 +164,8 @@ describe("coverage governance", () => {
 
   it("gives every critical module its own effective 90/80 file threshold", async () => {
     const thresholds = coverage?.thresholds as
-      Record<string, unknown> | undefined;
+      | Record<string, unknown>
+      | undefined;
 
     for (const file of criticalCoverageFiles) {
       expect(existsSync(file)).toBe(true);

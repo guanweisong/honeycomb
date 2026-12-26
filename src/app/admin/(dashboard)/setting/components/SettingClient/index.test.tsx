@@ -1,4 +1,5 @@
 import React, { act } from "react";
+import { requireDefined } from "@tests/helpers/require-defined";
 import { z } from "zod";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -152,6 +153,62 @@ describe("SettingClient", () => {
       expect(mocks.update).toHaveBeenCalledOnce();
     },
   );
+  it.each([true, false])(
+    "reviews a conflicting version and keeps local input: %s",
+    async (keepLocal) => {
+      mocks.update.mockRejectedValueOnce({ data: { code: "CONFLICT" } });
+      const remote = {
+        ...initial,
+        version: 3,
+        siteName: { zh: "远程", en: "Remote" },
+      };
+      mocks.refetch
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(remote);
+      await act(async () => mocks.setTitle("本地"));
+      await act(async () => submit(container));
+      const click = async (text: string) =>
+        act(async () =>
+          requireDefined(
+            Array.from(container.querySelectorAll("button")).find(
+              (button) => button.textContent === text,
+            ),
+          ).click(),
+        );
+      await click("读取最新设置供核对");
+      expect(mocks.error).toHaveBeenCalledWith(
+        "最新设置读取失败，本地输入已保留",
+      );
+      expect(mocks.getTitle()).toBe("本地");
+      await click("读取最新设置供核对");
+      expect(container.textContent).toContain("服务器版本 3");
+      await click(
+        keepLocal ? "已核对，保留本地并使用此版本" : "放弃本地，加载服务器设置",
+      );
+      expect(mocks.getTitle()).toBe(keepLocal ? "本地" : "远程");
+      expect(mocks.update).toHaveBeenCalledOnce();
+      if (keepLocal) {
+        mocks.update.mockResolvedValue({
+          ...remote,
+          version: 4,
+          publicSync: "completed",
+        });
+        await act(async () => submit(container));
+        expect(mocks.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            expectedVersion: 3,
+            siteName: { zh: "本地", en: "Honeycomb" },
+          }),
+        );
+      } else {
+        expect(
+          container.querySelector<HTMLButtonElement>('button[type="submit"]')
+            ?.disabled,
+        ).toBe(true);
+      }
+    },
+  );
+
   it.each(["BAD_REQUEST", "FORBIDDEN", "UNAUTHORIZED", "NOT_FOUND"])(
     "keeps input editable after determinate %s rejection",
     async (code) => {

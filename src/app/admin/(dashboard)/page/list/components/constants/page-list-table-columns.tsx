@@ -9,7 +9,7 @@ import type { PageListItem as PageEntity } from "@/features/page/types/page.read
 import { StatusBadge } from "@/components/StatusBadge";
 import { getStatusBadgeTone } from "@/components/StatusBadge/status-tone";
 import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
-import { publicationStatusToneMap } from "@/app/admin/(dashboard)/page/list/components/publication-status-tone";
+import { publicationStatusToneMap } from "@/app/admin/(dashboard)/lib/publication-status-tone";
 
 /**
  * 页面列表的表格列定义。

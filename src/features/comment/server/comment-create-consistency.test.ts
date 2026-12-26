@@ -1,17 +1,23 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@libsql/client/node";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { PostStatus } from "@/features/post/types/post.status";
 import { PageStatus } from "@/features/page/types/page.status";
 import { EnableStatus } from "@/lib/validation/enable-status";
 import { MultiLangEnum } from "@/lib/i18n/i18n";
-import { createComment, updateComment } from "@/features/comment/server/comment-commands";
+import {
+  createComment,
+  updateComment,
+} from "@/features/comment/server/comment-commands";
 import { CommentStatus } from "@/features/comment/types/comment.status";
 import type { PublicCommentInput } from "@/features/comment/types/comment.insert";
 import { createCommentCommandRepository } from "@/features/comment/server/comment-command-repository";
@@ -21,8 +27,7 @@ import { listPublicCommentsByRef } from "@/features/comment/server/comment-publi
 import { createCommentTargetRepository } from "@/features/comment/server/comment-target-repository";
 
 describe("public comment insertion consistency with real libSQL", () => {
-  let directory: string;
-  let client: ReturnType<typeof createClient>;
+  let snapshot: Uint8Array;
   let competingClient: ReturnType<typeof createClient>;
   let db: ReturnType<typeof drizzle<typeof schema>>;
   let competingDb: typeof db;
@@ -35,84 +40,86 @@ describe("public comment insertion consistency with real libSQL", () => {
     content: "new public comment",
   };
 
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-comment-consistency-"));
-    const url = `file:${join(directory, "test.db")}`;
-    client = createClient({ url });
-    competingClient = createClient({ url });
-    db = drizzle(client, { schema });
-    competingDb = drizzle(competingClient, { schema });
-    for (const file of readdirSync("drizzle")
-      .filter((file) => file.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(`drizzle/${file}`, "utf8"));
-    }
-    await db.insert(schema.user).values({
-      id: "author",
-      name: "Author",
-      email: "author@example.test",
-    });
-    await db.insert(schema.category).values({
-      id: "category",
-      path: "category",
-    });
-    await db.insert(schema.categoryTranslation).values([
-      {
-        categoryId: "category",
-        locale: MultiLangEnum.En,
-        title: "Category",
-        description: "Category",
-      },
-      {
-        categoryId: "category",
-        locale: MultiLangEnum.Zh,
-        title: "分类",
-        description: "分类",
-      },
-    ]);
-    await db.insert(schema.post).values(
-      ["post", "other-post", "custom-post"].map((id) => ({
-        id,
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await applyTestSqlMigrations(client);
+      const db = drizzle(client, { schema });
+      await db.insert(schema.user).values({
+        id: "author",
+        name: "Author",
+        email: "author@example.test",
+      });
+      await db.insert(schema.category).values({
+        id: "category",
+        path: "category",
+      });
+      await db.insert(schema.categoryTranslation).values([
+        {
+          categoryId: "category",
+          locale: MultiLangEnum.En,
+          title: "Category",
+          description: "Category",
+        },
+        {
+          categoryId: "category",
+          locale: MultiLangEnum.Zh,
+          title: "分类",
+          description: "分类",
+        },
+      ]);
+      await db.insert(schema.post).values(
+        ["post", "other-post", "custom-post"].map((id) => ({
+          id,
+          authorId: "author",
+          categoryId: "category",
+          status: PostStatus.PUBLISHED,
+          commentStatus: EnableStatus.ENABLE,
+        })),
+      );
+      await db.insert(schema.page).values({
+        id: "page",
         authorId: "author",
-        categoryId: "category",
-        status: PostStatus.PUBLISHED,
-        commentStatus: EnableStatus.ENABLE,
-      })),
-    );
-    await db.insert(schema.page).values({
-      id: "page",
-      authorId: "author",
-      status: PageStatus.PUBLISHED,
+        status: PageStatus.PUBLISHED,
+      });
+      await db.insert(schema.pageTranslation).values([
+        {
+          pageId: "page",
+          locale: MultiLangEnum.En,
+          title: "Page",
+          content: "Page",
+        },
+        {
+          pageId: "page",
+          locale: MultiLangEnum.Zh,
+          title: "页面",
+          content: "页面",
+        },
+      ]);
+      await db.insert(schema.comment).values({
+        ...comment,
+        id: "parent",
+        content: "parent comment",
+        postId: "post",
+      });
     });
-    await db.insert(schema.pageTranslation).values([
-      {
-        pageId: "page",
-        locale: MultiLangEnum.En,
-        title: "Page",
-        content: "Page",
-      },
-      {
-        pageId: "page",
-        locale: MultiLangEnum.Zh,
-        title: "页面",
-        content: "页面",
-      },
-    ]);
-    await db.insert(schema.comment).values({
-      ...comment,
-      id: "parent",
-      content: "parent comment",
-      postId: "post",
-    });
-    notifications = 0;
-    invalidations = 0;
   });
 
-  afterEach(() => {
-    client.close();
-    competingClient.close();
-    rmSync(directory, { recursive: true, force: true });
-  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (client, directory) => {
+      competingClient = createClient({
+        url: `file:${join(directory, "test.db")}`,
+      });
+      db = drizzle(client, { schema });
+      competingDb = drizzle(competingClient, { schema });
+      notifications = 0;
+      invalidations = 0;
+      try {
+        await runTest();
+      } finally {
+        competingClient.close();
+      }
+    }, snapshot),
+  );
 
   function dependencies(afterRead?: {
     kind: "target" | "parent";

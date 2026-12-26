@@ -1,12 +1,15 @@
 // @vitest-environment node
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Client } from "@libsql/client/node";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { withTestDatabase } from "@tests/helpers/local-test-database";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { createUserRepository } from "@/features/user/server/user-repository";
 import { UserLevel } from "@/features/user/types/user.level";
 import { UserStatus } from "@/features/user/types/user.status";
@@ -33,6 +36,13 @@ function sessionCookie(response: Response) {
   return cookie;
 }
 
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
+    await migrate(drizzle(client), { migrationsFolder: "drizzle" });
+  });
+});
+
 async function withAuthFixture(
   test: (fixture: Awaited<ReturnType<typeof prepareFixture>>) => Promise<void>,
 ) {
@@ -41,12 +51,11 @@ async function withAuthFixture(
     vi.stubEnv("TURSO_TOKEN", "fixture-local-only");
     vi.resetModules();
     await test(await prepareFixture(client));
-  });
+  }, snapshot);
 }
 
 async function prepareFixture(client: Client) {
   const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
   vi.mocked(getDb).mockReturnValue(db);
   const { auth } = await import("@/auth");
 
@@ -89,6 +98,29 @@ describe("Better Auth credential boundary", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
+  });
+
+  it("rejects unlinking the last login account and preserves its credentials", async () => {
+    await withAuthFixture(async ({ db, request, cookie }) => {
+      const readAccounts = () =>
+        db
+          .select()
+          .from(schema.account)
+          .where(eq(schema.account.userId, "fixture-user"));
+      const before = await readAccounts();
+      expect(before).toHaveLength(1);
+      expect(before[0]?.id).toBe("fixture-credentials");
+      const response = await request(
+        "/unlink-account",
+        { accountId: "fixture-credentials" },
+        cookie,
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        code: "FAILED_TO_UNLINK_LAST_ACCOUNT",
+      });
+      expect(await readAccounts()).toEqual(before);
+    });
   });
 
   it("revokes existing cookies when the administrator disables a user", async () => {

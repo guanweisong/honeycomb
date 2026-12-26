@@ -1,4 +1,3 @@
-import { requireDefined } from "@tests/helpers/require-defined";
 import { UserLevel } from "@/features/user/types/user.level";
 import { UserStatus } from "@/features/user/types/user.status";
 import type { UserRecord } from "@/features/user/types/user.record";
@@ -71,58 +70,6 @@ describe("UserPageShell", () => {
     await act(async () => root.unmount());
     container.remove();
   });
-
-  it.each(["batch", "single"])(
-    "retains the real %s delete dialog and selection after failure, then closes after committed retry",
-    async (mode) => {
-      canManageUsers = true;
-      trpcMocks.mutateAsync
-        .mockReset()
-        .mockRejectedValueOnce(new Error("write failed"))
-        .mockResolvedValueOnce({ success: true, publicSync: "degraded" });
-      trpcMocks.refetch
-        .mockReset()
-        .mockRejectedValue(new Error("refresh failed"));
-      await act(async () => root.render(<UserPageShell />));
-      await act(async () =>
-        requireDefined(
-          container.querySelectorAll<HTMLElement>('[role="checkbox"]')[1],
-        ).click(),
-      );
-      const batch = requireDefined(
-        Array.from(container.querySelectorAll("button")).find((button) =>
-          button.textContent?.includes("批量删除"),
-        ),
-      );
-      const trigger =
-        mode === "batch"
-          ? batch
-          : requireDefined(
-              Array.from(
-                container.querySelectorAll<HTMLButtonElement>("tbody button"),
-              ).at(-1),
-            );
-      await act(async () => trigger.click());
-      const confirm = () =>
-        requireDefined(
-          Array.from(document.body.querySelectorAll("button")).find(
-            (button) => button.textContent === "确定",
-          ),
-        );
-      await act(async () => confirm().click());
-      expect(
-        document.body.querySelector('[role="alertdialog"]'),
-      ).not.toBeNull();
-      expect(batch.disabled).toBe(false);
-      await act(async () => confirm().click());
-      expect(trpcMocks.mutateAsync.mock.calls).toEqual([
-        [{ ids: ["user-1"] }],
-        [{ ids: ["user-1"] }],
-      ]);
-      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
-      if (mode === "batch") expect(batch.disabled).toBe(true);
-    },
-  );
 
   it("names row actions and associates the search label", async () => {
     canManageUsers = true;

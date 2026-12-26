@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { updatePost } from "@/features/post/server/post-commands";
 import {
   listCategories,
@@ -10,11 +12,14 @@ import {
 import { listPosts } from "@/features/post/server/post-queries";
 import { readFileSync } from "node:fs";
 import type { Client } from "@libsql/client/node";
-import { withTestDatabase } from "@tests/helpers/local-test-database";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { eq } from "drizzle-orm";
-import { aroundEach, describe, expect, it, vi } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 
 import { createUserRepository } from "@/features/user/server/user-repository";
@@ -45,10 +50,10 @@ const invalidator = {
 describe("relational integrity with real libSQL", () => {
   let client: Client;
   let db: ReturnType<typeof drizzle<typeof schema>>;
-  aroundEach((runTest) =>
-    withTestDatabase(async (localClient) => {
-      client = localClient;
-      db = drizzle(client, { schema });
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      const db = drizzle(client, { schema });
       await migrate(db, { migrationsFolder: "drizzle" });
       await db
         .insert(schema.category)
@@ -73,8 +78,14 @@ describe("relational integrity with real libSQL", () => {
           },
         ]),
       );
+    });
+  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      client = localClient;
+      db = drizzle(client, { schema });
       await runTest();
-    }),
+    }, snapshot),
   );
 
   it("includes grandchildren in ancestor post filters", async () => {

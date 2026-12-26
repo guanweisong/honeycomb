@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { expect, it, vi } from "vitest";
 import { runTestProcess } from "@tests/helpers/run-test-process";
 
-it.each(["bun-runtime", "bun-script", "bun-binary"] as const)(
+it.concurrent.each(["bun-runtime", "bun-script", "bun-binary"] as const)(
   "terminates the complete %s descendant tree on timeout",
   async (mode) => {
     const fixture = mkdtempSync(join(tmpdir(), "honeycomb-process-tree-"));

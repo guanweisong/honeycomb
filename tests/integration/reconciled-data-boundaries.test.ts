@@ -1,11 +1,15 @@
 // @vitest-environment node
 import type { Client } from "@libsql/client/node";
-import { withTestDatabase } from "@tests/helpers/local-test-database";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import {
   afterEach,
   aroundEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -46,23 +50,29 @@ describe("reconciled data boundaries", () => {
   let db: ReturnType<typeof drizzle<typeof schema>>;
   let queries: string[];
 
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await client.execute("pragma foreign_keys = on");
+      await migrate(drizzle(client), { migrationsFolder: "drizzle" });
+      await drizzle(client, { schema })
+        .insert(schema.user)
+        .values({ id: "author", email: "author@example.com" });
+    });
+  });
+
   aroundEach((runTest) =>
     withTestDatabase(async (localClient) => {
       client = localClient;
       await client.execute("pragma foreign_keys = on");
-      await migrate(drizzle(client), { migrationsFolder: "drizzle" });
       queries = [];
       db = drizzle(localClient, {
         schema,
         logger: { logQuery: (query) => queries.push(query) },
       });
-      await db
-        .insert(schema.user)
-        .values({ id: "author", email: "author@example.com" });
       await runTest();
-    }),
+    }, snapshot),
   );
-
   afterEach(() => {
     vi.useRealTimers();
   });

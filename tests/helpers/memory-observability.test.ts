@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 
 import { LogEvent, MetricName } from "@/lib/observability/core/names";

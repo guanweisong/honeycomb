@@ -39,17 +39,17 @@
 #### Scenario: 后台更新已发布文章
 
 - **WHEN** 更新操作成功持久化
-- **THEN** 对应 server 操作 MUST 失效各语言文章详情缓存，下一次读取可观察到新内容
+- **THEN** 对应 server 操作 MUST 失效各语言文章详情缓存、文章索引及 sitemap，不刷新无关共享布局；成功失效后的应用层读取可观察到新内容。已发布文章的 HTTP 更新成功且缓存同步成功后，Vercel production MAY 使用 `after()` 对双语详情 URL 进行有限的尽力预热，预热不得改变写入结果或承诺外部 CDN 即刻更新
 
 #### Scenario: 后台更新站点设置或菜单
 
 - **WHEN** 设置或菜单成功持久化
-- **THEN** 所有语言的公开布局、列表和 Metadata 在下一次读取时观察到新值
+- **THEN** 成功失效后，所有语言的公开布局、列表和 Metadata 在应用层下一次读取时观察到新值
 
 #### Scenario: 后台更新分类、标签或公开作者名称
 
 - **WHEN** 会改变公开列表筛选、标题或署名的数据成功持久化
-- **THEN** 受影响的公开列表与详情在下一次读取时观察到新值
+- **THEN** 成功失效后，受影响的公开列表与详情在应用层下一次读取时观察到新值
 
 #### Scenario: 写入失败
 
@@ -108,12 +108,12 @@
 
 ### Requirement: 博客公开页面读取使用请求时 tRPC caller
 
-博客 App Router 页面与 Server Component MUST 在所属路由或组件中直接调用 `createServerClient()` 读取公开数据；MUST NOT 经过集中式 `public-queries.ts` 包装、React 请求缓存或 Next 远程查询缓存。文章与页面详情 MAY 使用具有明确生命周期的 Next 本地 `use cache` 缓存，以支持动态参数预取；此类缓存 MUST 使用内容 ID 标签及关联详情范围标签，并由结构化写入失效计划清除。分类、标签和作者列表 MAY 在所属路由内使用带明确生命周期的 Next 本地 `use cache` 缓存，以支持 URL 数据预取；列表缓存 MUST 使用 `public.blog-lists` 标签，并由文章索引或布局失效计划清除。列表的 `post.index` MUST 保持 Upstash 缓存实现，sitemap MUST 保持专属缓存实现。评论等请求时数据 MUST 由局部 Suspense 与请求时渲染边界承接。缓存填充中的 tRPC `requestId` MUST 仅用于内部上下文，MUST NOT 进入博客内容、查询参数或缓存键。
+博客 App Router 页面与 Server Component MUST 在所属路由或组件中直接调用 `createServerClient()` 读取公开数据；MUST NOT 经过集中式 `public-queries.ts` 包装或 Next 远程查询缓存。React `cache()` MAY 仅用于单次渲染范围内的等价读取去重，不跨请求缓存评论或用户专属数据。站点设置与菜单 SHALL 使用带 `public.blog-shell` 标签的 Next 本地缓存并由布局失效计划清除。文章与页面详情 MAY 使用具有明确生命周期的 Next 本地 `use cache` 缓存，以支持动态参数预取；此类缓存 MUST 使用内容 ID 标签及关联详情范围标签，并由结构化写入失效计划清除。分类、标签和作者列表 MAY 在所属路由内使用带明确生命周期的 Next 本地 `use cache` 缓存，以支持 URL 数据预取；列表缓存 MUST 使用 `public.blog-lists` 标签，并由文章索引或布局失效计划清除。列表的 `post.index` MUST 保持 Upstash 缓存实现，sitemap MUST 保持专属缓存实现。评论等请求时数据 MUST 由局部 Suspense 与请求时渲染边界承接。缓存填充中的 tRPC `requestId` MUST 仅用于内部上下文，MUST NOT 进入博客内容、查询参数或缓存键。
 
 #### Scenario: 站点设置在下一次请求可见
 
 - **WHEN** 设置或菜单写入成功并完成既有失效计划
-- **THEN** 下一次博客请求通过 tRPC 读取到最新值，不依赖 Next 查询 tag
+- **THEN** 成功失效 `public.blog-shell` 后，应用层下一次读取通过 tRPC 获得最新值；不保证外部 CDN 或旧客户端缓存立即更新
 
 #### Scenario: 文章列表仍使用 Upstash 缓存
 
@@ -160,11 +160,11 @@
 - **WHEN** 文章详情查询返回 NOT_FOUND、列表路由筛选项缺失或评论查询失败
 - **THEN** 原有 not-found、redirect 或评论降级行为保持不变
 
-
 ### Requirement: 布局失效使用完整文件路由
 
 布局失效 MUST 使用包含 route group 的完整文件路由 `/(blog)/[locale]` 和 layout 类型，匹配 Next.js 的隐式布局标签，而非只使用公开 URL 模式。作者资料等公开关联数据写入 MUST 沿既有结构化失效计划刷新依赖详情。
 
 #### Scenario: 更新页面作者资料
+
 - **WHEN** 页面作者的公开名称更新并成功提交布局失效计划
 - **THEN** 失效覆盖博客语言布局下的详情缓存，下一次读取可观察到新署名

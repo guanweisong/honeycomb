@@ -1,37 +1,40 @@
-import { createClient, type Client } from "@libsql/client/node";
+// @vitest-environment node
+
+import type { Client } from "@libsql/client/node";
 import { readMigrationFiles } from "drizzle-orm/migrator";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { findPersistenceInvariantViolations } from "../../scripts/audit-persistence-invariants";
 import { migrateDatabase } from "../../scripts/migrate-database";
 
 describe("persistence invariant preflight", () => {
   let client: Client;
-  let directory: string;
+  let snapshot: Uint8Array;
 
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-audit-"));
-    client = createClient({ url: `file:${join(directory, "audit.db")}` });
-    for (const name of readdirSync("drizzle")
-      .filter((file) => /^000[0-2]_.+\.sql$/.test(file))
-      .sort()) {
-      await client.executeMultiple(readFileSync(join("drizzle", name), "utf8"));
-    }
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      // Preserve the genuine preflight migration baseline, before the audited constraints.
+      for (const name of readdirSync("drizzle")
+        .filter((file) => /^000[0-2]_.+\.sql$/.test(file))
+        .sort()) {
+        await client.executeMultiple(
+          readFileSync(join("drizzle", name), "utf8"),
+        );
+      }
+    });
   });
 
-  afterEach(() => {
-    client.close();
-    rmSync(directory, { recursive: true });
-    expect(existsSync(directory)).toBe(false);
-  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      client = localClient;
+      await runTest();
+    }, snapshot),
+  );
 
   it("reports only table, field and count without exposing stored values", async () => {
     await client.execute(

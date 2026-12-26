@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { createClient } from "@libsql/client/node";
 import { mkdtempSync, rmSync } from "node:fs";

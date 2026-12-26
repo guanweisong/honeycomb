@@ -6,7 +6,7 @@ import useInfiniteQueryPostList from "@/app/(blog)/components/features/post/publ
 import React, { JSX, useEffect, useRef, ViewTransition } from "react";
 import { Link } from "@/app/(blog)/lib/blog-navigation";
 import TextDivider from "@/app/(blog)/components/features/post/public/components/PostList/TextDivider";
-import { utcFormat } from "@/lib/ui/utc-format";
+import { formatMovieTitle } from "@/app/(blog)/lib/movie-title";
 import { useLocale, useTranslations } from "next-intl";
 import { normalizeMultiLangLocale } from "@/lib/i18n/multi-lang";
 import { cn } from "cn";
@@ -165,7 +165,6 @@ function PostListContent({
    * @returns {JSX.Element} 文章卡片。
    */
   const renderCard = (item: PublicPostListItem): JSX.Element => {
-    const movieYear = item.movieTime ? utcFormat(item.movieTime, "YYYY") : "";
     return (
       <div className="bg-auto-back-gray/60" key={item.id}>
         {hasCardCover(item) && (
@@ -196,12 +195,8 @@ function PostListContent({
               href={`/archives/${item.id}`}
               className="block text-lg lg:text-base"
             >
-              {item.type === PostType.MOVIE && (
-                <>
-                  {item.title?.[locale]}
-                  {movieYear ? ` (${movieYear})` : ""}
-                </>
-              )}
+              {item.type === PostType.MOVIE &&
+                formatMovieTitle(item.title?.[locale], item.movieTime)}
               {(item.type === PostType.ARTICLE ||
                 item.type === PostType.PHOTOGRAPH) && (
                 <>{item.title?.[locale]}</>

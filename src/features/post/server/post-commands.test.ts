@@ -1,11 +1,20 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { mkdtempSync, rmSync, existsSync, lstatSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  aroundEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { eq } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
@@ -47,47 +56,41 @@ const targets = (ids: string[]) => ({
 });
 
 describe("atomic post writes", () => {
-  let directory: string | undefined;
-  let client: Client | undefined;
   let db: Database;
   let statements: string[];
-  afterEach(() => {
-    client?.close();
-    if (directory) {
-      rmSync(directory, { recursive: true, force: true });
-      expect(existsSync(directory)).toBe(false);
-    }
-    client = undefined;
-    directory = undefined;
-  });
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-post-atomic-"));
-    const stat = lstatSync(directory);
-    expect(stat.isSymbolicLink()).toBe(false);
-    expect(stat.uid).toBe(process.getuid?.());
-    client = createClient({ url: `file:${join(directory, "post.db")}` });
-    statements = [];
-    db = drizzle(client, {
-      schema,
-      logger: { logQuery: (query) => statements.push(query) },
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      const db = drizzle(client, { schema });
+      await migrate(db, { migrationsFolder: "drizzle" });
+      await client.execute("pragma foreign_keys = on");
+      await db.insert(schema.user).values({
+        id: actorId,
+        level: UserLevel.ADMIN,
+        status: UserStatus.ENABLE,
+      });
+      await db
+        .insert(schema.category)
+        .values({ id: "category", path: "category" });
+      await db
+        .insert(schema.tag)
+        .values([
+          { id: "507f1f77bcf86cd799439021" },
+          { id: "507f1f77bcf86cd799439022" },
+        ]);
     });
-    await migrate(db, { migrationsFolder: "drizzle" });
-    await client.execute("pragma foreign_keys = on");
-    await db.insert(schema.user).values({
-      id: actorId,
-      level: UserLevel.ADMIN,
-      status: UserStatus.ENABLE,
-    });
-    await db
-      .insert(schema.category)
-      .values({ id: "category", path: "category" });
-    await db
-      .insert(schema.tag)
-      .values([
-        { id: "507f1f77bcf86cd799439021" },
-        { id: "507f1f77bcf86cd799439022" },
-      ]);
   });
+  aroundEach((runTest) =>
+    withTestDatabase(async (client) => {
+      await client.execute("pragma foreign_keys = on");
+      statements = [];
+      db = drizzle(client, {
+        schema,
+        logger: { logQuery: (query) => statements.push(query) },
+      });
+      await runTest();
+    }, snapshot),
+  );
   async function row(id: string) {
     const [result] = await db
       .select()

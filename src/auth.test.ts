@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLogger, type BetterAuthOptions } from "better-auth";
 import { captcha } from "better-auth/plugins";

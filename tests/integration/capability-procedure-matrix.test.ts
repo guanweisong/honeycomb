@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { requireDefined } from "@tests/helpers/require-defined";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -500,7 +502,7 @@ describe("capability procedure matrix", () => {
 
   it.each(capabilityProcedureMatrix)(
     "%s reaches its real first boundary when authorization is allowed",
-    async (path, _permission, _allowedRoles, input, firstBoundary) => {
+    async (path, _permission, allowedRoles, input, firstBoundary) => {
       configureObservability(createMemoryObservability());
       const counts = boundaryCounts(externalBoundaries);
       const db = createDatabaseBoundary(counts);
@@ -508,7 +510,14 @@ describe("capability procedure matrix", () => {
       await callActualProcedure(
         appRouter,
         path,
-        createContext(UserLevel.ADMIN, db),
+        createContext(
+          allowedRoles.includes(UserLevel.GUEST)
+            ? UserLevel.GUEST
+            : allowedRoles.includes(UserLevel.EDITOR)
+              ? UserLevel.EDITOR
+              : UserLevel.ADMIN,
+          db,
+        ),
         input,
       ).catch(() => undefined);
 

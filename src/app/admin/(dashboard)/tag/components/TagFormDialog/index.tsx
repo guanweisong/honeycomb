@@ -1,20 +1,16 @@
-import { useDialogSession } from "@/app/admin/(dashboard)/lib/use-dialog-session";
+"use client";
+
 import { ModalType } from "@/app/admin/(dashboard)/types/modal-type";
 import { ModalTypeName } from "@/app/admin/(dashboard)/types/modal-type-name";
 import { DynamicForm } from "@/components/DynamicForm";
 import { TagInsertSchema } from "@/features/tag/schemas/tag.insert.schema";
 import { TagUpdateSchema } from "@/features/tag/schemas/tag.update.schema";
 import { Dialog } from "@/components/Dialog";
-import { toast } from "sonner";
-import { trpc } from "@/lib/trpc/client/trpc";
 import type { TagRecord as TagEntity } from "@/features/tag/types/tag.record";
-import { z } from "zod";
 import type { FieldConfig } from "@/components/DynamicForm/types";
-import {
-  runAdminMutation,
-  withAdminRecordId,
-  type AdminDialogState,
-} from "@/app/admin/(dashboard)/lib/action-state";
+import type { AdminDialogState } from "@/app/admin/(dashboard)/lib/action-state";
+import type { TagInsertInput } from "@/features/tag/types/tag.insert";
+import type { TagUpdate } from "@/features/tag/types/tag.update";
 
 const tagFields: FieldConfig[] = [
   {
@@ -26,79 +22,26 @@ const tagFields: FieldConfig[] = [
   },
 ];
 
-type TagInsertValues = z.infer<typeof TagInsertSchema>;
-type TagUpdateValues = z.infer<typeof TagUpdateSchema>;
-
-/**
- * 添加/编辑标签对话框的属性接口。
- */
-export type TagFormDialogProps = AdminDialogState<TagEntity> & {
-  /**
-   * 模态框关闭时的回调函数。
-   */
-  onClose?: () => void;
-  /**
-   * 操作成功（添加或编辑成功）时的回调函数。
-   */
-  onSuccess?: () => void;
+export type TagFormDialogProps = {
+  state: AdminDialogState<TagEntity>;
+  onOpenChange: (open: boolean) => void;
+  onCreate: (values: TagInsertInput) => void | Promise<void>;
+  onUpdate: (values: TagUpdate) => void | Promise<void>;
 };
 
-/**
- * 添加/编辑标签的对话框组件。
- * 封装了标签的新增和编辑逻辑，包括表单渲染和数据提交。
- * @param {TagFormDialogProps} props - 组件属性。
- * @returns {JSX.Element} 添加/编辑标签的对话框。
- */
-export default function TagFormDialog(props: TagFormDialogProps) {
-  const { type = ModalType.ADD, open, record, onClose, onSuccess } = props;
-  const session = useDialogSession(open, type, record?.id);
-  const close = () => {
-    session.invalidate();
-    onClose?.();
-  };
-  const createTag = trpc.tag.create.useMutation();
-  const updateTag = trpc.tag.update.useMutation();
-  const feedback = {
-    refetch: () => onSuccess?.(),
-    notifySuccess: toast.success,
-    notifyWarning: toast.warning,
-    notifyError: toast.error,
-  };
-  const handleCreate = (values: TagInsertValues) =>
-    session.closeAfter(
-      () =>
-        runAdminMutation({
-          ...feedback,
-          input: values,
-          mutate: createTag.mutateAsync,
-          successMessage: "添加成功",
-          errorMessage: "添加失败",
-        }),
-      close,
-    );
-  const handleUpdate = async (values: TagUpdateValues) => {
-    if (!record) {
-      toast.error("标签不存在，无法更新");
-      return;
-    }
-    await session.closeAfter(
-      () =>
-        runAdminMutation({
-          ...feedback,
-          input: withAdminRecordId(record, values),
-          mutate: updateTag.mutateAsync,
-          successMessage: "更新成功",
-          errorMessage: "更新失败",
-        }),
-      close,
-    );
-  };
+export default function TagFormDialog({
+  state,
+  onOpenChange,
+  onCreate,
+  onUpdate,
+}: TagFormDialogProps) {
+  const { type = ModalType.ADD, open, record } = state;
 
   return (
     <Dialog
       title={`${type === ModalType.EDIT ? ModalTypeName.EDIT : ModalTypeName.ADD}标签`}
       open={open}
-      onOpenChange={close}
+      onOpenChange={onOpenChange}
     >
       {type === ModalType.EDIT ? (
         <DynamicForm
@@ -113,7 +56,7 @@ export default function TagFormDialog(props: TagFormDialogProps) {
           }
           schema={TagUpdateSchema}
           fields={tagFields}
-          onSubmit={handleUpdate}
+          onSubmit={onUpdate}
         />
       ) : (
         <DynamicForm
@@ -123,7 +66,7 @@ export default function TagFormDialog(props: TagFormDialogProps) {
           }
           schema={TagInsertSchema}
           fields={tagFields}
-          onSubmit={handleCreate}
+          onSubmit={onCreate}
         />
       )}
     </Dialog>

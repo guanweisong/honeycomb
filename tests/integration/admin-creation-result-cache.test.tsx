@@ -1,10 +1,14 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { getQueryKey } from "@trpc/react-query";
 import { observable } from "@trpc/server/observable";
-import { waitFor, within } from "@testing-library/dom";
+import { within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { trpc } from "@/lib/trpc/client/trpc";
 import { PostInsertSchema } from "@/features/post/schemas/post.insert.schema";
@@ -23,9 +27,12 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
   useCurrentUser: () => ({ user: { id: state.userId, level: "ADMIN" } }),
   useCan: () => true,
 }));
-vi.mock("@/app/admin/(dashboard)/components/AdminLayout/layout-context", () => ({
-  AdminPageHeader: () => null,
-}));
+vi.mock(
+  "@/app/admin/(dashboard)/components/AdminLayout/layout-context",
+  () => ({
+    AdminPageHeader: () => null,
+  }),
+);
 vi.mock("@/app/admin/(dashboard)/page/edit/components/PageEditorForm", () => ({
   PageEditorForm: () => null,
 }));
@@ -58,6 +65,7 @@ describe("creation-result cache ownership with a real delayed tRPC transport", (
   let container: HTMLDivElement;
   let queryClient: QueryClient;
   beforeEach(() => {
+    notifyManager.setScheduler(queueMicrotask);
     localStorage.clear();
     state.userId = "owner-a";
     state.push.mockClear();
@@ -70,6 +78,7 @@ describe("creation-result cache ownership with a real delayed tRPC transport", (
   afterEach(async () => {
     await act(async () => root.unmount());
     queryClient.clear();
+    notifyManager.setScheduler((callback) => setTimeout(callback, 0));
     container.remove();
   });
 
@@ -194,12 +203,10 @@ describe("creation-result cache ownership with a real delayed tRPC transport", (
       if (lifecycle === "manual") {
         await act(async () => {
           confirm?.();
-          await waitFor(() =>
-            expect(queryClient.getQueryState(confirmedKey)?.fetchStatus).toBe(
-              "idle",
-            ),
-          );
         });
+        expect(queryClient.getQueryState(confirmedKey)?.fetchStatus).toBe(
+          "idle",
+        );
         expect(queryClient.getQueryData(confirmedKey)).toBeNull();
         const button = Array.from(container.querySelectorAll("button")).find(
           (item) =>
@@ -222,12 +229,8 @@ describe("creation-result cache ownership with a real delayed tRPC transport", (
       }
       await act(async () => {
         confirm?.();
-        await waitFor(() =>
-          expect(queryClient.getQueryState(confirmedKey)?.fetchStatus).toBe(
-            "idle",
-          ),
-        );
       });
+      expect(queryClient.getQueryState(confirmedKey)?.fetchStatus).toBe("idle");
       if (outcome === "success")
         expect(queryClient.getQueryData(confirmedKey)).toMatchObject({
           version: 1,

@@ -1,22 +1,18 @@
 // @vitest-environment node
+import type { Client } from "@libsql/client/node";
 import {
-  existsSync,
-  lstatSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createClient } from "@libsql/client/node";
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import { TagType } from "@/features/tag/types/tag.type";
 import { createMediaRepository } from "@/features/media/server/media-repository";
 import { destroyMedia } from "@/features/media/server/media-delete";
+import { destroyTags } from "@/features/tag/server/tag-commands";
 import { UserLevel } from "@/features/user/types/user.level";
 import { MultiLangEnum } from "@/lib/i18n/i18n";
 import { UserStatus } from "@/features/user/types/user.status";
@@ -32,28 +28,11 @@ vi.mock("@/env/client", () => ({
   clientEnv: { NEXT_PUBLIC_ASSET_URL: "https://assets.example.test" },
 }));
 
-async function withDatabase(
-  run: (
-    db: ReturnType<typeof drizzle<typeof schema>>,
-    client: ReturnType<typeof createClient>,
-  ) => Promise<void>,
-) {
-  const directory = mkdtempSync(join(tmpdir(), "honeycomb-related-version-"));
-  let client: ReturnType<typeof createClient> | undefined;
-  try {
-    const stat = lstatSync(directory);
-    expect(stat.isSymbolicLink()).toBe(false);
-    if (process.getuid) expect(stat.uid).toBe(process.getuid());
-    client = createClient({
-      url: `file:${join(directory, "test.db")}`,
-      authToken: "local-test-sentinel",
-    });
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
+    await applyTestSqlMigrations(client);
     const db = drizzle(client, { schema });
-    for (const file of readdirSync("drizzle")
-      .filter((file) => file.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(`drizzle/${file}`, "utf8"));
-    }
     await db.insert(schema.user).values({
       id: "author",
       name: "Author",
@@ -97,12 +76,17 @@ async function withDatabase(
       { postId: "also-affected", tagId: "b", type: TagType.ACTOR },
       { postId: "unaffected", tagId: "keep", type: TagType.ACTOR },
     ]);
-    await run(db, client);
-  } finally {
-    client?.close();
-    rmSync(directory, { recursive: true, force: true });
-    expect(existsSync(directory)).toBe(false);
-  }
+  });
+});
+async function withDatabase(
+  run: (
+    db: ReturnType<typeof drizzle<typeof schema>>,
+    client: Client,
+  ) => Promise<void>,
+) {
+  return withTestDatabase(async (client) => {
+    await run(drizzle(client, { schema }), client);
+  }, snapshot);
 }
 const invalidator = () => ({
   invalidate: vi.fn().mockResolvedValue({ state: "completed" as const }),
@@ -278,5 +262,37 @@ describe("media deletion outcomes and related post versions", () => {
       expect(await versions(db)).toEqual(original);
       expect(storage.deleteObjects).toHaveBeenCalledTimes(1);
       expect(cache.invalidate).toHaveBeenCalledTimes(1);
+    }));
+});
+
+const advanced = { affected: 8, "also-affected": 8, unaffected: 7 };
+
+describe("post versions on related deletion", () => {
+  it("increments once per affected post across multiple deleted tags and roles, not on retries", () =>
+    withDatabase(async (db) => {
+      const cache = invalidator();
+      await expect(
+        destroyTags(db, ["a", "b", "a", "missing"], cache),
+      ).resolves.toEqual({ success: true, publicSync: "completed" });
+      expect(await versions(db)).toEqual(advanced);
+      expect(await db.select().from(schema.postTag)).toEqual([
+        { postId: "unaffected", tagId: "keep", type: TagType.ACTOR },
+      ]);
+      await destroyTags(db, ["a", "b"], cache);
+      await destroyTags(db, [], cache);
+      expect(await versions(db)).toEqual(advanced);
+      expect(cache.invalidate).toHaveBeenCalledTimes(3);
+    }));
+  it("rolls back tag deletion and revision together and never invalidates", () =>
+    withDatabase(async (db, client) => {
+      await client.execute(
+        "CREATE TRIGGER reject_tag_delete BEFORE DELETE ON tag BEGIN SELECT RAISE(ABORT, 'test deletion rejected'); END",
+      );
+      const cache = invalidator();
+      await expect(destroyTags(db, ["a", "b"], cache)).rejects.toThrow();
+      expect(await versions(db)).toEqual(original);
+      expect(await db.select().from(schema.postTag)).toHaveLength(5);
+      expect(await db.select().from(schema.tag)).toHaveLength(3);
+      expect(cache.invalidate).not.toHaveBeenCalled();
     }));
 });

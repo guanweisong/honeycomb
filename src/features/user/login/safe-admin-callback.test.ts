@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { normalizeAdminCallback } from "@/features/user/login/safe-admin-callback";
 

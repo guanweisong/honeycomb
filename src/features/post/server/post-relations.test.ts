@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { PostWithRelationsSchema } from "@/features/post/schemas/post.read-model.schema";
 import type { PostWithRelations } from "@/features/post/types/post.read-model";
 import { TagType } from "@/features/tag/types/tag.type";

@@ -18,8 +18,13 @@ vi.mock("@/lib/trpc/client/trpc", () => {
           adminDetail: { prefetch: vi.fn() },
           adminIndex: { invalidate: vi.fn() },
         },
+        page: {
+          adminDetail: { prefetch: vi.fn() },
+          adminIndex: { invalidate: vi.fn() },
+        },
       }),
       post: { adminIndex: listQuery, destroy: mutation },
+      page: { adminIndex: listQuery, destroy: mutation },
       user: {
         index: listQuery,
         create: mutation,
@@ -47,6 +52,7 @@ import PostListClient from "@/app/admin/(dashboard)/post/list/components/PostLis
 import { UserPageShell } from "@/app/admin/(dashboard)/user/components/UserPageShell";
 import { LinkPageShell } from "@/app/admin/(dashboard)/link/components/LinkPageShell";
 import { CommentPageShell } from "@/app/admin/(dashboard)/comment/components/CommentPageShell";
+import PageList from "@/app/admin/(dashboard)/page/list/page";
 import Tag from "@/app/admin/(dashboard)/tag/page";
 
 beforeEach(() => {
@@ -64,6 +70,12 @@ it.each([
     Page: PostListClient,
     label: "搜索文章",
     placeholder: "请输入文章名称进行搜索",
+    field: "title",
+  },
+  {
+    Page: PageList,
+    label: "搜索页面",
+    placeholder: "搜索页面名称",
     field: "title",
   },
   {
@@ -103,13 +115,13 @@ it.each([
     expect(labelElement.getAttribute("for")).toBe(input.id);
     expect(input.getAttribute("placeholder")).toBe(placeholder);
 
-    for (const value of ["honeycomb", "new search", ""]) {
+    for (const value of ["honeycomb", "  new search  ", ""]) {
       await act(async () => {
         fireEvent.change(input, { target: { value } });
         fireEvent.click(screen.getByRole("button", { name: "查询" }));
       });
       const queryInput = requireDefined(query.mock.lastCall)[0];
-      expect(queryInput[field]).toBe(value || undefined);
+      expect(queryInput[field]).toBe(value.trim() || undefined);
       expect(screen.getByRole("textbox", { name: label })).toBe(input);
     }
   },

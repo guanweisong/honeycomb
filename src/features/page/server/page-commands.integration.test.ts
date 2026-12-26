@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
+import type { Client } from "@libsql/client/node";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { mkdtempSync, rmSync, existsSync, lstatSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
@@ -34,30 +35,29 @@ const cache = (state: "completed" | "degraded" = "completed") => ({
   invalidate: vi.fn().mockResolvedValue({ state }),
 });
 describe("atomic versioned page writes", () => {
-  let directory: string | undefined, client: Client | undefined, db: Database;
-  afterEach(() => {
-    client?.close();
-    if (directory) {
-      rmSync(directory, { recursive: true, force: true });
-      expect(existsSync(directory)).toBe(false);
-    }
-    client = undefined;
-    directory = undefined;
-  });
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-page-atomic-"));
-    expect(lstatSync(directory).isSymbolicLink()).toBe(false);
-    expect(lstatSync(directory).uid).toBe(process.getuid?.());
-    client = createClient({ url: `file:${join(directory, "page.db")}` });
-    db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: "drizzle" });
-    await client.execute("pragma foreign_keys=on");
-    await db.insert(schema.user).values({
-      id: "author",
-      level: UserLevel.ADMIN,
-      status: UserStatus.ENABLE,
+  let client: Client;
+  let db: Database;
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      const db = drizzle(client, { schema });
+      await migrate(db, { migrationsFolder: "drizzle" });
+      await client.execute("pragma foreign_keys=on");
+      await db.insert(schema.user).values({
+        id: "author",
+        level: UserLevel.ADMIN,
+        status: UserStatus.ENABLE,
+      });
     });
   });
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      await localClient.execute("pragma foreign_keys = on");
+      client = localClient;
+      db = drizzle(client, { schema });
+      await runTest();
+    }, snapshot),
+  );
   const create = () => commands.createPage(db, input, "author", cache());
   it.each(["completed", "degraded"] as const)(
     "returns minimal committed result with %s invalidation",

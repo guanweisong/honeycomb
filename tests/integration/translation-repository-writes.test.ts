@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { incrementPostViews } from "@/features/post/server/post-commands";
 import { incrementPageViews } from "@/features/page/server/page-commands";
 const invalidator = {
@@ -17,12 +19,16 @@ import {
 } from "@/features/category/server/category-commands";
 import { listCategories } from "@/features/category/server/category-queries";
 import type { Client } from "@libsql/client/node";
-import { withTestDatabase } from "@tests/helpers/local-test-database";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import {
   afterEach,
   aroundEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -53,17 +59,24 @@ describe("translation repository writes", () => {
   let client: Client;
   let db: ReturnType<typeof drizzle<typeof schema>>;
 
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await client.execute("pragma foreign_keys = on");
+      await migrate(drizzle(client), { migrationsFolder: "drizzle" });
+      await client.execute(
+        "insert into user (id, email, level, status) values ('author', 'author@example.com', 'ADMIN', 'ENABLE')",
+      );
+    });
+  });
+
   aroundEach((runTest) =>
     withTestDatabase(async (localClient) => {
       client = localClient;
       await client.execute("pragma foreign_keys = on");
-      await migrate(drizzle(client), { migrationsFolder: "drizzle" });
       db = drizzle(client, { schema });
-      await client.execute(
-        "insert into user (id, email, level, status) values ('author', 'author@example.com', 'ADMIN', 'ENABLE')",
-      );
       await runTest();
-    }),
+    }, snapshot),
   );
 
   it("writes required entity translations without changing repository DTOs", async () => {

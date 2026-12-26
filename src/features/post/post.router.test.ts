@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { createPostFixture } from "@tests/helpers/post-fixtures";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { postRouter } from "@/features/post/router";
