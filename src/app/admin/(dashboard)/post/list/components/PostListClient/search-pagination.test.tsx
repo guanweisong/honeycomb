@@ -184,9 +184,14 @@ it("keeps title search, filters and sorting together while resetting the display
   expect(container.textContent).toContain("第 1 / 4 页");
 });
 
-it.each(["completed", "degraded"])(
-  "keeps a deleted post successful after %s synchronization when refresh fails",
-  async (publicSync) => {
+it.each([
+  { publicSync: "completed", reject: true },
+  { publicSync: "degraded", reject: true },
+  { publicSync: "completed", reject: false },
+  { publicSync: "degraded", reject: false },
+])(
+  "keeps a deleted post successful after $publicSync synchronization when refresh fails (reject: $reject)",
+  async ({ publicSync, reject }) => {
     mocks.can.mockReturnValue(true);
     mocks.query.mockReturnValue({
       data: {
@@ -206,7 +211,8 @@ it.each(["completed", "degraded"])(
       refetch: mocks.refetch,
     });
     mocks.destroy.mockResolvedValue({ success: true, publicSync });
-    mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+    if (reject) mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+    else mocks.refetch.mockResolvedValue({ isSuccess: false });
     await act(async () => root.render(<PostListClient />));
     await act(async () =>
       container
@@ -224,14 +230,19 @@ it.each(["completed", "degraded"])(
       items: [{ id: "post-1", expectedVersion: 3 }],
     });
     expect(mocks.error).not.toHaveBeenCalled();
+    expect(mocks.refetch).toHaveBeenCalledOnce();
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     if (publicSync === "degraded") {
-      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-        "已保存，公开内容同步未完成，请稍后检查公开页面",
-      );
+      expect(mocks.warning.mock.calls).toEqual([
+        ["已保存，公开内容同步未完成，请稍后检查公开页面"],
+        ["已删除，列表待刷新，请勿重复删除"],
+      ]);
       expect(mocks.success).not.toHaveBeenCalled();
     } else {
       expect(mocks.success).toHaveBeenCalledExactlyOnceWith("删除成功");
-      expect(mocks.warning).not.toHaveBeenCalled();
+      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
+        "已删除，列表待刷新，请勿重复删除",
+      );
     }
   },
 );

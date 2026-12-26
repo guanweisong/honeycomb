@@ -158,6 +158,72 @@ describe("loadPostRelations", () => {
       }),
     );
   });
+  it("keeps each record's partial locales and empty translation rows separate", async () => {
+    const first = createPostFixture({ id: "post-1" });
+    const second = createPostFixture({ id: "post-2" });
+    const db = createMockDb();
+    db.query.post.findMany.mockResolvedValue([
+      {
+        ...first,
+        translations: [
+          {
+            postId: first.id,
+            locale: "en",
+            title: "English",
+            content: "",
+            excerpt: "summary",
+            galleryLocation: null,
+            quoteAuthor: null,
+            quoteContent: null,
+          },
+          {
+            postId: first.id,
+            locale: "zh",
+            title: null,
+            content: null,
+            excerpt: null,
+            galleryLocation: "地点",
+            quoteAuthor: "作者",
+            quoteContent: "引用",
+          },
+        ],
+        category: null,
+        author: null,
+        cover: null,
+        postTags: [],
+      },
+      {
+        ...second,
+        translations: [],
+        category: null,
+        author: null,
+        cover: null,
+        postTags: [],
+      },
+    ]);
+
+    const result = await loadPostRelations(asMockDatabase(db), [second, first]);
+    expect(result).toMatchObject([
+      {
+        id: second.id,
+        title: null,
+        content: null,
+        excerpt: null,
+        galleryLocation: null,
+        quoteAuthor: null,
+        quoteContent: null,
+      },
+      {
+        id: first.id,
+        title: { en: "English" },
+        content: { en: "" },
+        excerpt: { en: "summary" },
+        galleryLocation: { zh: "地点" },
+        quoteAuthor: { zh: "作者" },
+        quoteContent: { zh: "引用" },
+      },
+    ]);
+  });
 });
 
 describe("post snapshot privacy", () => {

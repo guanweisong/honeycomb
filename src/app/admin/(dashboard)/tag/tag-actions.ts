@@ -6,37 +6,15 @@ import type { TagUpdate } from "@/features/tag/types/tag.update";
 import { trpc } from "@/lib/trpc/client/trpc";
 import { useAdminRecordActions } from "@/app/admin/(dashboard)/lib/use-admin-record-actions";
 import {
-  runAdminMutation,
-  withAdminRecordId,
+  submitAdminRecordUpdate,
   type AdminListActionOptions,
-  type AdminMutationFeedback,
-  type AdminTargetMutationState,
+  type AdminRecordUpdateOptions,
 } from "@/app/admin/(dashboard)/lib/action-state";
 
-type SubmitTagUpdateOptions = AdminMutationFeedback & {
-  record?: TagRecord;
-  values: TagUpdate;
-  update: (input: TagUpdate) => Promise<unknown>;
-};
+type SubmitTagUpdateOptions = AdminRecordUpdateOptions<TagRecord, TagUpdate>;
 
-export async function submitTagUpdate({
-  record,
-  values,
-  update,
-  ...feedback
-}: SubmitTagUpdateOptions): Promise<AdminTargetMutationState> {
-  if (!record?.id) {
-    feedback.notifyError("标签不存在，无法更新");
-    return "missing-target";
-  }
-
-  return runAdminMutation({
-    ...feedback,
-    input: withAdminRecordId(record, values),
-    mutate: update,
-    successMessage: "更新成功",
-    errorMessage: "更新失败",
-  });
+export function submitTagUpdate(options: SubmitTagUpdateOptions) {
+  return submitAdminRecordUpdate(options, "标签不存在，无法更新");
 }
 
 export function useTagActions(options: AdminListActionOptions<TagRecord>) {

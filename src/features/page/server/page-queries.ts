@@ -33,25 +33,16 @@ import type {
   PageListItem,
   PageMenuOption,
 } from "@/features/page/types/page.read-model";
-import {
-  groupPageTranslations,
-  type PageTranslationRow,
-} from "@/features/page/server/page-translations";
+import type { PageTranslationRow } from "@/features/page/server/page-translations";
 
 type PageRow = typeof schema.page.$inferSelect;
 const pageRelations = {
   author: { columns: { id: true, name: true } },
   translations: true,
 } as const;
-type PageTranslations =
-  ReturnType<typeof groupPageTranslations> extends Map<string, infer Value>
-    ? Value
-    : never;
-
 /** 显式白名单投影，避免创建令牌与原始意图哈希经详情或列表泄漏。 */
 function toPageRecord(
-  page: PageRow,
-  translations: PageTranslations | undefined,
+  page: PageRow & { translations: readonly PageTranslationRow[] },
 ) {
   return {
     id: page.id,
@@ -60,8 +51,14 @@ function toPageRecord(
     views: page.views,
     createdAt: page.createdAt,
     updatedAt: page.updatedAt,
-    title: translations?.title ?? null,
-    content: translations?.content ?? null,
+    title: assembleRequiredLocalizedField(
+      page.translations,
+      (row) => row.title,
+    ),
+    content: assembleRequiredLocalizedField(
+      page.translations,
+      (row) => row.content,
+    ),
     status: parseEnumValue(
       page.status,
       Object.values(PageStatus),
@@ -83,10 +80,7 @@ async function mapRelations(
   })[],
 ): Promise<PageWithRelations[]> {
   const localizedPages = rows.map((row) => {
-    const page = toPageRecord(
-      row,
-      groupPageTranslations(row.translations).get(row.id),
-    );
+    const page = toPageRecord(row);
     return {
       page: { ...page, author: row.author ?? null },
       urls: getLocalizedImageLinks(page.content),
@@ -282,8 +276,7 @@ export async function getPage(
     }),
   );
   if (!page) return null;
-  const translations = groupPageTranslations(page.translations);
-  const localized = toPageRecord(page, translations.get(page.id));
+  const localized = toPageRecord(page);
   const urls = getLocalizedImageLinks(localized.content);
   const imagesInContent = await readMediaByUrls(
     db,

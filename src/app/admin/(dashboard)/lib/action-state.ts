@@ -48,6 +48,7 @@ interface RunAdminMutationOptions<Input, Result> extends AdminMutationFeedback {
   isSuccess?: (result: Result) => boolean;
   successMessage: string;
   errorMessage: string;
+  refreshWarningMessage?: string;
 }
 
 /** Ensures an update targets the selected record, never a submitted id. */
@@ -84,6 +85,7 @@ export async function runAdminMutation<Input, Result>({
   notifyError,
   successMessage,
   errorMessage,
+  refreshWarningMessage = "操作已完成，列表待刷新，请勿重复提交",
 }: RunAdminMutationOptions<Input, Result>): Promise<AdminMutationState> {
   let result: Result;
   try {
@@ -96,12 +98,60 @@ export async function runAdminMutation<Input, Result>({
   if (!notifyWarning || !notifyPublicSyncWarning(result, notifyWarning)) {
     notifySuccess(successMessage);
   }
+  let refreshFailed = false;
   try {
-    await refetch();
+    const refresh = await refetch();
+    // TanStack Query may resolve with isSuccess:false rather than reject.
+    refreshFailed =
+      typeof refresh === "object" &&
+      refresh !== null &&
+      "isSuccess" in refresh &&
+      refresh.isSuccess === false;
   } catch {
-    // The write has committed; a failed refresh must not invite a retry.
+    refreshFailed = true;
   }
+  // The write has committed. Local refresh and public-cache sync are independent:
+  // warn about each failed operation, but never invite a repeat write.
+  if (refreshFailed) notifyWarning?.(refreshWarningMessage);
   return "success";
+}
+
+export type AdminRecordUpdateOptions<
+  Record extends { id: string },
+  Values extends { id: string },
+> = AdminMutationFeedback & {
+  record?: Record;
+  values: Values;
+  update: (input: Values) => Promise<unknown>;
+};
+
+export async function submitAdminRecordUpdate<
+  Record extends { id: string },
+  Values extends { id: string },
+>(
+  {
+    record,
+    values,
+    update,
+    ...feedback
+  }: AdminRecordUpdateOptions<Record, Values>,
+  missingTargetMessage: string,
+  toPatch?: (record: Record, values: Values) => Values,
+): Promise<AdminTargetMutationState> {
+  if (!record?.id) {
+    feedback.notifyError(missingTargetMessage);
+    return "missing-target";
+  }
+  return runAdminMutation({
+    ...feedback,
+    input: withAdminRecordId(
+      record,
+      toPatch ? toPatch(record, values) : values,
+    ),
+    mutate: update,
+    successMessage: "更新成功",
+    errorMessage: "更新失败",
+  });
 }
 
 interface SubmitAdminBatchDeleteOptions<Selection> {

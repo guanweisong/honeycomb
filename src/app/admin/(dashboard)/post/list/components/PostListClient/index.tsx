@@ -59,6 +59,7 @@ export default function PostListClient() {
       notifyError: toast.error,
       successMessage: "删除成功",
       errorMessage: "删除失败",
+      refreshWarningMessage: "已删除，列表待刷新，请勿重复删除",
     });
   };
 

@@ -181,13 +181,16 @@ describe("category bulk deletion from the complete tree", () => {
       expect(document.querySelector('[role="alertdialog"]')).toBeNull();
       expect(mocks.error).not.toHaveBeenCalled();
       if (publicSync === "degraded") {
-        expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-          "已保存，公开内容同步未完成，请稍后检查公开页面",
-        );
+        expect(mocks.warning.mock.calls).toEqual([
+          ["已保存，公开内容同步未完成，请稍后检查公开页面"],
+          ["操作已完成，列表待刷新，请勿重复提交"],
+        ]);
         expect(mocks.success).not.toHaveBeenCalled();
       } else {
         expect(mocks.success).toHaveBeenCalledExactlyOnceWith("删除成功");
-        expect(mocks.warning).not.toHaveBeenCalled();
+        expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
+          "操作已完成，列表待刷新，请勿重复提交",
+        );
       }
     },
   );

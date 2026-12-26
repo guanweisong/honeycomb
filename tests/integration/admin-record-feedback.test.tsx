@@ -126,10 +126,15 @@ function describeFeedback<Record extends { id: string }, Create, Update>(
             expect(mocks.refetch).toHaveBeenCalledOnce();
             expect(requireDefined(actions).dialogState.open).toBe(false);
             expect(mocks.error).not.toHaveBeenCalled();
+            expect(mocks.warning.mock.calls).toEqual([
+              ...(publicSync === "degraded"
+                ? [["已保存，公开内容同步未完成，请稍后检查公开页面"]]
+                : []),
+              ...(refreshFails
+                ? [["操作已完成，列表待刷新，请勿重复提交"]]
+                : []),
+            ]);
             if (publicSync === "degraded") {
-              expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-                "已保存，公开内容同步未完成，请稍后检查公开页面",
-              );
               expect(mocks.success).not.toHaveBeenCalled();
             } else {
               expect(mocks.success).toHaveBeenCalledExactlyOnceWith(
@@ -139,7 +144,6 @@ function describeFeedback<Record extends { id: string }, Create, Update>(
                     ? "更新成功"
                     : "删除成功",
               );
-              expect(mocks.warning).not.toHaveBeenCalled();
             }
           },
         );

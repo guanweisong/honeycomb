@@ -134,15 +134,15 @@ describe("ordered post relation query", () => {
 
   it("applies category descendants and author filters", async () => {
     prepareList();
-    mockDb.all.mockResolvedValue([{ id: first }, { id: second }]);
     await listPosts(
       asMockDatabase(mockDb),
       { categoryId: first, authorId: "author" },
       "ALL",
     );
-    const params = dialect.sqlToQuery(mockDb.where.mock.calls[0]?.[0]).params;
-    expect(params).toEqual([first, second, "author"]);
-    expect(mockDb.all).toHaveBeenCalledOnce();
+    const filter = dialect.sqlToQuery(mockDb.where.mock.calls[0]?.[0]);
+    expect(filter.params).toEqual([first, "author"]);
+    expect(filter.sql).toContain("with recursive descendants");
+    expect(mockDb.all).not.toHaveBeenCalled();
   });
 
   it("returns empty when a tag has no matching IDs", async () => {

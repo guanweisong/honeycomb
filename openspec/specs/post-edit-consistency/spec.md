@@ -38,7 +38,7 @@
 
 ### Requirement: 编辑器只提交完整业务意图
 
-标签选择 MUST 进入表单 dirty 与本地草稿，MUST NOT 独立保存文章关联。编辑基线 MUST 不被脏状态下的 refetch 偷换；成功响应 MUST 只确认提交快照，保留随后编辑。未知创建尝试 MUST 固定原 payload/token 并按账户隔离，MUST NOT 自动重放未知已删除资源。
+标签选择 MUST 进入表单 dirty 与本地草稿，MUST NOT 独立保存文章关联。编辑基线 MUST 不被脏状态下的 refetch 偷换；成功响应 MUST 只确认提交快照，保留随后编辑。未知创建尝试 MUST 固定原 payload/token 并按账户隔离，MUST NOT 自动重放未知已删除资源。 tRPC 写入错误码 MUST 仅接受传输层字符串；非字符串或缺失的错误码应视为未知结果，不得清除创建令牌。
 
 #### Scenario: 保存期间继续编辑或切换账户
 

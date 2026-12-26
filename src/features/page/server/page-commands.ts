@@ -15,10 +15,8 @@ import {
 } from "@/features/page/server/page-transforms";
 import { supportedLanguages } from "@/lib/i18n/i18n";
 import { sanitizeOptionalI18nHtml } from "@/lib/security/sanitize-html";
-import {
-  groupPageTranslations,
-  toPageTranslationRows,
-} from "@/features/page/server/page-translations";
+import { toPageTranslationRows } from "@/features/page/server/page-translations";
+import { assembleRequiredLocalizedField } from "@/lib/db/translation-values";
 import { PageInsertSchema } from "@/features/page/schemas/page.insert.schema";
 import { PageUpdateSchema } from "@/features/page/schemas/page.update.schema";
 import { PageDeleteSchema } from "@/features/page/schemas/page.delete.schema";
@@ -251,8 +249,10 @@ export async function updatePage(
         .select()
         .from(schema.pageTranslation)
         .where(eq(schema.pageTranslation.pageId, id));
-      const previousContent =
-        groupPageTranslations(previousRows).get(id)?.content;
+      const previousContent = assembleRequiredLocalizedField(
+        previousRows,
+        (row) => row.content,
+      );
       const sanitizedContent =
         content === undefined ? undefined : sanitizeOptionalI18nHtml(content);
       await assertMediaReferencesExist(tx, {

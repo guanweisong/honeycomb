@@ -257,7 +257,7 @@ describe("CategoryFormDialog", () => {
   });
 
   it.each([ModalType.ADD, ModalType.EDIT])(
-    "warns once and closes after degraded %s even when refresh rejects",
+    "warns independently for degraded %s and failed refresh, then closes",
     async (type) => {
       const mutation = type === ModalType.ADD ? mocks.create : mocks.update;
       mutation.mockResolvedValue({ publicSync: "degraded" });
@@ -286,9 +286,10 @@ describe("CategoryFormDialog", () => {
           path: "category",
         }),
       );
-      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-        "已保存，公开内容同步未完成，请稍后检查公开页面",
-      );
+      expect(mocks.warning.mock.calls).toEqual([
+        ["已保存，公开内容同步未完成，请稍后检查公开页面"],
+        ["操作已完成，列表待刷新，请勿重复提交"],
+      ]);
       expect(mocks.success).not.toHaveBeenCalled();
       expect(mocks.error).not.toHaveBeenCalled();
       expect(mocks.setModalProps).toHaveBeenCalledWith({ open: false });

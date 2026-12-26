@@ -55,14 +55,27 @@ describe("唯一写入契约及边界行为", () => {
         creationToken: "11111111-1111-4111-8111-111111111111",
         categoryId: " category ",
         title: { en: null },
+        content: null,
+        excerpt: {},
+        quoteAuthor: undefined,
         coverId: null,
       }),
     ).toEqual({
       creationToken: "11111111-1111-4111-8111-111111111111",
       categoryId: "category",
       title: { en: null },
+      content: null,
+      excerpt: {},
+      quoteAuthor: undefined,
       coverId: null,
     });
+    expect(
+      PostInsertSchema.safeParse({
+        creationToken: "11111111-1111-4111-8111-111111111111",
+        categoryId: "category",
+        title: { zh: "标题", fr: "Titre" },
+      }).success,
+    ).toBe(false);
     expect(
       PostInsertSchema.safeParse({
         creationToken: "11111111-1111-4111-8111-111111111111",

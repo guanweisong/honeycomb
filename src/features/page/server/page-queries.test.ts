@@ -56,7 +56,10 @@ describe("page relation read snapshot", () => {
         id,
         status: PageStatus.PUBLISHED,
         author: null,
-        translations: [],
+        translations:
+          id === otherId
+            ? [{ pageId: id, locale: "en", title: "Partial", content: "Body" }]
+            : [],
       })),
     );
     const result = await listPages(
@@ -64,7 +67,12 @@ describe("page relation read snapshot", () => {
       { page: 3, limit: 2 },
       "PUBLISHED_ONLY",
     );
-    expect(result.list.map((page) => page.id)).toEqual([otherId, row.id]);
+    expect(
+      result.list.map(({ id, title, content }) => ({ id, title, content })),
+    ).toEqual([
+      { id: otherId, title: null, content: null },
+      { id: row.id, title: null, content: null },
+    ]);
     expect(fake.query.page.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         limit: 2,

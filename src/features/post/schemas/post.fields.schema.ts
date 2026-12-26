@@ -5,14 +5,11 @@ import { MAX_BATCH_SIZE } from "@/lib/validation/resource-limits";
 import { EnableStatus } from "@/lib/validation/enable-status";
 import { PostStatus } from "@/features/post/types/post.status";
 import { PostType } from "@/features/post/types/post.type";
+import { NullableLocalizedInputSchema } from "@/lib/i18n/i18n";
 
-const OptionalI18nSchema = z
-  .strictObject({
-    en: z.string().nullish(),
-    zh: z.string().nullish(),
-  })
-  .nullable()
-  .optional();
+const OptionalI18nSchema = NullableLocalizedInputSchema.unwrap()
+  .strict()
+  .nullish();
 
 const relationIds = z
   .array(IdSchema)

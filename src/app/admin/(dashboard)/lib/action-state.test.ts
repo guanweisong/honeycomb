@@ -142,21 +142,24 @@ describe("public sync feedback", () => {
   });
 
   it.each(["completed", "degraded"])(
-    "keeps %s committed writes successful when refresh throws or rejects",
+    "keeps %s committed writes successful and warns when refreshing fails",
     async (publicSync) => {
-      for (const refetch of [
+      for (const refetchImpl of [
         () => {
           throw new Error("refresh");
         },
         () => Promise.reject(new Error("refresh")),
+        () => Promise.resolve({ isSuccess: false }),
       ]) {
+        const refetch = vi.fn(refetchImpl);
+        const mutate = vi.fn().mockResolvedValue({ publicSync });
         const notifySuccess = vi.fn();
         const notifyWarning = vi.fn();
         const notifyError = vi.fn();
         await expect(
           runAdminMutation({
             input: undefined,
-            mutate: async () => ({ publicSync }),
+            mutate,
             refetch,
             notifySuccess,
             notifyWarning,
@@ -165,17 +168,41 @@ describe("public sync feedback", () => {
             errorMessage: "保存失败",
           }),
         ).resolves.toBe("success");
+        expect(mutate).toHaveBeenCalledOnce();
+        expect(refetch).toHaveBeenCalledOnce();
         expect(notifyError).not.toHaveBeenCalled();
+        const refreshWarning = "操作已完成，列表待刷新，请勿重复提交";
         if (publicSync === "degraded") {
-          expect(notifyWarning).toHaveBeenCalledExactlyOnceWith(
-            "已保存，公开内容同步未完成，请稍后检查公开页面",
-          );
+          expect(notifyWarning.mock.calls).toEqual([
+            ["已保存，公开内容同步未完成，请稍后检查公开页面"],
+            [refreshWarning],
+          ]);
           expect(notifySuccess).not.toHaveBeenCalled();
         } else {
           expect(notifySuccess).toHaveBeenCalledExactlyOnceWith("保存成功");
-          expect(notifyWarning).not.toHaveBeenCalled();
+          expect(notifyWarning).toHaveBeenCalledExactlyOnceWith(refreshWarning);
         }
       }
+    },
+  );
+
+  it.each([undefined, {}, { isSuccess: true }])(
+    "does not warn for successful or void refresh results (%j)",
+    async (result) => {
+      const notifyWarning = vi.fn();
+      await expect(
+        runAdminMutation({
+          input: undefined,
+          mutate: async () => ({ publicSync: "completed" }),
+          refetch: async () => result,
+          notifySuccess: vi.fn(),
+          notifyWarning,
+          notifyError: vi.fn(),
+          successMessage: "保存成功",
+          errorMessage: "保存失败",
+        }),
+      ).resolves.toBe("success");
+      expect(notifyWarning).not.toHaveBeenCalled();
     },
   );
 

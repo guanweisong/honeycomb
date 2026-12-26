@@ -70,20 +70,13 @@ const Page = () => {
         })),
       },
       mutate: destroyPage.mutateAsync,
-      refetch: async () => {
-        try {
-          const result = await refetch();
-          if (!result.isSuccess)
-            toast.warning("已删除，列表待刷新，请勿重复删除");
-        } catch {
-          toast.warning("已删除，列表待刷新，请勿重复删除");
-        }
-      },
+      refetch,
       notifySuccess: toast.success,
       notifyWarning: toast.warning,
       notifyError: toast.error,
       successMessage: "删除成功",
       errorMessage: "删除失败",
+      refreshWarningMessage: "已删除，列表待刷新，请勿重复删除",
     });
   };
 

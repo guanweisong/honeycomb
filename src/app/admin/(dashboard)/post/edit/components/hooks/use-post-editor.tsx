@@ -17,7 +17,10 @@ import { PostUpdateSchema } from "@/features/post/schemas/post.update.schema";
 import type { PostInsert } from "@/features/post/types/post.insert";
 import { adminDetailQueryOptions } from "@/app/admin/(dashboard)/config/query-options";
 import { trpc } from "@/lib/trpc/client/trpc";
-import { isDeterminateRejectionCode } from "@/lib/trpc/client/mutation-error";
+import {
+  isDeterminateRejectionCode,
+  readTrpcErrorCode,
+} from "@/lib/trpc/client/mutation-error";
 import type { PostDetailResult as PostDetailEntity } from "@/features/post/types/post.read-model";
 import { PostStatus } from "@/features/post/types/post.status";
 import { PostType } from "@/features/post/types/post.type";
@@ -411,19 +414,11 @@ export function usePostEditor(id: string | null) {
       return saved;
     } catch (error) {
       if (recordGeneration.current !== submittedGeneration) return false;
-      const code =
-        typeof error === "object" &&
-        error !== null &&
-        "data" in error &&
-        typeof error.data === "object" &&
-        error.data !== null &&
-        "code" in error.data
-          ? error.data.code
-          : undefined;
+      const code = readTrpcErrorCode(error);
       if (code === "CONFLICT") {
         setSaveProblem("conflict");
         toast.error("服务器已有更新，本地内容已保留，请核对最新版本");
-      } else if (isDeterminateRejectionCode(String(code))) {
+      } else if (isDeterminateRejectionCode(code)) {
         if (submittedAttempt && user) {
           clearPostCreationAttempt(user.id, submittedAttempt.creationToken);
           setCreationAttempt(null);

@@ -136,6 +136,96 @@ describe("post list SQL with isolated real SQLite", () => {
     ).toEqual({ list: [], total: 0 });
   });
 
+  it("keeps category-descendant query bindings bounded for both public and admin pages", async () => {
+    await insertPost("post-a");
+    const input = { categoryId: "root", limit: 1 };
+    queries.length = 0;
+    expect((await listPublicPosts(db, input)).total).toBe(1);
+    const before = queries.filter(({ sql }) => !/pragma table_info/i.test(sql));
+    expect(before).toHaveLength(2);
+    expect(
+      before.every(({ sql }) => sql.includes("with recursive descendants")),
+    ).toBe(true);
+
+    await db
+      .insert(schema.category)
+      .values({ id: "grand", path: "grand", parent: "child" });
+    for (let offset = 0; offset < 600; offset += 100) {
+      await db.insert(schema.category).values(
+        Array.from({ length: 100 }, (_, index) => {
+          const id = `category-${offset + index}`;
+          return { id, path: id, parent: "grand" };
+        }),
+      );
+    }
+    await insertPost("post-b", { categoryId: "category-599" });
+    await insertPost("private", {
+      categoryId: "category-599",
+      status: PostStatus.DRAFT,
+    });
+    await insertPost("outside", { categoryId: "outside" });
+
+    queries.length = 0;
+    const first = await listPublicPosts(db, input);
+    expect(first.list.map(({ id }) => id)).toEqual(["post-a"]);
+    expect(first.total).toBe(2);
+    const after = queries.filter(({ sql }) => !/pragma table_info/i.test(sql));
+    expect(after).toHaveLength(2);
+    expect(after.map(({ params }) => params.length).sort()).toEqual(
+      before.map(({ params }) => params.length).sort(),
+    );
+    expect(
+      after.every(
+        ({ params }) =>
+          params.filter((parameter) => parameter === "root").length === 1,
+      ),
+    ).toBe(true);
+    expect(
+      (await listPublicPosts(db, { ...input, page: 2 })).list.map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["post-b"]);
+
+    queries.length = 0;
+    const admin = await listPosts(db, { ...input, limit: 10 }, "ALL");
+    expect(admin.total).toBe(3);
+    expect(admin.list.map(({ id }) => id)).toEqual([
+      "post-a",
+      "post-b",
+      "private",
+    ]);
+    expect(queries).toHaveLength(2);
+    expect(
+      queries.every(
+        ({ sql, params }) =>
+          sql.includes("with recursive descendants") &&
+          params.filter((parameter) => parameter === "root").length === 1 &&
+          !params.includes("category-599"),
+      ),
+    ).toBe(true);
+  });
+
+  it("retains category-cycle termination and missing-category semantics", async () => {
+    await client.execute(
+      "update category set parent = 'child' where id = 'root'",
+    );
+    await insertPost("root-post", { categoryId: "root" });
+    await insertPost("child-post", { categoryId: "child" });
+    await insertPost("unrelated", { categoryId: "outside" });
+    for (const categoryId of ["root", "child"]) {
+      const result = await listPublicPosts(db, { categoryId, limit: 20 });
+      expect(result.list.map(({ id }) => id)).toEqual([
+        "child-post",
+        "root-post",
+      ]);
+      expect(result.total).toBe(2);
+    }
+    expect(await listPublicPosts(db, { categoryId: "missing" })).toEqual({
+      list: [],
+      total: 0,
+    });
+  });
+
   it("filters bilingual title and body inside ID selection while hydrating only table fields", async () => {
     await insertPost("match");
     await insertPost("other");

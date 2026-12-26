@@ -2,7 +2,6 @@ import type { PostFields } from "@/features/post/types/post.insert";
 import type { NullableLocalizedInput } from "@/lib/i18n/i18n";
 import { supportedLanguages } from "@/lib/i18n/i18n";
 import {
-  assembleLocalizedField,
   hasTranslationValues,
   patchLocalizedValue,
 } from "@/lib/db/translation-values";
@@ -93,24 +92,4 @@ export function patchPostTranslationRows(
       ? [{ postId, locale, ...fields }]
       : [];
   });
-}
-
-export function groupPostTranslations(rows: readonly PostTranslationRow[]) {
-  const grouped = Map.groupBy(rows, (row) => row.postId);
-  return new Map(
-    [...grouped].map(([id, values]) => [
-      id,
-      {
-        title: assembleLocalizedField(values, (row) => row.title),
-        content: assembleLocalizedField(values, (row) => row.content),
-        excerpt: assembleLocalizedField(values, (row) => row.excerpt),
-        galleryLocation: assembleLocalizedField(
-          values,
-          (row) => row.galleryLocation,
-        ),
-        quoteAuthor: assembleLocalizedField(values, (row) => row.quoteAuthor),
-        quoteContent: assembleLocalizedField(values, (row) => row.quoteContent),
-      },
-    ]),
-  );
 }

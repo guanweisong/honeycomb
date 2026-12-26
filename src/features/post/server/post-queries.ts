@@ -44,25 +44,7 @@ import type {
   PublicPostListResult,
 } from "@/features/post/types/post.read-model";
 
-async function getPostCategoryIds(db: Database, categoryId: string) {
-  const subCategories = await observeDbOperation(
-    "post.service.category-tree",
-    "select",
-    () =>
-      db.all<{ id: string }>(sql`with recursive descendants(id) as (
-        select ${categoryId}
-        union
-        select c.id from category c join descendants d on c.parent = d.id
-      ) select id from descendants`),
-  );
-  return subCategories.map((category) => category.id);
-}
-
-async function buildPostListWhere(
-  db: Database,
-  input: PostListInput,
-  visibility: PostVisibility,
-) {
+function buildPostListWhere(input: PostListInput, visibility: PostVisibility) {
   const { title, content, categoryId, tagId, authorId, status, type } = input;
   let where = buildDrizzleWhere(schema.post, { status, type }, [
     "status",
@@ -90,8 +72,14 @@ async function buildPostListWhere(
     where = and(where, published);
   }
   if (categoryId) {
-    const ids = await getPostCategoryIds(db, categoryId);
-    const clause = inArray(schema.post.categoryId, ids);
+    const clause = inArray(
+      schema.post.categoryId,
+      sql`(with recursive descendants(id) as (
+        select ${categoryId}
+        union
+        select c.id from category c join descendants d on c.parent = d.id
+      ) select id from descendants)`,
+    );
     where = and(where, clause);
   }
   if (tagId) {
@@ -120,18 +108,17 @@ async function countPostIds(db: Database, where: SQL | undefined) {
   return Number(rows[0]?.count) || 0;
 }
 
-async function numberedPostSelection(
-  db: Database,
+function numberedPostSelection(
   input: PostListInput,
   visibility: PostVisibility,
-): Promise<PostListSelection> {
+): PostListSelection {
   const {
     page = repositoryPaginationDefaults.page,
     limit = repositoryPaginationDefaults.limit,
     sortField,
     sortOrder,
   } = input;
-  const where = await buildPostListWhere(db, input, visibility);
+  const where = buildPostListWhere(input, visibility);
   const order = buildDrizzleOrderBy(
     schema.post,
     sortField,
@@ -153,7 +140,7 @@ async function listPublicPostFeed(
 ): Promise<PublicPostListResult> {
   const { limit = repositoryPaginationDefaults.limit } = input;
   const { id, createdAt } = schema.post;
-  const where = await buildPostListWhere(db, input, "PUBLISHED_ONLY");
+  const where = buildPostListWhere(input, "PUBLISHED_ONLY");
   let after: SQL | undefined;
   if (cursor) {
     after =
@@ -192,7 +179,7 @@ export async function listPosts(
   input: PostListInput,
   visibility: PostVisibility,
 ): Promise<AdminPostListResult> {
-  const selection = await numberedPostSelection(db, input, visibility);
+  const selection = numberedPostSelection(input, visibility);
   const [list, total] = await Promise.all([
     loadAdminPostListItems(db, selection),
     countPostIds(db, selection.where),
@@ -206,7 +193,7 @@ export async function listPublicPosts(
   cursor?: PublicPostCursor | null,
 ): Promise<PublicPostListResult> {
   if (cursor !== undefined) return listPublicPostFeed(db, input, cursor);
-  const selection = await numberedPostSelection(db, input, "PUBLISHED_ONLY");
+  const selection = numberedPostSelection(input, "PUBLISHED_ONLY");
   const [rows, total] = await Promise.all([
     readPublicPostListRows(db, selection),
     countPostIds(db, selection.where),

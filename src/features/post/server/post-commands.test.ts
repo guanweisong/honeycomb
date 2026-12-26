@@ -205,16 +205,20 @@ describe("atomic post writes", () => {
         id: created.id,
         expectedVersion: 0,
         title: { en: "changed" },
-        movieDirectorIds: ["507f1f77bcf86cd799439022"],
+        movieDirectorIds: [
+          "507f1f77bcf86cd799439021",
+          "507f1f77bcf86cd799439021",
+        ],
       },
       actorId,
       cache(),
     );
+    expect(await db.select().from(schema.postTag)).toHaveLength(2);
     expect(await getPost(db, created.id, "ALL")).toMatchObject({
       version: 1,
       title: { en: "changed", zh: "原文" },
       movieActors: [{ id: "507f1f77bcf86cd799439021" }],
-      movieDirectors: [{ id: "507f1f77bcf86cd799439022" }],
+      movieDirectors: [{ id: "507f1f77bcf86cd799439021" }],
     });
     await updatePost(
       db,
@@ -226,7 +230,7 @@ describe("atomic post writes", () => {
       version: 2,
       title: null,
       movieActors: [],
-      movieDirectors: [{ id: "507f1f77bcf86cd799439022" }],
+      movieDirectors: [{ id: "507f1f77bcf86cd799439021" }],
     });
   });
   it("batches all tag roles within the SQL binding budget and rolls back a later failed chunk", async () => {

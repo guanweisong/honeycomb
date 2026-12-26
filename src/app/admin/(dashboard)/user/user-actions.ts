@@ -6,52 +6,23 @@ import type { UserRecord as UserEntity } from "@/features/user/types/user.record
 import { useAdminRecordActions } from "@/app/admin/(dashboard)/lib/use-admin-record-actions";
 import { trpc } from "@/lib/trpc/client/trpc";
 import {
-  runAdminMutation,
-  withAdminRecordId,
+  submitAdminRecordUpdate,
   type AdminDialogState,
   type AdminListActionOptions,
-  type AdminMutationFeedback,
-  type AdminTargetMutationState,
+  type AdminRecordUpdateOptions,
 } from "@/app/admin/(dashboard)/lib/action-state";
 
 export type UserDialogState = AdminDialogState<UserEntity>;
 
-type SubmitUserUpdateOptions = AdminMutationFeedback & {
-  record?: UserEntity;
-  values: UserUpdate;
-  update: (input: UserUpdate) => Promise<unknown>;
-};
+type SubmitUserUpdateOptions = AdminRecordUpdateOptions<UserEntity, UserUpdate>;
 
-export async function submitUserUpdate({
-  record,
-  values,
-  update,
-  refetch,
-  notifySuccess,
-  notifyWarning,
-  notifyError,
-}: SubmitUserUpdateOptions): Promise<AdminTargetMutationState> {
-  if (!record?.id) {
-    notifyError("缺少用户ID");
-    return "missing-target";
-  }
-
-  const { name, ...remainingValues } = values;
-  // The form resolver trims names; legacy stored display names may not be trimmed.
-  const patch =
-    name === undefined || name.trim() === record.name?.trim()
+export function submitUserUpdate(options: SubmitUserUpdateOptions) {
+  return submitAdminRecordUpdate(options, "缺少用户ID", (record, values) => {
+    const { name, ...remainingValues } = values;
+    // The form resolver trims names; legacy stored display names may not be trimmed.
+    return name === undefined || name.trim() === record.name?.trim()
       ? remainingValues
       : values;
-
-  return runAdminMutation({
-    input: withAdminRecordId(record, patch),
-    mutate: update,
-    refetch,
-    notifySuccess,
-    notifyWarning,
-    notifyError,
-    successMessage: "更新成功",
-    errorMessage: "更新失败",
   });
 }
 

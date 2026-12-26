@@ -67,7 +67,7 @@ async function patchRelations(
     ),
   );
   const rows = roles.flatMap(({ type, ids }) =>
-    [...new Set(ids)].map((tagId) => ({ postId: id, tagId, type })),
+    ids.map((tagId) => ({ postId: id, tagId, type })),
   );
   for (let offset = 0; offset < rows.length; offset += postTagInsertChunkSize) {
     await tx
