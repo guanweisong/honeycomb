@@ -90,15 +90,21 @@ describe("instrumentation register", () => {
     expect(() => register()).not.toThrow();
   });
 
-  it("allows a valid production environment in either Node or Worker runtime", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("NEXT_RUNTIME", "edge");
-    for (const [key, value] of Object.entries(productionCoreEnv)) {
-      vi.stubEnv(key, value);
-    }
+  it.each(["nodejs", "edge"])(
+    "allows a valid production environment in %s runtime",
+    async (runtime) => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("NEXT_RUNTIME", runtime);
+      vi.stubEnv("NEXT_PHASE", "");
+      vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
+      vi.stubEnv("SENTRY_DSN", "");
+      for (const [key, value] of Object.entries(productionCoreEnv)) {
+        vi.stubEnv(key, value);
+      }
 
-    expect(() => register()).not.toThrow();
-  });
+      await register();
+    },
+  );
 
   it("does not block development startup on production-only validation", () => {
     vi.stubEnv("NODE_ENV", "development");

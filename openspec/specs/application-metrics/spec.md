@@ -5,7 +5,7 @@
 定义 API、数据库、缓存和外部服务的低基数指标契约，包括稳定命名、标签限制、耗时统计与故障隔离，使生产运行状态能够被安全观察且不会泄露敏感数据。
 ## Requirements
 ### Requirement: API 指标记录请求结果和耗时
-系统 SHALL 为每个 tRPC procedure 记录请求总数、耗时和错误数，并仅使用 procedure、method 和 outcome 等低基数标签。
+系统 SHALL 为启用请求观测的 tRPC procedure 记录请求总数、耗时和错误数，并仅使用 procedure、method 和 outcome 等低基数标签。内部公开缓存填充 caller MAY 显式关闭请求观测，但 MUST 保留权限校验、业务错误分类和传输错误规范化。
 #### Scenario: Procedure 返回权限错误
 - **WHEN** capability 检查拒绝一个 tRPC 请求
 - **THEN** API 指标记录对应 procedure、FORBIDDEN outcome 和请求耗时

@@ -83,12 +83,6 @@ describe("component ownership", () => {
   it.each([
     "src/app/(blog)/components",
     "src/app/admin/(dashboard)/components",
-    "src/app/admin/(dashboard)/components/AdminLayout",
-    "src/app/admin/(dashboard)/components/AdminNavigation",
-    "src/app/admin/(dashboard)/components/CategoryFormDialog",
-    "src/app/admin/(dashboard)/components/EditorMediaProvider",
-    "src/app/admin/(dashboard)/components/MediaPageShell",
-    "src/app/admin/(dashboard)/components/PhotoPicker",
     "src/app/admin/(dashboard)/account/security/components",
     "src/app/admin/(dashboard)/comment/components",
     "src/app/admin/(dashboard)/dashboard/components",
@@ -114,6 +108,22 @@ describe("component ownership", () => {
       "src/app",
     );
     expect(filesInDirectory(directory).filter(isAppRouterPage)).toEqual([]);
+  });
+
+  it("keeps shared admin component directories present", () => {
+    for (const name of [
+      "AdminLayout",
+      "AdminNavigation",
+      "CategoryFormDialog",
+      "EditorMediaProvider",
+      "MediaPageShell",
+      "PhotoPicker",
+    ]) {
+      expect(
+        existsSync(`src/app/admin/(dashboard)/components/${name}`),
+        name,
+      ).toBe(true);
+    }
   });
 
   it("shares the standard EmptyState across public and admin consumers without a client boundary", async () => {

@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as repository from "@/features/user/account-security/server/login-history.repository";
 import {
   createAppAuthRequestHandler,
   createAuthRequestAuditHandler,
@@ -357,6 +358,50 @@ describe("authentication failure audit boundaries", () => {
     expect(await handler(request)).toBe(response);
     expect(findUserIdByIdentifier).not.toHaveBeenCalled();
     expect(recordHistory).not.toHaveBeenCalled();
+  });
+
+  it("limits genuine failed login audit writes per instance and resets the minute budget", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(60_000);
+    const record = vi
+      .spyOn(repository, "recordLoginHistory")
+      .mockResolvedValue(undefined);
+    const find = vi
+      .spyOn(repository, "findUserIdByIdentifier")
+      .mockResolvedValue(null);
+    let code = "VALIDATION_ERROR";
+    const handler = createAppAuthRequestHandler(
+      { api: { getSession: async () => null } },
+      async () => Response.json({ code }, { status: 401 }),
+    );
+    const signIn = () =>
+      handler(
+        new Request("https://example.test/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "fixture@example.test",
+            password: "fixture",
+          }),
+        }),
+      );
+    try {
+      expect((await signIn()).status).toBe(401);
+      expect(record).not.toHaveBeenCalled();
+      code = "INVALID_EMAIL_OR_PASSWORD";
+      for (let attempt = 0; attempt < 61; attempt++) {
+        expect((await signIn()).status).toBe(401);
+      }
+      expect(record).toHaveBeenCalledTimes(60);
+      expect(find).toHaveBeenCalledTimes(60);
+      now.mockReturnValue(120_000);
+      expect((await signIn()).status).toBe(401);
+      expect(record).toHaveBeenCalledTimes(61);
+      expect(find).toHaveBeenCalledTimes(61);
+    } finally {
+      now.mockRestore();
+      record.mockRestore();
+      find.mockRestore();
+    }
   });
 
   it("replaces the internal Better Auth IP header with the ingress-selected value", async () => {

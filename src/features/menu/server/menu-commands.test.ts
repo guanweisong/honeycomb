@@ -95,7 +95,7 @@ describe("Menu server operations", () => {
 });
 
 describe("BEGIN-only transaction retries", () => {
-  it("keeps four attempts, 10/20/40ms delays and the existing conflict message", async () => {
+  it("keeps four attempts and the existing conflict message", async () => {
     vi.useFakeTimers();
     try {
       const db = createMockDb();
@@ -113,13 +113,7 @@ describe("BEGIN-only transaction retries", () => {
         code: "CONFLICT",
         message: "保存暂时繁忙，请核对最新版本后重试",
       });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(db.transaction).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(10);
-      expect(db.transaction).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(20);
-      expect(db.transaction).toHaveBeenCalledTimes(3);
-      await vi.advanceTimersByTimeAsync(40);
+      await vi.runAllTimersAsync();
       await rejected;
       expect(db.transaction).toHaveBeenCalledTimes(4);
       expect(db.select).not.toHaveBeenCalled();

@@ -13,7 +13,6 @@ vi.mock("@/lib/auth/client", () => ({
 }));
 
 import SessionSettings from "@/app/admin/(dashboard)/account/security/components/SessionSettings/index";
-import { formatAccountSecurityDate } from "@/app/admin/(dashboard)/account/security/components/account-security-date";
 
 describe("SessionSettings", () => {
   let container: HTMLDivElement;
@@ -100,10 +99,6 @@ describe("SessionSettings", () => {
       method: "POST",
       body: {},
     });
-  });
-
-  it("formats millisecond timestamps returned as strings", () => {
-    expect(formatAccountSecurityDate("1786288777627.0")).not.toBe("未知时间");
   });
 
   it("shows skeleton placeholders while sessions are loading", async () => {

@@ -1,4 +1,5 @@
 import React from "react";
+import { requireDefined } from "@tests/helpers/require-defined";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +16,8 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   setModalProps: vi.fn(),
   formSubmit: undefined as
-    ((values: Record<string, unknown>) => Promise<void>) | undefined,
+    | ((values: Record<string, unknown>) => Promise<void>)
+    | undefined,
   categoryQuery: {
     data: { list: [] } as { list: CategoryListItem[] } | undefined,
     refetch: vi.fn().mockResolvedValue(undefined),
@@ -110,13 +112,17 @@ describe("CategoryFormDialog", () => {
       render(modalProps);
       let saving: Promise<void> | undefined;
       await act(async () => {
-        saving = mocks.formSubmit?.({
+        saving = requireDefined(mocks.formSubmit)({
           title: { zh: "旧分类", en: "Old" },
           description: { zh: "描述", en: "Description" },
           path: "old",
           status: EnableStatus.ENABLE,
         });
       });
+      expect(mocks.create).toHaveBeenCalledOnce();
+      if (phase === "refresh")
+        expect(mocks.categoryQuery.refetch).toHaveBeenCalledOnce();
+      else expect(mocks.categoryQuery.refetch).not.toHaveBeenCalled();
       if (change === "unmount") act(() => root.render(null));
       else if (change === "switch")
         act(() =>
@@ -160,8 +166,8 @@ describe("CategoryFormDialog", () => {
         );
       }
       await act(async () => {
-        finish?.();
-        await saving;
+        requireDefined(finish)();
+        await requireDefined(saving);
       });
       expect(mocks.setModalProps).not.toHaveBeenCalled();
     },

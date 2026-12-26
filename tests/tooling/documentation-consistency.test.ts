@@ -74,9 +74,17 @@ describe("repository documentation consistency", () => {
       "test:e2e:regression",
     ];
 
+    const referencedScripts = new Set(
+      Array.from(
+        readme.matchAll(/(?:^|`)bun run ([\w:-]+)(?=\s|`|$)/gm),
+        (match) => match[1] ?? "",
+      ),
+    );
+    for (const script of referencedScripts) {
+      expect(Object.hasOwn(packageJson.scripts, script), script).toBe(true);
+    }
     for (const script of documentedScripts) {
-      expect(packageJson.scripts[script], script).toBeTypeOf("string");
-      expect(readme).toContain(`bun run ${script}`);
+      expect(referencedScripts).toContain(script);
     }
   });
 

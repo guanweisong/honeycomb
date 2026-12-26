@@ -14,17 +14,31 @@ describe("error boundary reporting", () => {
     async (Boundary) => {
       const container = document.createElement("div");
       const root = createRoot(container);
-      const error = new Error("synthetic boundary error");
+      sentry.captureException.mockClear();
+      const error = new Error("synthetic private boundary error sentinel");
       const retry = vi.fn();
       await act(async () =>
         root.render(<Boundary error={error} retry={retry} />),
       );
-      expect(sentry.captureException).toHaveBeenCalledWith(error);
+      expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith(error);
+      expect(container.textContent).not.toContain(error.message);
+      const button = container.querySelector("button");
+      expect(button?.textContent).toMatch(/重试|Try again/);
+      await act(async () => button?.click());
+      expect(retry).toHaveBeenCalledTimes(1);
       sentry.captureException.mockClear();
       await act(async () =>
         root.render(<Boundary error={error} retry={retry} />),
       );
       expect(sentry.captureException).not.toHaveBeenCalled();
+      const changedError = new Error("second synthetic private error sentinel");
+      await act(async () =>
+        root.render(<Boundary error={changedError} retry={retry} />),
+      );
+      expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith(
+        changedError,
+      );
+      expect(container.textContent).not.toContain(changedError.message);
       await act(async () => root.unmount());
     },
   );

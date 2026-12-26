@@ -100,6 +100,29 @@ describe("Better Auth credential boundary", () => {
     vi.resetModules();
   });
 
+  it("rejects unlinking the last login account and preserves its credentials", async () => {
+    await withAuthFixture(async ({ db, request, cookie }) => {
+      const readAccounts = () =>
+        db
+          .select()
+          .from(schema.account)
+          .where(eq(schema.account.userId, "fixture-user"));
+      const before = await readAccounts();
+      expect(before).toHaveLength(1);
+      expect(before[0]?.id).toBe("fixture-credentials");
+      const response = await request(
+        "/unlink-account",
+        { accountId: "fixture-credentials" },
+        cookie,
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        code: "FAILED_TO_UNLINK_LAST_ACCOUNT",
+      });
+      expect(await readAccounts()).toEqual(before);
+    });
+  });
+
   it("revokes existing cookies when the administrator disables a user", async () => {
     await withAuthFixture(async ({ db, request, cookie }) => {
       const users = createUserRepository(db);

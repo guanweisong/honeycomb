@@ -1,3 +1,4 @@
+import { requireDefined } from "@tests/helpers/require-defined";
 import React, { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
@@ -117,7 +118,9 @@ vi.mock("@/components/ui/command", () => ({
     React.createElement("div", null, children),
 }));
 
-import MultiTag, { type MultiTagProps } from "@/app/admin/(dashboard)/post/edit/components/MultiTag/index";
+import MultiTag, {
+  type MultiTagProps,
+} from "@/app/admin/(dashboard)/post/edit/components/MultiTag/index";
 
 describe("MultiTag", () => {
   let container: HTMLDivElement;
@@ -290,7 +293,8 @@ describe("MultiTag", () => {
       const onChange = vi.fn();
       await renderMultiTag({ postId: "a", onChange });
       await setSearch("New");
-      await act(async () => findButton("新建")?.click());
+      await act(async () => requireDefined(findButton("新建")).click());
+      expect(resolve).toBeDefined();
       if (mode === "unmount") await act(async () => root.render(<div />));
       else if (mode === "account" || mode === "account-return") {
         accountId = "account-b";
@@ -306,7 +310,10 @@ describe("MultiTag", () => {
         if (mode === "return") await renderMultiTag({ postId: "a", onChange });
       }
       await act(async () =>
-        resolve?.({ id: "created", name: { en: "New", zh: "New" } }),
+        requireDefined(resolve)({
+          id: "created",
+          name: { en: "New", zh: "New" },
+        }),
       );
       expect(onChange).not.toHaveBeenCalled();
     },
