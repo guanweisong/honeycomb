@@ -1,14 +1,13 @@
 import { ColumnDef } from "@tanstack/react-table";
 import MultiLangText from "@/components/MultiLangText";
 import type { AdminPostListItem } from "@/features/post/types/post.read-model";
-import {
-  postStatusOptions,
-  postTypeOptions,
-} from "@/app/admin/(dashboard)/post/options";
+import { postTypeOptions } from "@/app/admin/(dashboard)/post/options";
 import { StatusBadge } from "@/components/StatusBadge";
-import { getStatusBadgeTone } from "@/components/StatusBadge/status-tone";
 import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
-import { publicationStatusToneMap } from "@/app/admin/(dashboard)/lib/publication-status-tone";
+import {
+  getPublicationStatusPresentation,
+  publicationStatusOptions,
+} from "@/app/admin/(dashboard)/lib/publication-status";
 
 /**
  * 文章列表的表格列定义。
@@ -86,20 +85,16 @@ export const postListTableColumns: ColumnDef<AdminPostListItem>[] = [
     accessorKey: "status",
     header: "状态",
     meta: {
-      filterOptions: postStatusOptions,
+      filterOptions: publicationStatusOptions,
     },
     cell: ({ row }) => {
       /**
        * 渲染文章状态的单元格。
        * 将文章状态值映射为对应的中文标签，并根据状态显示不同样式的徽章。
        */
-      const status = row.original.status;
-      const label =
-        postStatusOptions.find((opt) => opt.value === status)?.label ?? status;
       return (
         <StatusBadge
-          tone={getStatusBadgeTone(status, publicationStatusToneMap)}
-          label={label}
+          {...getPublicationStatusPresentation(row.original.status)}
         />
       );
     },

@@ -5,10 +5,10 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ changePassword: vi.fn() }));
 
 vi.mock("@/lib/auth/client", () => ({
-  authClient: { $fetch: mocks.fetch },
+  authClient: { changePassword: mocks.changePassword },
 }));
 
 import PasswordSettings from "@/app/admin/(dashboard)/account/security/components/PasswordSettings/index";
@@ -21,7 +21,7 @@ describe("PasswordSettings", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    mocks.fetch.mockResolvedValue({ data: {}, error: null });
+    mocks.changePassword.mockResolvedValue({ data: {}, error: null });
   });
 
   afterEach(async () => {
@@ -73,14 +73,14 @@ describe("PasswordSettings", () => {
         ?.click();
     });
 
-    expect(mocks.fetch).toHaveBeenCalledWith("/change-password", {
-      method: "POST",
-      body: {
+    expect(mocks.changePassword).toHaveBeenCalledExactlyOnceWith(
+      {
         currentPassword: "old-password",
         newPassword: "new-password",
         revokeOtherSessions: true,
       },
-    });
+      { disableSignal: true },
+    );
   });
 
   it("requires passwords to be at least 6 characters", async () => {

@@ -213,7 +213,9 @@ describe("creation-result cache ownership with a real delayed tRPC transport", (
             item.textContent ===
             (kind === "post" ? "核对上次结果" : "核对上次结果并打开"),
         );
-        expect(button).toBeDefined();
+        expect(
+          button?.closest('[role="status"]')?.getAttribute("data-slot"),
+        ).toBe("alert");
         await act(async () => button?.click());
         expect(requests).toBe(2);
       }

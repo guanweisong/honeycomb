@@ -148,21 +148,21 @@ describe("Comment Router", () => {
       mockDb.values.mockReturnValueOnce(mockDb);
       mockDb.returning.mockResolvedValueOnce([newComment]);
 
-      // 模拟获取已创建评论及关联数据的第二次查询。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockResolvedValueOnce([
-        { ...newComment, post: { id: TEST_IDS.ID_1 }, page: null },
-      ]);
-
-      // Comment translations are read after the initial notification row.
-      mockDb.where.mockResolvedValueOnce([
-        { locale: MultiLangEnum.En, title: "Post" },
-        { locale: MultiLangEnum.Zh, title: "文章" },
-      ] satisfies Pick<
-        typeof schema.postTranslation.$inferSelect,
-        "locale" | "title"
-      >[]);
+      // 通知查询一次读取评论及其关联标题，不读取文章正文。
+      mockDb.query.comment.findFirst.mockResolvedValueOnce({
+        ...newComment,
+        post: {
+          id: TEST_IDS.ID_1,
+          translations: [
+            { locale: MultiLangEnum.En, title: "Post" },
+            { locale: MultiLangEnum.Zh, title: "文章" },
+          ] satisfies Pick<
+            typeof schema.postTranslation.$inferSelect,
+            "locale" | "title"
+          >[],
+        },
+        page: null,
+      });
       const translations = [
         {
           settingId: TEST_IDS.ID_2,

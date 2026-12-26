@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { IdSchema } from "@/lib/validation/id.schema";
 import { MAX_BATCH_SIZE } from "@/lib/validation/resource-limits";
-import { PageVersionSchema } from "@/features/page/schemas/page.fields.schema";
+import { VersionSchema } from "@/lib/validation/version.schema";
 
 export const PageDeleteSchema = z.strictObject({
   items: z
-    .array(z.strictObject({ id: IdSchema, expectedVersion: PageVersionSchema }))
+    .array(z.strictObject({ id: IdSchema, expectedVersion: VersionSchema }))
     .min(1)
     .max(MAX_BATCH_SIZE)
     .refine(

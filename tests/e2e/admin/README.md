@@ -39,8 +39,9 @@ This is render coverage, not CRUD, production data, real CAPTCHA challenges,
 email delivery, external OAuth, Passkey registration, or storage integration
 coverage. Login UI rendering and real password API sign-in are covered, not
 an interactive CAPTCHA/login submission flow. Media assertions require the seeded cover; links may legitimately be empty.
-Narrow/short login viewports, reduced-motion behavior, and a narrow media picker
-with keyboard selection and cancellation have explicit regressions. Modal dialogs and every post type/locale are not separate
+Narrow/short login viewports, reduced-motion behavior, a narrow media picker
+with keyboard selection and cancellation, and physical fixed selection/action
+column geometry during horizontal scrolling have explicit regressions. Modal dialogs and every post type/locale are not separate
 routes and are not exhaustively exercised here.
 
 ## Local draft recovery regression

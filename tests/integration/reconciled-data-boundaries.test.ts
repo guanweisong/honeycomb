@@ -24,6 +24,7 @@ import { listTags } from "@/features/tag/server/tag-queries";
 import { updateTag } from "@/features/tag/server/tag-commands";
 import { listPublicPosts } from "@/features/post/server/post-queries";
 import { PostStatus } from "@/features/post/types/post.status";
+import { CommentStatus } from "@/features/comment/types/comment.status";
 import { PostType } from "@/features/post/types/post.type";
 import { PageStatus } from "@/features/page/types/page.status";
 import { MenuType } from "@/features/menu/types/menu.type";
@@ -325,7 +326,16 @@ describe("reconciled data boundaries", () => {
       expect(comments.get("comment-custom")).toMatchObject({
         custom: { title: { zh: "文章" } },
       });
+      expect(result.total).toBe(3);
       expectNoUnusedTranslationColumns(1);
+    });
+
+    it("retains comment totals for empty pages and empty filtered results", async () => {
+      const repo = createCommentQueryRepository(db);
+      const emptyPage = await repo.list({ page: 2, limit: 5 });
+      expect(emptyPage).toEqual({ list: [], total: 3 });
+      const noMatch = await repo.list({ status: [CommentStatus.BAN] });
+      expect(noMatch).toEqual({ list: [], total: 0 });
     });
 
     it.each(["post", "page"] as const)(
@@ -335,11 +345,57 @@ describe("reconciled data boundaries", () => {
         const result = await createCommentNotificationRepository(db).getComment(
           `comment-${target}`,
         );
-        expect(result?.[target]?.title).toEqual(
-          target === "post" ? { zh: "文章" } : { en: "Page en", zh: "Page zh" },
-        );
+        expect(result).toMatchObject({
+          id: `comment-${target}`,
+          [target === "post" ? "page" : "post"]: null,
+          customId: null,
+        });
+        expect(result?.[target]).toEqual({
+          id: target,
+          title:
+            target === "post"
+              ? { zh: "文章" }
+              : { en: "Page en", zh: "Page zh" },
+        });
         expectNoUnusedTranslationColumns(1);
+        expect(queries).toHaveLength(1);
       },
     );
+
+    it("preserves absent notification titles without inventing a value", async () => {
+      await db.delete(schema.pageTranslation);
+      queries.length = 0;
+      const result =
+        await createCommentNotificationRepository(db).getComment(
+          "comment-page",
+        );
+      expect(result?.page).toEqual({ id: "page", title: null });
+      expect(queries).toHaveLength(1);
+    });
+
+    it("does not expose a custom target title in notifications", async () => {
+      queries.length = 0;
+      const result =
+        await createCommentNotificationRepository(db).getComment(
+          "comment-custom",
+        );
+      expect(result).toMatchObject({
+        id: "comment-custom",
+        content: "Custom comment",
+        customId: "post",
+        post: null,
+        page: null,
+      });
+      expect(result).not.toHaveProperty("custom");
+      expect(queries).toHaveLength(1);
+    });
+
+    it("does not invent a missing notification comment", async () => {
+      queries.length = 0;
+      await expect(
+        createCommentNotificationRepository(db).getComment("absent"),
+      ).resolves.toBeUndefined();
+      expect(queries).toHaveLength(1);
+    });
   });
 });

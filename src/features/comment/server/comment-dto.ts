@@ -2,12 +2,32 @@ import { CommentStatus } from "@/features/comment/types/comment.status";
 import { parseEnumValue } from "@/lib/db/value-validation";
 import type * as schema from "@/lib/db/schema";
 import type { PublicCommentSource } from "@/features/comment/server/comment-public-dto";
+import type {
+  CommentRecord,
+  CommentRelatedRecord,
+} from "@/features/comment/types/comment.read-model";
+import { assembleLocalizedField } from "@/lib/db/translation-values";
+import type { MultiLangEnum } from "@/lib/i18n/i18n";
+
 export function parseCommentStatus(status: unknown): CommentStatus | null {
   return status === null
     ? null
     : parseEnumValue(status, Object.values(CommentStatus), "comment.status");
 }
-import type { CommentRecord } from "@/features/comment/types/comment.read-model";
+
+export function toCommentRelatedRecord(
+  record: {
+    id: string;
+    translations: Array<{ locale: MultiLangEnum; title: string | null }>;
+  } | null,
+): CommentRelatedRecord | null {
+  return record
+    ? {
+        id: record.id,
+        title: assembleLocalizedField(record.translations, (row) => row.title),
+      }
+    : null;
+}
 
 export function toCommentRecord(
   comment: typeof schema.comment.$inferSelect,

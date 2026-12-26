@@ -80,7 +80,11 @@ describe("required comment persistence results", () => {
   });
   it("rejects invalid status when loading a notification comment", async () => {
     const db = createMockDb();
-    db.where.mockResolvedValue([{ ...commentRow, post: null, page: null }]);
+    db.query.comment.findFirst.mockResolvedValue({
+      ...commentRow,
+      post: null,
+      page: null,
+    });
     await expect(
       createCommentNotificationRepository(asMockDatabase(db)).getComment(
         "comment",

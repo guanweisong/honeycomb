@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, inArray, sql } from "drizzle-orm";
+import { count, eq, inArray } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import { clientEnv } from "@/env/client";
@@ -68,7 +68,7 @@ export function createMediaRepository(db: Database) {
           throw new ApplicationError("FORBIDDEN", "无权登记此上传");
         const existing = await findRow(tx, intent.id);
         if (existing) return existing;
-        await tx
+        const [inserted] = await tx
           .insert(schema.media)
           .values({
             id: intent.id,
@@ -77,7 +77,9 @@ export function createMediaRepository(db: Database) {
             url: `${assetUrl.replace(/\/$/, "")}/${key}`,
             ...metadata,
           })
-          .onConflictDoNothing({ target: schema.media.id });
+          .onConflictDoNothing({ target: schema.media.id })
+          .returning();
+        if (inserted) return MediaRecordSchema.parse(inserted);
         const registered = await findRow(tx, intent.id);
         if (!registered) throw new Error("Media registration not confirmed");
         return registered;
@@ -86,7 +88,7 @@ export function createMediaRepository(db: Database) {
     async list(input: MediaListInput) {
       await assertOrdinaryMediaSchema(db);
       const { page = 1, limit = 10, sortField, sortOrder } = input;
-      const [rows, count] = await Promise.all([
+      const [rows, totals] = await Promise.all([
         db
           .select()
           .from(schema.media)
@@ -100,11 +102,11 @@ export function createMediaRepository(db: Database) {
           )
           .limit(limit)
           .offset((page - 1) * limit),
-        db.select({ count: sql<number>`count(*)` }).from(schema.media),
+        db.select({ count: count() }).from(schema.media),
       ]);
       return {
         list: rows.map((row) => MediaRecordSchema.parse(row)),
-        total: Number(count[0]?.count ?? 0),
+        total: totals[0]?.count ?? 0,
       };
     },
     async deleteWithStorage(

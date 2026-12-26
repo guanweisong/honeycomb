@@ -114,6 +114,9 @@ it("creates no provisional row and registers exact decoded bytes with ordinary f
     );
     expect(media).toMatchObject({ width: 2, height: 3, size: bytes.length });
     expect(media).not.toHaveProperty("state");
+    expect(await repo.findRegistered(media.id, "actor")).toEqual(media);
+    expect(media.createdAt).toEqual(expect.any(String));
+    expect(media.updatedAt).toEqual(expect.any(String));
     expect(objects.get(media.key)).toEqual(bytes);
     const upload = verifyUploadIntent(started.intent, "actor");
     objects.set(upload.uploadKey, Buffer.from("overwritten"));

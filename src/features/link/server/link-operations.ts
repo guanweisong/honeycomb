@@ -1,7 +1,7 @@
 import "server-only";
 import { repositoryPaginationDefaults } from "@/lib/validation/pagination";
 import { parseEnumValue, requireWriteResult } from "@/lib/db/value-validation";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, count } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import { EnableStatus } from "@/lib/validation/enable-status";
@@ -106,7 +106,7 @@ export async function listLinks(
   );
   if (visibility === "PUBLIC_ONLY") {
     const enabled = eq(schema.link.status, EnableStatus.ENABLE);
-    where = where ? and(where, enabled) : enabled;
+    where = and(where, enabled);
   }
   const orderBy = buildDrizzleOrderBy(
     schema.link,
@@ -126,7 +126,7 @@ export async function listLinks(
     ),
     observeDbOperation("link.service.count", "select", () =>
       db
-        .select({ count: sql<number>`count(*)`.as("count") })
+        .select({ count: count().as("count") })
         .from(schema.link)
         .where(where),
     ),

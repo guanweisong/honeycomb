@@ -37,6 +37,7 @@ describe("Category update transaction result boundary", () => {
   let failTranslationRead: "never" | "always" | "after-commit";
   let translationReadPhases: boolean[];
   let statementBindings: number[];
+  let translationInserts: number;
 
   beforeAll(async () => {
     snapshot = await createTestDatabaseSnapshot(async (client) => {
@@ -69,11 +70,14 @@ describe("Category update transaction result boundary", () => {
       failTranslationRead = "never";
       translationReadPhases = [];
       statementBindings = [];
+      translationInserts = 0;
       db = drizzle(client, {
         schema,
         logger: {
           logQuery(query, params) {
             statementBindings.push(params.length);
+            if (query.startsWith('insert into "category_translation"'))
+              translationInserts++;
             if (
               !query.startsWith("select ") ||
               !query.includes('from "category_translation"')
@@ -261,6 +265,51 @@ describe("Category update transaction result boundary", () => {
       ]);
     },
   );
+
+  it("updates partial language fields without creating missing rows and batches complete upserts", async () => {
+    await client.execute(
+      "delete from category_translation where category_id = 'subject' and locale = 'en'",
+    );
+    const invalidator = cache();
+    await expect(
+      updateCategory(db, { id: "subject", title: changed }, invalidator),
+    ).resolves.toMatchObject({
+      title: null,
+      description: null,
+    });
+    expect(translationInserts).toBe(0);
+    expect(await db.select().from(schema.categoryTranslation)).toMatchObject([
+      { locale: MultiLangEnum.Zh, title: "之后", description: "描述" },
+    ]);
+    await expect(
+      updateCategory(
+        db,
+        {
+          id: "subject",
+          title: changed,
+          description: { zh: "新描述", en: "New description" },
+        },
+        invalidator,
+      ),
+    ).resolves.toMatchObject({
+      title: changed,
+      description: { zh: "新描述", en: "New description" },
+    });
+    expect(translationInserts).toBe(1);
+    expect(
+      await db
+        .select()
+        .from(schema.categoryTranslation)
+        .orderBy(schema.categoryTranslation.locale),
+    ).toMatchObject([
+      {
+        locale: MultiLangEnum.En,
+        title: "After",
+        description: "New description",
+      },
+      { locale: MultiLangEnum.Zh, title: "之后", description: "新描述" },
+    ]);
+  });
 
   it("rolls back translated changes when assembling the result fails before commit", async () => {
     failTranslationRead = "always";

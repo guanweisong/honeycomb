@@ -2,6 +2,7 @@ import "server-only";
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gt,
@@ -31,7 +32,6 @@ import {
   readPublicPostListRows,
   toPublicPostListItem,
   type PostListSelection,
-  toMediaRecord,
 } from "@/features/post/server/post-relations";
 import type {
   PostListInput,
@@ -82,17 +82,17 @@ async function buildPostListWhere(
       where ${translationTable}.${sql.identifier(schema.postTranslation.postId.name)} = ${schema.post.id}
         and ${translationTable}.${sql.identifier(column.name)} like ${`%${value}%`}
     )`;
-    where = where ? and(where, match) : match;
+    where = and(where, match);
   }
   // 权限入口传入的可见范围与客户端筛选条件取交集，不能被请求中的 status 放宽。
   if (visibility === "PUBLISHED_ONLY") {
     const published = eq(schema.post.status, PostStatus.PUBLISHED);
-    where = where ? and(where, published) : published;
+    where = and(where, published);
   }
   if (categoryId) {
     const ids = await getPostCategoryIds(db, categoryId);
     const clause = inArray(schema.post.categoryId, ids);
-    where = where ? and(where, clause) : clause;
+    where = and(where, clause);
   }
   if (tagId) {
     const tagTable = sql.identifier(getTableName(schema.postTag));
@@ -101,11 +101,11 @@ async function buildPostListWhere(
       where ${tagTable}.${sql.identifier(schema.postTag.postId.name)} = ${schema.post.id}
         and ${tagTable}.${sql.identifier(schema.postTag.tagId.name)} = ${tagId}
     )`;
-    where = where ? and(where, clause) : clause;
+    where = and(where, clause);
   }
   if (authorId) {
     const clause = eq(schema.post.authorId, authorId);
-    where = where ? and(where, clause) : clause;
+    where = and(where, clause);
   }
   return where;
 }
@@ -113,7 +113,7 @@ async function buildPostListWhere(
 async function countPostIds(db: Database, where: SQL | undefined) {
   const rows = await observeDbOperation("post.service.count", "select", () =>
     db
-      .select({ count: sql<number>`count(*)`.as("count") })
+      .select({ count: count().as("count") })
       .from(schema.post)
       .where(where),
   );
@@ -227,12 +227,9 @@ export async function getPost(
     urls,
     "post.service.detail-images",
   );
-  const uniqueImages = new Map(
-    imagesInContent.map((image) => [image.url, image]),
-  );
   return {
     ...result,
-    imagesInContent: [...uniqueImages.values()].map(toMediaRecord),
+    imagesInContent: [...imagesInContent.values()],
   };
 }
 
@@ -271,9 +268,9 @@ export async function getRandomPostsByCategory(
           eq(schema.postTranslation.postId, selected.id),
         ),
   );
-  return [...new Set(rows.map((row) => row.id))].map((id) => {
-    const translations = rows.flatMap((row) =>
-      row.id === id && row.locale !== null
+  return [...Map.groupBy(rows, (row) => row.id)].map(([id, group]) => {
+    const translations = group.flatMap((row) =>
+      row.locale !== null
         ? [
             {
               locale: row.locale,

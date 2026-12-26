@@ -16,7 +16,7 @@ import type { CategoryUpdate } from "@/features/category/types/category.update";
 import { findCategory } from "@/features/category/server/category-queries";
 import {
   toCategoryTranslationRows,
-  withTranslations,
+  toCategoryReadRecord,
 } from "@/features/category/server/category-translations";
 
 function mapCategoryConstraint(error: unknown): never {
@@ -150,49 +150,45 @@ export async function updateCategory(
             .from(schema.category)
             .where(and(eq(schema.category.id, id), parentGuard))
             .limit(1);
-      if (updated && (title !== undefined || description !== undefined)) {
+      if (!updated) return undefined;
+      if (title !== undefined && description !== undefined) {
+        await tx
+          .insert(schema.categoryTranslation)
+          .values(toCategoryTranslationRows(id, title, description))
+          .onConflictDoUpdate({
+            target: [
+              schema.categoryTranslation.categoryId,
+              schema.categoryTranslation.locale,
+            ],
+            set: {
+              title: sql`excluded.title`,
+              description: sql`excluded.description`,
+            },
+          });
+      } else if (title !== undefined || description !== undefined) {
         for (const locale of supportedLanguages) {
-          if (title !== undefined && description !== undefined) {
-            await tx
-              .insert(schema.categoryTranslation)
-              .values({
-                categoryId: id,
-                locale,
-                title: title[locale],
-                description: description[locale],
-              })
-              .onConflictDoUpdate({
-                target: [
-                  schema.categoryTranslation.categoryId,
-                  schema.categoryTranslation.locale,
-                ],
-                set: {
-                  title: title[locale],
-                  description: description[locale],
-                },
-              });
-          } else {
-            await tx
-              .update(schema.categoryTranslation)
-              .set({
-                ...(title !== undefined ? { title: title[locale] } : {}),
-                ...(description !== undefined
-                  ? { description: description[locale] }
-                  : {}),
-              })
-              .where(
-                and(
-                  eq(schema.categoryTranslation.categoryId, id),
-                  eq(schema.categoryTranslation.locale, locale),
-                ),
-              );
-          }
+          await tx
+            .update(schema.categoryTranslation)
+            .set({
+              ...(title !== undefined ? { title: title[locale] } : {}),
+              ...(description !== undefined
+                ? { description: description[locale] }
+                : {}),
+            })
+            .where(
+              and(
+                eq(schema.categoryTranslation.categoryId, id),
+                eq(schema.categoryTranslation.locale, locale),
+              ),
+            );
         }
       }
-      if (!updated) return undefined;
       // Assemble the response before commit so a failed read rolls back the write.
-      const [result] = await withTranslations(tx, [updated]);
-      return requireWriteResult(result, "update", "category");
+      const translations = await tx
+        .select()
+        .from(schema.categoryTranslation)
+        .where(eq(schema.categoryTranslation.categoryId, updated.id));
+      return toCategoryReadRecord(updated, translations);
     }),
   ).catch(mapCategoryConstraint);
   if (!value && parentGuard)

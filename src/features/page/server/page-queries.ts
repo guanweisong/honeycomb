@@ -3,9 +3,17 @@ import { readMediaByUrls } from "@/features/media/server/read-media-by-urls";
 import { repositoryPaginationDefaults } from "@/lib/validation/pagination";
 import { parseEnumValue } from "@/lib/db/value-validation";
 import { PageTemplate } from "@/features/page/types/page.template";
-import { MediaRecordSchema } from "@/features/media/schemas/media.record.schema";
 
-import { and, asc, desc, eq, getTableName, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableName,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import {
@@ -85,16 +93,12 @@ async function mapRelations(
     };
   });
   const urlList = [...new Set(localizedPages.flatMap(({ urls }) => urls))];
-  const medias = await readMediaByUrls(db, urlList, "page.service.images");
-  const imageMap = new Map(medias.map((media) => [media.url, media]));
+  const imageMap = await readMediaByUrls(db, urlList, "page.service.images");
   return localizedPages.map(({ page, urls }) => ({
     ...page,
     imagesInContent: urls
       .map((url) => imageMap.get(url))
-      .filter((image): image is typeof schema.media.$inferSelect =>
-        Boolean(image),
-      )
-      .map((image) => MediaRecordSchema.parse(image)),
+      .filter((image) => image !== undefined),
   }));
 }
 
@@ -124,11 +128,11 @@ function pageListQuery(input: PageInput, visibility: PageVisibility) {
       where ${translationTable}.${sql.identifier(schema.pageTranslation.pageId.name)} = ${schema.page.id}
         and ${translationTable}.${sql.identifier(column.name)} like ${`%${value}%`}
     )`;
-    where = where ? and(where, match) : match;
+    where = and(where, match);
   }
   if (visibility === "PUBLISHED_ONLY") {
     const published = eq(schema.page.status, PageStatus.PUBLISHED);
-    where = where ? and(where, published) : published;
+    where = and(where, published);
   }
   const order = buildDrizzleOrderBy(
     schema.page,
@@ -142,7 +146,7 @@ function pageListQuery(input: PageInput, visibility: PageVisibility) {
 async function countPages(db: Database, where: SQL | undefined) {
   const rows = await observeDbOperation("page.service.count", "select", () =>
     db
-      .select({ count: sql<number>`count(*)`.as("count") })
+      .select({ count: count().as("count") })
       .from(schema.page)
       .where(where),
   );
@@ -289,9 +293,7 @@ export async function getPage(
   return {
     ...localized,
     author: page.author ?? null,
-    imagesInContent: [
-      ...new Map(imagesInContent.map((image) => [image.url, image])).values(),
-    ].map((image) => MediaRecordSchema.parse(image)),
+    imagesInContent: [...imagesInContent.values()],
   };
 }
 

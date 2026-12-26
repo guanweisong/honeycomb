@@ -19,12 +19,6 @@ const relationIds = z
   .max(MAX_BATCH_SIZE)
   .transform((ids) => [...new Set(ids)]);
 
-export const PostVersionSchema = z
-  .number()
-  .int()
-  .min(0)
-  .max(Number.MAX_SAFE_INTEGER);
-
 /**
  * 新增文章时的数据验证 schema。
  * 该 schema 定义创建文章时允许传入的字段，不依赖数据库表结构。

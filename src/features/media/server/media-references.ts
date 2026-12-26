@@ -45,7 +45,7 @@ export async function assertMediaReferencesExist(
   await assertOrdinaryMediaSchema(tx);
   if (input.coverId) {
     const [cover] = await tx
-      .select()
+      .select({ id: schema.media.id })
       .from(schema.media)
       .where(eq(schema.media.id, input.coverId))
       .limit(1);
@@ -65,7 +65,7 @@ export async function assertMediaReferencesExist(
     getLocalizedImageLinks(input.previousContent).map(managedMediaKey),
   );
   const rows = await tx
-    .select()
+    .select({ key: schema.media.key })
     .from(schema.media)
     .where(inArray(schema.media.key, keys));
   const existingKeys = new Set(rows.map((row) => row.key));

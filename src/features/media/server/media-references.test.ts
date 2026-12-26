@@ -50,6 +50,7 @@ it("rejects a missing cover using the caller's transaction", async () => {
     ),
   ).rejects.toMatchObject({ code: "CONFLICT" });
   expect(mock.transaction).toHaveBeenCalledOnce();
+  expect(mock.select).toHaveBeenCalledWith({ id: schema.media.id });
 });
 it("counts other ordinary rows sharing a storage key as a known reference", async () => {
   const mock = createMockDb();
@@ -97,4 +98,5 @@ it("indexes returned keys once when validating multiple content references", asy
     }),
   );
   expect(keyReads).toBe(32);
+  expect(mock.select).toHaveBeenCalledWith({ key: schema.media.key });
 });

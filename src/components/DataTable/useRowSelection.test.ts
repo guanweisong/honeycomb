@@ -1,206 +1,82 @@
-import { requireDefined } from "@tests/helpers/require-defined";
-import React, { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, cleanup } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { useRowSelection } from "@/components/DataTable/useRowSelection";
+import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
-type Row = { id: string; disabled?: boolean };
-
-const rows: [Row, Row, Row] = [
+type Row = { id: string; disabled?: boolean; version?: number };
+const rows: Row[] = [
   { id: "disabled", disabled: true },
-  { id: "first" },
-  { id: "second" },
+  { id: "first", version: 1 },
+  { id: "second", version: 2 },
 ];
+const getRowId = (row: Row) => row.id;
+const disabledRowSelectable = (row: Row) => Boolean(row.disabled);
 
-describe("useRowSelection", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+afterEach(cleanup);
 
-  beforeEach(() => {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-  });
+it("prunes missing, duplicate and disabled IDs before applying native TanStack selection updates", () => {
+  const onSelectedRowIdsChange = vi.fn();
+  const { result } = renderHook(() =>
+    useRowSelection({
+      rows,
+      getRowId,
+      disabledRowSelectable,
+      onSelectedRowIdsChange,
+      selectedRowIds: ["first", "first", "disabled", "missing"],
+    }),
+  );
+  expect(result.current.rowSelection).toEqual({ first: true });
+  expect(onSelectedRowIdsChange).toHaveBeenLastCalledWith(["first"]);
+  act(() =>
+    result.current.onRowSelectionChange((current) => ({
+      ...current,
+      second: true,
+      missing: true,
+      disabled: true,
+    })),
+  );
+  expect(onSelectedRowIdsChange).toHaveBeenLastCalledWith(["first", "second"]);
+  act(() =>
+    result.current.onRowSelectionChange({ first: false, second: true }),
+  );
+  expect(onSelectedRowIdsChange).toHaveBeenLastCalledWith(["second"]);
+});
 
-  afterEach(async () => {
-    await act(async () => root.unmount());
-    container.remove();
-  });
+it("preserves current IDs while fetching and ignores selection commands", () => {
+  const onSelectedRowIdsChange = vi.fn();
+  const { result } = renderHook(() =>
+    useRowSelection({
+      rows,
+      getRowId,
+      selectedRowIds: ["first"],
+      onSelectedRowIdsChange,
+      isFetching: true,
+    }),
+  );
+  act(() =>
+    result.current.onRowSelectionChange({ first: false, second: true }),
+  );
+  expect(onSelectedRowIdsChange).not.toHaveBeenCalled();
+  expect(result.current.rowSelection).toEqual({ first: true });
+});
 
-  it("selects and clears selectable rows on the current page", async () => {
-    const onSelectionChange = vi.fn<(selectedRows: Row[]) => void>();
-
-    function SelectionHarness() {
-      const [selectedRows, setSelectedRows] = useState<Row[]>([]);
-      const selection = useRowSelection({
-        rows,
-        getRowId: (row: Row) => row.id,
-        selectedRows,
-        disabledRowSelectable: (row: Row) => Boolean(row.disabled),
-        onSelectionChange: (nextRows: Row[]) => {
-          setSelectedRows(nextRows);
-          onSelectionChange(nextRows);
-        },
-      });
-
-      return React.createElement(
-        "button",
-        {
-          type: "button",
-          "data-all-selected": selection.isAllSelectedOnCurrentPage,
-          onClick: () =>
-            selection.handleSelectAll(!selection.isAllSelectedOnCurrentPage),
-        },
-        "all",
-      );
-    }
-
-    await act(async () => root.render(React.createElement(SelectionHarness)));
-    const button = container.querySelector<HTMLButtonElement>("button");
-    if (!button) throw new Error("selection button was not rendered");
-
-    await act(async () => button.click());
-    expect(onSelectionChange).toHaveBeenLastCalledWith([rows[1], rows[2]]);
-    expect(button.dataset.allSelected).toBe("true");
-
-    await act(async () => button.click());
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
-    expect(button.dataset.allSelected).toBe("false");
-  });
-
-  it("adds and removes a single row without changing the others", async () => {
-    const onSelectionChange = vi.fn<(selectedRows: Row[]) => void>();
-
-    function RowHarness() {
-      const [selectedRows, setSelectedRows] = useState<Row[]>([rows[1]]);
-      const selection = useRowSelection({
-        rows,
-        getRowId: (row: Row) => row.id,
-        selectedRows,
-        onSelectionChange: (nextRows: Row[]) => {
-          setSelectedRows(nextRows);
-          onSelectionChange(nextRows);
-        },
-      });
-
-      return React.createElement(
-        React.Fragment,
-        null,
-        React.createElement(
-          "button",
-          {
-            type: "button",
-            onClick: () => selection.handleSelectRow(rows[2], true),
-          },
-          "add",
-        ),
-        React.createElement(
-          "button",
-          {
-            type: "button",
-            onClick: () => selection.handleSelectRow(rows[1], false),
-          },
-          "remove",
-        ),
-      );
-    }
-
-    await act(async () => root.render(React.createElement(RowHarness)));
-    const buttons = container.querySelectorAll("button");
-
-    await act(async () => requireDefined(buttons[0]).click());
-    expect(onSelectionChange).toHaveBeenLastCalledWith([rows[1], rows[2]]);
-
-    await act(async () => requireDefined(buttons[1]).click());
-    expect(onSelectionChange).toHaveBeenLastCalledWith([rows[2]]);
-  });
-
-  it("reconciles refreshed, missing and newly disabled rows by ID without duplicates", async () => {
-    const original: Row = { id: "first" };
-    const refreshed: Row = { id: "first" };
-    const onSelectionChange = vi.fn<(selectedRows: Row[]) => void>();
-    function Harness({ currentRows }: { currentRows: Row[] }) {
-      const [selectedRows, setSelectedRows] = useState<Row[]>([original]);
-      const selection = useRowSelection({
-        rows: currentRows,
-        selectedRows,
-        getRowId: (row: Row) => row.id,
-        disabledRowSelectable: (row: Row) => Boolean(row.disabled),
-        onSelectionChange: (next: Row[]) => {
-          setSelectedRows(next);
-          onSelectionChange(next);
-        },
-      });
-      return React.createElement(
-        "button",
-        {
-          "data-selected": selection.isAllSelectedOnCurrentPage,
-          onClick: () => selection.handleSelectRow(refreshed, true),
-        },
-        "select",
-      );
-    }
-    await act(async () =>
-      root.render(React.createElement(Harness, { currentRows: [refreshed] })),
-    );
-    expect(onSelectionChange).toHaveBeenLastCalledWith([refreshed]);
-    expect(onSelectionChange.mock.calls.at(-1)?.[0][0]).toBe(refreshed);
-    expect(onSelectionChange).toHaveBeenCalledTimes(1);
-    await act(async () =>
-      root.render(React.createElement(Harness, { currentRows: [refreshed] })),
-    );
-    expect(onSelectionChange).toHaveBeenCalledTimes(1);
-    const button = requireDefined(container.querySelector("button"));
-    expect(button.dataset.selected).toBe("true");
-    await act(async () => button.click());
-    expect(onSelectionChange).toHaveBeenLastCalledWith([refreshed]);
-    await act(async () =>
-      root.render(
-        React.createElement(Harness, {
-          currentRows: [{ id: "first", disabled: true }],
-        }),
-      ),
-    );
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
-    await act(async () => button.click());
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
-    await act(async () =>
-      root.render(React.createElement(Harness, { currentRows: [] })),
-    );
-    expect(button.dataset.selected).toBe("false");
-  });
-  it("ignores direct select and deselect calls while fetching without discarding selection", async () => {
-    const onSelectionChange = vi.fn<(selectedRows: Row[]) => void>();
-    function Harness() {
-      const selection = useRowSelection({
-        rows,
-        getRowId: (row: Row) => row.id,
-        selectedRows: [rows[1]],
-        isFetching: true,
-        onSelectionChange,
-      });
-      return React.createElement(
-        "button",
-        {
-          "data-selected": selection.isRowSelected(rows[1]),
-          onClick: () => {
-            selection.handleSelectRow(rows[2], true);
-            selection.handleSelectRow(rows[1], false);
-            selection.handleSelectAll(true);
-            selection.handleSelectAll(false);
-          },
-        },
-        "attempt changes",
-      );
-    }
-    await act(async () => root.render(React.createElement(Harness)));
-    const button = requireDefined(container.querySelector("button"));
-    await act(async () => button.click());
-    expect(onSelectionChange).not.toHaveBeenCalled();
-    expect(button.dataset.selected).toBe("true");
-  });
+it("admin selection returns the latest version of each selected row, excluding missing and disabled rows", () => {
+  const { result } = renderHook(() => useAdminTableState());
+  act(() =>
+    result.current.setSelectedRowIds(["first", "second", "disabled", "first"]),
+  );
+  expect(result.current.getSelectedRows(rows, disabledRowSelectable)).toEqual([
+    rows[1],
+    rows[2],
+  ]);
+  const refreshed = [
+    { id: "first", version: 3 },
+    { id: "second", disabled: true },
+  ];
+  expect(
+    result.current.getSelectedRows(refreshed, disabledRowSelectable),
+  ).toEqual([refreshed[0]]);
+  expect(
+    result.current.getSelectedRows(undefined, disabledRowSelectable),
+  ).toEqual([]);
 });

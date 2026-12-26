@@ -194,12 +194,26 @@ describe("localized media relations", () => {
     createdAt: null,
     updatedAt: null,
   }));
-  it("post detail loads unique images from all supported locales", async () => {
+  it("projects cover and unique localized body media without leaking row fields", async () => {
     const db = createMockDb();
     const post = createPostFixture({ content });
+    const cover = {
+      ...images[0],
+      id: "cover-legacy",
+      type: "video/mp4",
+      width: null,
+      height: null,
+      createdAt: "legacy-date",
+    };
+    const lastZhImage = {
+      ...images[0],
+      id: "media-zh-latest",
+      color: "#123456",
+    };
     db.query.post.findMany.mockResolvedValue([
       {
         ...post,
+        cover: { ...cover, privateField: "not public" },
         translations: [
           {
             postId: post.id,
@@ -225,17 +239,44 @@ describe("localized media relations", () => {
         postTags: [],
       },
     ]);
-    db.where.mockResolvedValueOnce([...images, ...images]);
+    db.where.mockResolvedValueOnce([
+      ...images,
+      { ...lastZhImage, privateField: "not public" },
+    ]);
     const result = await getPost(asMockDatabase(db), "post-1", "ALL");
     const query = new SQLiteSyncDialect().sqlToQuery(
       db.where.mock.calls[0]?.[0],
     );
     expect(query.params).toEqual([zhUrl, enUrl]);
-    expect(result?.imagesInContent.map(({ url }) => url)).toEqual([
-      zhUrl,
-      enUrl,
-    ]);
+    expect(result?.cover).toEqual(cover);
+    // Keep first URL position, last row wins, and strip fields outside the
+    // shared media read contract while preserving nullable/legacy values.
+    expect(result?.imagesInContent).toEqual([lastZhImage, images[1]]);
   });
+
+  it.each(["cover", "body"] as const)(
+    "rejects malformed %s media using the shared read contract",
+    async (target) => {
+      const db = createMockDb();
+      const malformed = { ...images[0], size: "not a number" };
+      db.query.post.findMany.mockResolvedValue([
+        {
+          ...relation(first),
+          cover: target === "cover" ? malformed : images[0],
+          translations: [{ postId: first, locale: "en", content: content.en }],
+        },
+      ]);
+      db.where.mockResolvedValueOnce(target === "body" ? [malformed] : images);
+      await expect(
+        getPost(asMockDatabase(db), first, "PUBLISHED_ONLY"),
+      ).rejects.toMatchObject({
+        issues: [
+          expect.objectContaining({ path: ["size"], code: "invalid_type" }),
+        ],
+      });
+    },
+  );
+
   it("post detail preserves every localized media URL across bounded SQL reads", async () => {
     const db = createMockDb();
     const urls = Array.from(

@@ -993,12 +993,13 @@
       "id": "src/components/Sheet/index.tsx:15:SheetProps",
       "name": "SheetProps",
       "baselineCategory": "应派生",
-      "currentFile": "src/components/Sheet/index.tsx",
-      "currentLine": 16,
+      "currentFile": null,
+      "currentLine": null,
       "disposition": "implemented",
       "reason": "Extend Pick<ComponentProps<typeof SheetContent>, side>. Pick preserves optionality without adding explicit undefined under exactOptionalPropertyTypes=true. Required open/callback and default right unchanged.",
       "authority": "src/components/ui/sheet.tsx#SheetContent",
-      "originalDeclarationUnchanged": false
+      "originalDeclarationUnchanged": false,
+      "locationNote": "仅有的生产调用方 PhotoPicker 已直接组合原始 Sheet 组件；包裹层及 SheetProps 退役，side 默认值与类型由 SheetContent 负责。"
     },
     {
       "id": "src/components/StatusBadge/index.tsx:10:StatusBadgeProps",
@@ -1418,7 +1419,7 @@
       "currentLine": 4,
       "disposition": "retained-independent",
       "reason": "保留完整双语分类读取聚合契约：title/description 来自 categoryTranslation 两行组装，status 经验证；它不是 category 表或 CategoryInsert 的同语义副本。 CategoryRecord 使用完整 I18n，而 PostCategoryRecordSchema 有意允许部分语言；不要反向依赖 post，也不要为去重放宽或收紧语言契约。",
-      "authority": "src/features/category/server/category-translations.ts: withTranslations/groupCategoryTranslations；src/lib/i18n/i18n.ts: I18n",
+      "authority": "src/features/category/server/category-translations.ts: toCategoryReadRecord；src/lib/i18n/i18n.ts: I18n",
       "originalDeclarationUnchanged": true
     },
     {

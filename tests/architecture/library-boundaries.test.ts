@@ -249,7 +249,7 @@ describe("technical library and browser dependency boundaries", () => {
       expect(
         await libraryImportViolations(
           path,
-          'import { PostStatusName } from "@/features/post/types/post.status-name";',
+          'import { PostTypeName } from "@/features/post/types/post.type-name";',
         ),
       ).toHaveLength(1);
     expect(

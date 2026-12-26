@@ -16,6 +16,8 @@ import {
   vi,
 } from "vitest";
 import { eq } from "drizzle-orm";
+import { SQL_ID_CHUNK_SIZE } from "@/lib/db/query/parameter-limits";
+import { MAX_BATCH_SIZE } from "@/lib/validation/resource-limits";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import * as permissions from "@/lib/auth/permissions";
@@ -138,6 +140,16 @@ describe("atomic post writes", () => {
       });
       expect(await db.select().from(schema.postTranslation)).toHaveLength(1);
       expect(await db.select().from(schema.postTag)).toHaveLength(2);
+      expect(
+        statements.filter((query) =>
+          query.startsWith('delete from "post_tag"'),
+        ),
+      ).toHaveLength(1);
+      expect(
+        statements.filter((query) =>
+          query.startsWith('insert into "post_tag"'),
+        ),
+      ).toHaveLength(1);
       expect(invalidator.invalidate).toHaveBeenCalledExactlyOnceWith(
         targets([result.id]),
       );
@@ -216,6 +228,72 @@ describe("atomic post writes", () => {
       movieActors: [],
       movieDirectors: [{ id: "507f1f77bcf86cd799439022" }],
     });
+  });
+  it("batches all tag roles within the SQL binding budget and rolls back a later failed chunk", async () => {
+    const created = await create();
+    const ids = Array.from({ length: MAX_BATCH_SIZE }, (_, index) =>
+      index.toString(16).padStart(24, "0"),
+    );
+    for (let offset = 0; offset < ids.length; offset += 25) {
+      await db
+        .insert(schema.tag)
+        .values(ids.slice(offset, offset + 25).map((id) => ({ id })));
+    }
+    const relations = {
+      movieActorIds: ids,
+      movieDirectorIds: ids,
+      movieStyleIds: ids,
+      galleryStyleIds: ids,
+    };
+    statements.length = 0;
+    await updatePost(
+      db,
+      { id: created.id, expectedVersion: 0, ...relations },
+      actorId,
+      cache(),
+    );
+    expect(
+      statements.filter((query) => query.startsWith('delete from "post_tag"')),
+    ).toHaveLength(1);
+    const inserts = statements.filter((query) =>
+      query.startsWith('insert into "post_tag"'),
+    );
+    expect(inserts).toHaveLength(3);
+    for (const query of inserts) {
+      expect(query.match(/\?/g)?.length).toBeLessThanOrEqual(SQL_ID_CHUNK_SIZE);
+    }
+    const persisted = await db.select().from(schema.postTag);
+    expect(persisted).toHaveLength(MAX_BATCH_SIZE * 4);
+    for (const type of Object.values(TagType)) {
+      expect(
+        new Set(
+          persisted.filter((row) => row.type === type).map((row) => row.tagId),
+        ),
+      ).toEqual(new Set(ids));
+    }
+    const invalidator = cache();
+    statements.length = 0;
+    await expect(
+      updatePost(
+        db,
+        {
+          id: created.id,
+          expectedVersion: 1,
+          ...relations,
+          galleryStyleIds: [...ids.slice(0, -1), "f".repeat(24)],
+        },
+        actorId,
+        invalidator,
+      ),
+    ).rejects.toThrow();
+    expect(
+      statements.filter((query) => query.startsWith('insert into "post_tag"')),
+    ).toHaveLength(3);
+    expect((await row(created.id)).version).toBe(1);
+    expect(new Set(await db.select().from(schema.postTag))).toEqual(
+      new Set(persisted),
+    );
+    expect(invalidator.invalidate).not.toHaveBeenCalled();
   });
   it("removes only the explicitly requested locale in one versioned save", async () => {
     const created = await create();

@@ -841,6 +841,9 @@ describe("PageEditorPage", () => {
     const reload = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent === "保留本地内容并加载最新版本",
     );
+    expect(reload?.closest('[role="status"]')?.getAttribute("data-slot")).toBe(
+      "alert",
+    );
     await act(async () => reload?.click());
     await editTitle("typed while reviewing");
     await act(async () =>
@@ -871,7 +874,9 @@ describe("PageEditorPage", () => {
     const restore = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent === "恢复本地内容以核对",
     );
-    expect(restore).toBeDefined();
+    expect(restore?.closest('[role="status"]')?.getAttribute("data-slot")).toBe(
+      "alert",
+    );
     await act(async () => restore?.click());
     expect(requireDefined(mocks.form).getValues("title.zh")).toBe(
       "submitted snapshot",

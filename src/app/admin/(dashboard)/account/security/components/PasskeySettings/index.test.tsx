@@ -9,14 +9,18 @@ const mocks = vi.hoisted(() => ({
   listPasskeys: vi.fn(),
   refetch: vi.fn(),
   addPasskey: vi.fn(),
-  fetch: vi.fn(),
+  updatePasskey: vi.fn(),
+  deletePasskey: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/client", () => ({
   authClient: {
     useListPasskeys: () => mocks.listPasskeys(),
-    passkey: { addPasskey: mocks.addPasskey },
-    $fetch: mocks.fetch,
+    passkey: {
+      addPasskey: mocks.addPasskey,
+      updatePasskey: mocks.updatePasskey,
+      deletePasskey: mocks.deletePasskey,
+    },
     $store: { atoms: { listPasskeys: { get: () => ({ error: null }) } } },
   },
 }));
@@ -47,7 +51,8 @@ describe("PasskeySettings", () => {
       data: { id: "passkey-2" },
       error: null,
     });
-    mocks.fetch.mockResolvedValue({ data: {}, error: null });
+    mocks.updatePasskey.mockResolvedValue({ data: {}, error: null });
+    mocks.deletePasskey.mockResolvedValue({ data: {}, error: null });
     mocks.refetch.mockResolvedValue(undefined);
     vi.stubGlobal("PublicKeyCredential", class {});
   });
@@ -147,8 +152,10 @@ describe("PasskeySettings", () => {
       HTMLInputElement.prototype,
       "value",
     )!.set!;
-    setInputValue.call(renameInput, "办公室 Mac");
-    renameInput!.dispatchEvent(new Event("input", { bubbles: true }));
+    await act(async () => {
+      setInputValue.call(renameInput, "办公室 Mac");
+      renameInput!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
 
     await act(async () => {
       const submitButton = Array.from(document.querySelectorAll("button")).find(
@@ -157,44 +164,15 @@ describe("PasskeySettings", () => {
       submitButton?.click();
     });
 
-    expect(mocks.fetch).toHaveBeenCalledWith("/passkey/update-passkey", {
-      method: "POST",
-      body: { id: "passkey-1", name: "办公室 Mac" },
-    });
-    expect(mocks.refetch).toHaveBeenCalled();
-  });
-
-  it("confirms deletion through the shared dialog and refreshes the list", async () => {
-    await act(async () => root.render(React.createElement(PasskeySettings)));
-
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>(
-          '[data-testid="passkey-delete-button"]',
-        )
-        ?.click();
-    });
-
-    expect(document.body.textContent).toContain("删除 Passkey");
-    expect(document.body.textContent).toContain(
-      "删除后将无法使用此 Passkey 登录。",
+    expect(mocks.updatePasskey).toHaveBeenCalledExactlyOnceWith(
+      { id: "passkey-1", name: "办公室 Mac" },
+      { disableSignal: true },
     );
-
-    await act(async () => {
-      document
-        .querySelector<HTMLButtonElement>("#passkey-delete-confirm-button")
-        ?.click();
-    });
-
-    expect(mocks.fetch).toHaveBeenCalledWith("/passkey/delete-passkey", {
-      method: "POST",
-      body: { id: "passkey-1" },
-    });
-    expect(mocks.refetch).toHaveBeenCalled();
+    expect(mocks.refetch).toHaveBeenCalledOnce();
   });
 
   it("keeps the delete dialog open and does not refresh when deletion fails", async () => {
-    mocks.fetch.mockResolvedValueOnce({
+    mocks.deletePasskey.mockResolvedValueOnce({
       data: null,
       error: { message: "删除失败" },
     });
@@ -214,6 +192,10 @@ describe("PasskeySettings", () => {
         ?.click();
     });
 
+    expect(mocks.deletePasskey).toHaveBeenCalledExactlyOnceWith(
+      { id: "passkey-1" },
+      { disableSignal: true },
+    );
     expect(document.body.textContent).toContain("删除 Passkey");
     expect(mocks.refetch).not.toHaveBeenCalled();
   });

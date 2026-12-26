@@ -225,7 +225,7 @@ describe("Feature schema/type ownership", () => {
     expect(
       await schemaTypeViolations(
         path,
-        'import { PageStatusName } from "@/features/page/types/page.status-name.ts";',
+        'import { PageTemplateName } from "@/features/page/types/page.template-name.ts";',
       ),
     ).toHaveLength(1);
     expect(

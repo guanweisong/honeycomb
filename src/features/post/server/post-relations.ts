@@ -1,4 +1,4 @@
-import type { MediaRecord } from "@/features/media/types/media.record";
+import { MediaRecordSchema } from "@/features/media/schemas/media.record.schema";
 import type { TagRecord } from "@/features/tag/types/tag.record";
 import "server-only";
 import { assertOrdinaryMediaSchema } from "@/features/media/server/media-schema-readiness";
@@ -31,24 +31,6 @@ type PostTranslations =
   ReturnType<typeof groupPostTranslations> extends Map<string, infer Value>
     ? Value
     : never;
-
-export function toMediaRecord(
-  media: typeof schema.media.$inferSelect,
-): MediaRecord {
-  return {
-    id: media.id,
-    key: media.key,
-    name: media.name,
-    size: media.size,
-    type: media.type,
-    url: media.url,
-    color: media.color,
-    height: media.height,
-    width: media.width,
-    createdAt: media.createdAt,
-    updatedAt: media.updatedAt,
-  };
-}
 
 function toPostViewModel(
   post: PostRecord,
@@ -97,7 +79,9 @@ function toPostViewModel(
     ),
     category: relations.category ?? undefined,
     author: relations.author ?? undefined,
-    cover: relations.cover ? toMediaRecord(relations.cover) : undefined,
+    cover: relations.cover
+      ? MediaRecordSchema.parse(relations.cover)
+      : undefined,
     movieActors: relations.movieActors,
     movieDirectors: relations.movieDirectors,
     movieStyles: relations.movieStyles,

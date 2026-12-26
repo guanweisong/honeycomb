@@ -1,15 +1,14 @@
 import { ColumnDef } from "@tanstack/react-table";
 import MultiLangText from "@/components/MultiLangText";
 import { Badge } from "@/components/ui/badge";
-import {
-  pageStatusOptions,
-  pageTemplateOptions,
-} from "@/app/admin/(dashboard)/page/options";
+import { pageTemplateOptions } from "@/app/admin/(dashboard)/page/options";
 import type { PageListItem as PageEntity } from "@/features/page/types/page.read-model";
 import { StatusBadge } from "@/components/StatusBadge";
-import { getStatusBadgeTone } from "@/components/StatusBadge/status-tone";
 import { adminDateColumn } from "@/app/admin/(dashboard)/lib/admin-date-column";
-import { publicationStatusToneMap } from "@/app/admin/(dashboard)/lib/publication-status-tone";
+import {
+  getPublicationStatusPresentation,
+  publicationStatusOptions,
+} from "@/app/admin/(dashboard)/lib/publication-status";
 
 /**
  * 页面列表的表格列定义。
@@ -44,20 +43,16 @@ export const pageListTableColumns: ColumnDef<PageEntity>[] = [
     accessorKey: "status",
     header: "状态",
     meta: {
-      filterOptions: pageStatusOptions,
+      filterOptions: publicationStatusOptions,
     },
     cell: ({ row }) => {
       /**
        * 渲染页面状态的单元格。
        * 将页面状态值映射为对应的中文标签，并根据状态显示不同样式的徽章。
        */
-      const status = row.original.status;
-      const label =
-        pageStatusOptions.find((opt) => opt.value === status)?.label ?? status;
       return (
         <StatusBadge
-          tone={getStatusBadgeTone(status, publicationStatusToneMap)}
-          label={label}
+          {...getPublicationStatusPresentation(row.original.status)}
         />
       );
     },

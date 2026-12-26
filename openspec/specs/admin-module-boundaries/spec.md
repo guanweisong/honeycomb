@@ -8,12 +8,12 @@
 
 ### Requirement: DataTable 职责独立
 
-系统 SHALL 将 DataTable 的状态参数转换、行选择、表头、表体、工具栏和分页拆分为职责独立模块，同时 MUST 保持现有公开 props 和泛型调用方式。
+系统 SHALL 将 DataTable 的状态参数转换、行选择、表头、表体、工具栏和分页拆分为职责独立模块。后台列表由调用方提供统一的 `requestState`，使用 `selectedRowIds` 和 `onSelectedRowIdsChange` 控制选择，并复用 TanStack Table 的行选择逻辑；不得为未使用的旧接口维护并行状态。
 
 #### Scenario: 现有列表使用 DataTable
 
-- **WHEN** 既有管理页面在重构后传入相同 columns、data、selection 和 onChange
-- **THEN** 排序、筛选、分页、选择和操作列行为保持不变
+- **WHEN** 既有管理页面传入 columns、data、requestState 及受控行 ID
+- **THEN** 排序、筛选、分页、选择和操作列行为保持不变；选择仅属于当前页，刷新后使用当前可选记录（含最新版本）
 
 #### Scenario: 测试表格状态
 

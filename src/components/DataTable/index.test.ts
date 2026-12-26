@@ -1,68 +1,22 @@
-import { requireDefined } from "@tests/helpers/require-defined";
-import React, { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import {
   QueryClient,
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { DataTable, type DataTableProps } from "@/components/DataTable";
+import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
-vi.mock("@/components/MultiSelect", async () => {
-  const { cloneElement } = await import("react");
-
-  return {
-    MultiSelect: ({
-      onChange,
-      trigger,
-    }: {
-      onChange?: (values: string[]) => void;
-      trigger: React.ReactElement<
-        React.ButtonHTMLAttributes<HTMLButtonElement> & {
-          "data-testid"?: string;
-        }
-      >;
-    }) =>
-      cloneElement(trigger, {
-        "data-testid": "role-filter",
-        onClick: () => onChange?.(["admin"]),
-      }),
-  };
-});
-
-import { DataTable } from "@/components/DataTable/index";
-
-type Person = {
-  id: string;
-  name: string;
-  role: string;
-  locked?: boolean;
-};
-
-type PersonRequest = {
-  page?: number;
-  limit?: number;
-  sortField?: string;
-  sortOrder?: "asc" | "desc";
-  role?: string[];
-};
-
+type Person = { id: string; name: string; role: string; locked?: boolean };
 const people: Person[] = [
   { id: "locked", name: "Alice", role: "admin", locked: true },
   { id: "active", name: "Bob", role: "member" },
 ];
-
 const columns: ColumnDef<Person>[] = [
-  {
-    accessorKey: "name",
-    header: "姓名",
-    enableSorting: true,
-  },
+  { accessorKey: "name", header: "姓名", enableSorting: true },
   {
     accessorKey: "role",
     header: "角色",
@@ -75,282 +29,208 @@ const columns: ColumnDef<Person>[] = [
   },
 ];
 
-function findButton(container: HTMLElement, label: string) {
-  return Array.from(container.querySelectorAll("button")).find(
-    (button) => button.textContent === label,
+function Harness(
+  props: Partial<DataTableProps<Person>> & { pagination?: boolean },
+) {
+  const { pagination, ...tableProps } = props;
+  const state = useAdminTableState(pagination);
+  return React.createElement(
+    React.Fragment,
+    null,
+    React.createElement(DataTable<Person>, {
+      columns,
+      getRowId: state.getRowId,
+      getRowLabel: (row) => row.name,
+      data: { list: people, total: 41 },
+      selectableRows: true,
+      requestState: state.requestState,
+      selectedRowIds: state.selectedRowIds,
+      onSelectedRowIdsChange: state.setSelectedRowIds,
+      ...tableProps,
+    }),
+    React.createElement(
+      "output",
+      { "data-testid": "params" },
+      JSON.stringify(state.requestState.requestParams),
+    ),
+    React.createElement(
+      "output",
+      { "data-testid": "selected" },
+      JSON.stringify(state.selectedRowIds),
+    ),
   );
 }
 
+afterEach(cleanup);
+
 describe("DataTable", () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
-  beforeEach(() => {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-  });
-
-  afterEach(async () => {
-    await act(async () => root.unmount());
-    container.remove();
-  });
-
   it.each([true, false])(
-    "renders the supplied server rows without client-side slicing (pagination: %s)",
-    async (pagination) => {
+    "renders supplied server rows without client-side slicing (pagination: %s)",
+    (pagination) => {
       const rows = Array.from({ length: 25 }, (_, index) => ({
         id: `row-${index}`,
         name: `Person ${index}`,
         role: "member",
       }));
-      await act(async () =>
-        root.render(
-          React.createElement(DataTable<Person>, {
-            columns,
-            getRowId: (row) => row.id,
-            data: { list: rows, total: 100 },
-            pagination,
-          }),
-        ),
+      const { container } = render(
+        React.createElement(Harness, {
+          data: { list: rows, total: 100 },
+          pagination,
+        }),
       );
       expect(container.querySelectorAll("tbody tr")).toHaveLength(25);
       expect(container.textContent).toContain("Person 24");
     },
   );
 
-  it("renders static and table-aware toolbar content without changing its behavior", async () => {
-    await act(async () =>
-      root.render(
-        React.createElement(DataTable<Person>, {
-          columns,
-          getRowId: (row) => row.id,
-          data: { list: people, total: people.length },
-          pagination: false,
-          toolBar: React.createElement("button", { type: "button" }, "添加"),
-        }),
-      ),
+  it("renders static and table-aware toolbar content", () => {
+    const { getByRole, getByTestId, rerender } = render(
+      React.createElement(Harness, {
+        pagination: false,
+        toolBar: React.createElement("button", { type: "button" }, "添加"),
+      }),
     );
-    expect(findButton(container, "添加")).toBeDefined();
-    await act(async () =>
-      root.render(
-        React.createElement(DataTable<Person>, {
-          columns,
-          getRowId: (row) => row.id,
-          data: { list: people, total: people.length },
-          pagination: false,
-          toolBar: (table) =>
-            React.createElement(
-              "span",
-              { "data-testid": "row-count" },
-              table.getRowModel().rows.length,
-            ),
-        }),
-      ),
+    expect(getByRole("button", { name: "添加" })).toBeDefined();
+    rerender(
+      React.createElement(Harness, {
+        pagination: false,
+        toolBar: (table) =>
+          React.createElement(
+            "span",
+            { "data-testid": "row-count" },
+            table.getRowModel().rows.length,
+          ),
+      }),
     );
-    expect(
-      container.querySelector('[data-testid="row-count"]')?.textContent,
-    ).toBe("2");
+    expect(getByTestId("row-count").textContent).toBe("2");
   });
 
-  it("emits pagination, sorting, and filter request parameters and resets selection", async () => {
-    const onChange = vi.fn<(params: PersonRequest) => void>();
-    const onSelectionChange = vi.fn<(rows: Person[]) => void>();
-
-    await act(async () => {
-      root.render(
-        React.createElement(DataTable<Person>, {
-          columns,
-          getRowId: (row) => row.id,
-          data: { list: people, total: 41 },
-          selectableRows: true,
-          onChange,
-          onSelectionChange,
-        }),
-      );
-    });
-
-    expect(onChange).toHaveBeenLastCalledWith({ page: 1, limit: 20 });
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
-    onChange.mockClear();
-    onSelectionChange.mockClear();
-
-    await act(async () => findButton(container, "下一页")?.click());
-
-    expect(onChange).toHaveBeenLastCalledWith({ page: 2, limit: 20 });
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
-
-    const nameHeader = Array.from(container.querySelectorAll("th")).find(
-      (header) => header.textContent?.includes("姓名"),
-    );
-    await act(async () => {
-      nameHeader?.querySelector("button")?.click();
-    });
-
-    expect(nameHeader?.getAttribute("aria-sort")).toBe("ascending");
-    expect(onChange).toHaveBeenLastCalledWith({
+  it("updates controlled pagination, sorting and filters and clears selection", async () => {
+    const { getByRole, getByTestId } = render(React.createElement(Harness));
+    const params = () => JSON.parse(getByTestId("params").textContent ?? "{}");
+    const selected = () =>
+      JSON.parse(getByTestId("selected").textContent ?? "[]");
+    expect(params()).toEqual({ page: 1, limit: 20 });
+    fireEvent.click(getByRole("checkbox", { name: "选择记录 Bob" }));
+    expect(selected()).toEqual(["active"]);
+    fireEvent.click(getByRole("button", { name: "下一页" }));
+    expect(params()).toEqual({ page: 2, limit: 20 });
+    expect(selected()).toEqual([]);
+    fireEvent.click(getByRole("checkbox", { name: "选择记录 Bob" }));
+    fireEvent.click(getByRole("button", { name: "姓名" }));
+    expect(
+      getByRole("columnheader", { name: "姓名" }).getAttribute("aria-sort"),
+    ).toBe("ascending");
+    expect(params()).toEqual({
       page: 1,
       limit: 20,
       sortField: "name",
       sortOrder: "asc",
     });
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+    expect(selected()).toEqual([]);
+    fireEvent.click(getByRole("checkbox", { name: "选择记录 Bob" }));
 
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>('[data-testid="role-filter"]')
-        ?.click();
+    fireEvent.keyDown(getByRole("button", { name: "筛选角色" }), {
+      key: "Enter",
     });
-
-    expect(onChange).toHaveBeenLastCalledWith({
+    fireEvent.click(
+      await waitFor(() => getByRole("menuitemcheckbox", { name: "管理员" })),
+    );
+    expect(params()).toEqual({
       page: 1,
       limit: 20,
       sortField: "name",
       sortOrder: "asc",
       role: ["admin"],
     });
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+    expect(selected()).toEqual([]);
   });
 
-  it("names selection and filter controls and disables request buttons while fetching", async () => {
-    const onChange = vi.fn();
-    const props = {
-      columns,
-      getRowId: (row: Person) => row.id,
-      getRowLabel: (row: Person) => row.name,
-      data: { list: people, total: 2 },
-      selectableRows: true,
-      pagination: false,
-      onChange,
-    };
-    await act(async () =>
-      root.render(React.createElement(DataTable<Person>, props)),
+  it("names selection and filter controls and guards actual requests while fetching", () => {
+    const { getByRole, getByTestId, rerender } = render(
+      React.createElement(Harness, { pagination: false }),
     );
     expect(
-      container.querySelector(
-        '[role="checkbox"][aria-label="选择当前页全部可选行"]',
-      ),
-    ).not.toBeNull();
-    expect(
-      container.querySelector('[role="checkbox"][aria-label="选择记录 Bob"]'),
-    ).not.toBeNull();
-    expect(
-      container.querySelector('button[aria-label="筛选角色"]'),
-    ).not.toBeNull();
-    const sort = findButton(container, "姓名");
-    sort?.focus();
+      getByRole("checkbox", { name: "选择当前页全部可选行" }),
+    ).toBeDefined();
+    expect(getByRole("checkbox", { name: "选择记录 Bob" })).toBeDefined();
+    expect(getByRole("button", { name: "筛选角色" })).toBeDefined();
+    const sort = getByRole("button", { name: "姓名" });
+    sort.focus();
     expect(document.activeElement).toBe(sort);
-    await act(async () =>
-      root.render(
-        React.createElement(DataTable<Person>, { ...props, isFetching: true }),
-      ),
+    rerender(
+      React.createElement(Harness, { pagination: false, isFetching: true }),
     );
-    onChange.mockClear();
-    await act(async () => {
-      sort?.click();
-      container
-        .querySelector<HTMLButtonElement>('button[aria-label="筛选角色"]')
-        ?.click();
+    expect(sort.hasAttribute("disabled")).toBe(true);
+    expect(
+      getByRole("checkbox", { name: "选择记录 Bob" }).hasAttribute("disabled"),
+    ).toBe(true);
+    fireEvent.click(sort);
+    fireEvent.click(getByRole("checkbox", { name: "选择记录 Bob" }));
+    fireEvent.keyDown(getByRole("button", { name: "筛选角色" }), {
+      key: "Enter",
     });
-    expect(onChange).not.toHaveBeenCalled();
-    expect(sort?.disabled).toBe(true);
+    expect(JSON.parse(getByTestId("params").textContent ?? "{}")).toEqual({});
+    expect(JSON.parse(getByTestId("selected").textContent ?? "[]")).toEqual([]);
   });
 
-  it("selects and clears only selectable rows on the current page", async () => {
-    const onSelectionChange = vi.fn<(rows: Person[]) => void>();
-
-    function SelectionHarness() {
-      const [selectedRows, setSelectedRows] = useState<Person[]>([]);
-
-      return React.createElement(DataTable<Person>, {
-        columns,
-        getRowId: (row) => row.id,
-        data: { list: people, total: people.length },
-        selectableRows: true,
+  it("selects and clears only selectable rows on the current page", () => {
+    const { getByRole, getByTestId } = render(
+      React.createElement(Harness, {
         disabledRowSelectable: (row) => Boolean(row.locked),
-        selectedRows,
-        onSelectionChange: (rows) => {
-          setSelectedRows(rows);
-          onSelectionChange(rows);
-        },
-      });
-    }
-
-    await act(async () => root.render(React.createElement(SelectionHarness)));
-    onSelectionChange.mockClear();
-
-    let checkboxes = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="checkbox"]'),
+      }),
     );
-    expect(checkboxes).toHaveLength(3);
-    expect(requireDefined(checkboxes[1]).disabled).toBe(true);
-
-    await act(async () => requireDefined(checkboxes[0]).click());
-
-    expect(onSelectionChange).toHaveBeenLastCalledWith([people[1]]);
-    checkboxes = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="checkbox"]'),
-    );
-    expect(requireDefined(checkboxes[0]).getAttribute("data-state")).toBe(
-      "checked",
-    );
-
-    await act(async () => requireDefined(checkboxes[0]).click());
-
-    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+    const header = getByRole("checkbox", { name: "选择当前页全部可选行" });
+    expect(
+      getByRole("checkbox", { name: "选择记录 Alice" }).hasAttribute(
+        "disabled",
+      ),
+    ).toBe(true);
+    fireEvent.click(header);
+    expect(JSON.parse(getByTestId("selected").textContent ?? "[]")).toEqual([
+      "active",
+    ]);
+    expect(header.getAttribute("data-state")).toBe("checked");
+    fireEvent.click(header);
+    expect(JSON.parse(getByTestId("selected").textContent ?? "[]")).toEqual([]);
   });
 
-  it("renders the empty state when no rows are available", async () => {
-    await act(async () => {
-      root.render(
-        React.createElement(DataTable<Person>, {
-          columns,
-          getRowId: (row) => row.id,
-          data: { list: [], total: 0 },
-        }),
-      );
-    });
-
+  it("renders empty state and pagination", () => {
+    const { container } = render(
+      React.createElement(Harness, { data: { list: [], total: 0 } }),
+    );
     expect(container.textContent).toContain("暂无数据");
     expect(container.textContent).toContain("第 0 / 1 页， 共 0 条");
   });
 
-  it("only offers retry when a retry action is available and not already fetching", async () => {
-    const props = {
-      getRowId: (row: Person) => row.id,
-      columns,
-      data: { list: [], total: 0 },
-      error: true,
-    };
-    await act(async () =>
-      root.render(React.createElement(DataTable<Person>, props)),
+  it("only offers retry when available and not already fetching", () => {
+    const props = { data: { list: [], total: 0 }, error: true };
+    const { getByRole, queryByRole, rerender } = render(
+      React.createElement(Harness, props),
     );
-    expect(findButton(container, "重试")).toBeUndefined();
-    await act(async () =>
-      root.render(
-        React.createElement(DataTable<Person>, {
-          ...props,
-          onRetry: () => {},
-          isFetching: true,
-        }),
-      ),
+    expect(queryByRole("button", { name: "重试" })).toBeNull();
+    rerender(
+      React.createElement(Harness, {
+        ...props,
+        onRetry: () => {},
+        isFetching: true,
+      }),
     );
-    expect(requireDefined(findButton(container, "重试")).disabled).toBe(true);
+    expect(getByRole("button", { name: "重试" }).hasAttribute("disabled")).toBe(
+      true,
+    );
   });
 
   it.each([true, false])(
-    "refetches the failed query without changing its key (pagination: %s)",
+    "refetches failed query without changing its key (pagination: %s)",
     async (pagination) => {
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, gcTime: Infinity } },
       });
-      const requests: PersonRequest[] = [];
-      const onSelectionChange = vi.fn();
-
+      const requests: unknown[] = [];
       function QueryHarness() {
-        const [params, setParams] = useState<PersonRequest>(
-          pagination ? { page: 1, limit: 20 } : {},
-        );
+        const state = useAdminTableState(pagination);
+        const params = state.requestState.requestParams;
         const query = useQuery({
           queryKey: ["people", params],
           queryFn: async () => {
@@ -361,50 +241,35 @@ describe("DataTable", () => {
         });
         return React.createElement(DataTable<Person>, {
           columns,
-          getRowId: (row) => row.id,
+          getRowId: state.getRowId,
+          requestState: state.requestState,
           data: query.data ?? { list: [], total: 0 },
           error: query.isError,
           isFetching: query.isFetching,
-          pagination,
-          onChange: pagination ? setParams : undefined,
           onRetry: () => {
             void query.refetch();
           },
-          onSelectionChange,
         });
       }
-
-      await act(async () => {
-        root.render(
-          React.createElement(
-            QueryClientProvider,
-            { client },
-            React.createElement(QueryHarness),
-          ),
-        );
-      });
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-      expect(container.textContent).toContain("数据加载失败，请重试");
+      const { getByRole, container } = render(
+        React.createElement(
+          QueryClientProvider,
+          { client },
+          React.createElement(QueryHarness),
+        ),
+      );
+      await waitFor(() =>
+        expect(container.textContent).toContain("数据加载失败，请重试"),
+      );
       expect(requests).toHaveLength(1);
       const key = client.getQueryCache().getAll()[0]?.queryKey;
-      onSelectionChange.mockClear();
-
-      await act(async () =>
-        requireDefined(findButton(container, "重试")).click(),
-      );
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-
+      fireEvent.click(getByRole("button", { name: "重试" }));
+      await waitFor(() => expect(container.textContent).toContain("Alice"));
       expect(requests).toHaveLength(2);
       expect(requests[1]).toEqual(requests[0]);
       expect(client.getQueryCache().getAll()).toHaveLength(1);
       expect(client.getQueryCache().getAll()[0]?.queryKey).toEqual(key);
-      expect(container.textContent).toContain("Alice");
       expect(container.textContent).not.toContain("数据加载失败，请重试");
-      expect(onSelectionChange).not.toHaveBeenCalled();
       client.clear();
     },
   );

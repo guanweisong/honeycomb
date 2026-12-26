@@ -37,7 +37,7 @@ export function generateStaticParams() {
 async function getPrefetchedPageDetail(id: string) {
   "use cache";
 
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheLife("hours");
   cacheTag(PAGE_DETAILS_CACHE_TAG, pageDetailCacheTag(id));
 
   const trpc = await createServerClient({

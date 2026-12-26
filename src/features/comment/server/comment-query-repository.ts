@@ -8,6 +8,7 @@ import type { CommentTargetReference } from "@/features/comment/types/comment.ta
 import { repositoryPaginationDefaults } from "@/lib/validation/pagination";
 import {
   toCommentRecord,
+  toCommentRelatedRecord,
   toPublicCommentSource,
 } from "@/features/comment/server/comment-dto";
 import {
@@ -15,7 +16,7 @@ import {
   toPublicComment,
 } from "@/features/comment/server/comment-public-dto";
 
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import { observeDbOperation } from "@/lib/observability/server";
@@ -23,27 +24,7 @@ import {
   buildDrizzleOrderBy,
   buildDrizzleWhere,
 } from "@/lib/db/query/query-builders";
-import { assembleLocalizedField } from "@/lib/db/translation-values";
-import type { MultiLangEnum } from "@/lib/i18n/i18n";
-
-import type {
-  CommentListItem,
-  CommentRelatedRecord,
-} from "@/features/comment/types/comment.read-model";
-
-function toRelatedRecord(
-  record: {
-    id: string;
-    translations: Array<{ locale: MultiLangEnum; title: string | null }>;
-  } | null,
-): CommentRelatedRecord | null {
-  return record
-    ? {
-        id: record.id,
-        title: assembleLocalizedField(record.translations, (row) => row.title),
-      }
-    : null;
-}
+import type { CommentListItem } from "@/features/comment/types/comment.read-model";
 
 export function createCommentQueryRepository(db: Database) {
   return {
@@ -107,23 +88,23 @@ export function createCommentQueryRepository(db: Database) {
         ),
         observeDbOperation("comment.service.count", "select", () =>
           db
-            .select({ count: sql<number>`count(*)`.as("count") })
+            .select({ count: count().as("count") })
             .from(schema.comment)
             .where(where),
         ),
       ]);
       const list: CommentListItem[] = comments.map((comment) => ({
         ...toCommentRecord(comment),
-        post: toRelatedRecord(comment.post),
-        page: toRelatedRecord(comment.page),
-        custom: toRelatedRecord(
+        post: toCommentRelatedRecord(comment.post),
+        page: toCommentRelatedRecord(comment.page),
+        custom: toCommentRelatedRecord(
           visibility === "ALL" ||
             comment.customPost?.status === PostStatus.PUBLISHED
             ? (comment.customPost ?? null)
             : null,
         ),
       }));
-      return { list, total: Number(countRows[0]?.count) || 0 };
+      return { list, total: countRows[0]?.count ?? 0 };
     },
     async listPublic(input: CommentTargetReference) {
       let where: SQL | undefined = inArray(schema.comment.status, [

@@ -10,6 +10,8 @@ type MockQueryModel = {
 };
 
 type MockQuery = {
+  category: MockQueryModel;
+  tag: MockQueryModel;
   comment: MockQueryModel;
   page: MockQueryModel;
   post: MockQueryModel;
@@ -103,6 +105,14 @@ export const createMockDb = (): MockDb => {
     rollback: vi.fn(chain),
     commit: vi.fn(chain),
     query: {
+      category: {
+        findMany: vi.fn(queryChain),
+        findFirst: vi.fn(queryChain),
+      },
+      tag: {
+        findMany: vi.fn(queryChain),
+        findFirst: vi.fn(queryChain),
+      },
       comment: {
         findMany: vi.fn(queryChain),
         findFirst: vi.fn(queryChain),
@@ -168,6 +178,10 @@ export const resetMockDb = (mockDb: MockDb) => {
   reset(mockDb.rollback);
   reset(mockDb.commit);
 
+  reset(mockDb.query.category.findMany);
+  reset(mockDb.query.category.findFirst);
+  reset(mockDb.query.tag.findMany);
+  reset(mockDb.query.tag.findFirst);
   reset(mockDb.query.comment.findMany);
   reset(mockDb.query.comment.findFirst);
   reset(mockDb.query.page.findMany);

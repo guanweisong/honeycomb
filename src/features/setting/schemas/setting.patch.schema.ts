@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { VersionSchema } from "@/lib/validation/version.schema";
 import { hasUpdateFields } from "@/lib/validation/validation";
 import { NullableLocalizedInputSchema } from "@/lib/i18n/i18n";
 import { IdSchema } from "@/lib/validation/id.schema";
@@ -8,7 +8,7 @@ import { SettingAdminUpdateSchema } from "@/features/setting/schemas/setting.adm
 export const SettingPatchSchema = SettingAdminUpdateSchema.partial()
   .extend({
     id: IdSchema,
-    expectedVersion: z.number().int().nonnegative(),
+    expectedVersion: VersionSchema,
     siteName: NullableLocalizedInputSchema.optional(),
     siteSubName: NullableLocalizedInputSchema.optional(),
     siteCopyright: NullableLocalizedInputSchema.optional(),

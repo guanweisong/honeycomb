@@ -74,10 +74,10 @@ const PasskeySettingsPanel = () => {
     if (!renameTarget || !renameName.trim()) return false;
     return mutation.run({
       mutate: () =>
-        authClient.$fetch("/passkey/update-passkey", {
-          method: "POST",
-          body: { id: renameTarget.id, name: renameName.trim() },
-        }),
+        authClient.passkey.updatePasskey(
+          { id: renameTarget.id, name: renameName.trim() },
+          { disableSignal: true },
+        ),
       failure: "Passkey 重命名失败",
       success: "Passkey 已重命名",
       committed: () => {
@@ -92,10 +92,10 @@ const PasskeySettingsPanel = () => {
     if (!deleteTarget) return false;
     return mutation.run({
       mutate: () =>
-        authClient.$fetch("/passkey/delete-passkey", {
-          method: "POST",
-          body: { id: deleteTarget },
-        }),
+        authClient.passkey.deletePasskey(
+          { id: deleteTarget },
+          { disableSignal: true },
+        ),
       failure: "Passkey 删除失败",
       success: "Passkey 已删除",
       committed: () => setDeleteTarget(null),

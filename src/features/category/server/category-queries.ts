@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, count, eq, getTableName, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import { repositoryPaginationDefaults } from "@/lib/validation/pagination";
@@ -15,7 +15,7 @@ import type {
   CategoryVisibility,
 } from "@/features/category/types/category.list";
 import { flattenCategoryHierarchy } from "@/features/category/tree";
-import { withTranslations } from "@/features/category/server/category-translations";
+import { toCategoryReadRecord } from "@/features/category/server/category-translations";
 
 export async function findCategory(db: Database, id: string) {
   const [value] = await observeDbOperation("category.update", "select", () =>
@@ -67,16 +67,19 @@ export async function listCategories(
     ["status"],
   );
   if (title) {
+    const translationTable = sql.identifier(
+      getTableName(schema.categoryTranslation),
+    );
     const titleMatch = sql`exists (
           select 1 from ${schema.categoryTranslation}
-          where ${schema.categoryTranslation.categoryId} = ${schema.category.id}
-            and ${schema.categoryTranslation.title} like ${`%${title}%`}
+          where ${translationTable}.${sql.identifier(schema.categoryTranslation.categoryId.name)} = ${schema.category.id}
+            and ${translationTable}.${sql.identifier(schema.categoryTranslation.title.name)} like ${`%${title}%`}
         )`;
-    where = where ? and(where, titleMatch) : titleMatch;
+    where = and(where, titleMatch);
   }
   if (visibility === "PUBLIC_ONLY") {
     const enabled = eq(schema.category.status, EnableStatus.ENABLE);
-    where = where ? and(where, enabled) : enabled;
+    where = and(where, enabled);
   }
   const orderBy = buildDrizzleOrderBy(
     schema.category,
@@ -86,27 +89,27 @@ export async function listCategories(
   );
   const [list, countRows] = await Promise.all([
     observeDbOperation("category.service.list", "select", () =>
-      db
-        .select()
-        .from(schema.category)
-        .where(where)
-        .orderBy(orderBy)
-        .limit(limit)
-        .offset((page - 1) * limit),
+      db.query.category.findMany({
+        where,
+        orderBy,
+        limit,
+        offset: (page - 1) * limit,
+        with: { translations: true },
+      }),
     ),
     observeDbOperation("category.service.count", "select", () =>
       db
-        .select({ count: sql<number>`count(*)`.as("count") })
+        .select({ count: count().as("count") })
         .from(schema.category)
         .where(where),
     ),
   ]);
   return {
-    list: (await withTranslations(db, list)).map((item) => ({
-      ...item,
+    list: list.map(({ translations, ...row }) => ({
+      ...toCategoryReadRecord(row, translations),
       deepPath: 0,
     })),
-    total: Number(countRows[0]?.count) || 0,
+    total: countRows[0]?.count ?? 0,
   };
 }
 
@@ -115,11 +118,16 @@ export async function getCategoryTree(
   visibility: CategoryVisibility,
 ) {
   const rows = await observeDbOperation("category.service.list", "select", () =>
-    db.select().from(schema.category).orderBy(schema.category.path),
+    db.query.category.findMany({
+      orderBy: schema.category.path,
+      with: { translations: true },
+    }),
   );
   // Assemble before visibility filtering so hidden parents also hide their subtree.
   const visible = new Map<string, boolean>();
-  const localizedRows = await withTranslations(db, rows);
+  const localizedRows = rows.map(({ translations, ...row }) =>
+    toCategoryReadRecord(row, translations),
+  );
   const list = flattenCategoryHierarchy(localizedRows).filter((item) => {
     const enabled =
       visibility === "ALL" ||

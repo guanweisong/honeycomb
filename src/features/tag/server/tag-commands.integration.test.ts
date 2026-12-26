@@ -32,6 +32,7 @@ describe("Tag update transaction result boundary", () => {
   let committed: boolean;
   let failTranslationRead: "never" | "always" | "after-commit";
   let translationReadPhases: boolean[];
+  let translationInserts: number;
 
   beforeAll(async () => {
     snapshot = await createTestDatabaseSnapshot(async (client) => {
@@ -51,10 +52,13 @@ describe("Tag update transaction result boundary", () => {
       committed = false;
       failTranslationRead = "never";
       translationReadPhases = [];
+      translationInserts = 0;
       db = drizzle(client, {
         schema,
         logger: {
           logQuery(query) {
+            if (query.startsWith('insert into "tag_translation"'))
+              translationInserts++;
             if (
               !query.startsWith("select ") ||
               !query.includes('from "tag_translation"')
@@ -112,6 +116,7 @@ describe("Tag update transaction result boundary", () => {
       expect(committed).toBe(true);
       expect(client.transaction).toHaveBeenCalledOnce();
       expect(translationReadPhases).toEqual([false]);
+      expect(translationInserts).toBe(1);
       expect(invalidator.invalidate).toHaveBeenCalledExactlyOnceWith({
         refreshLayout: true,
         refreshPostDetails: true,

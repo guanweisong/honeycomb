@@ -122,7 +122,7 @@ describe("feature catalog and display boundaries", () => {
     expect(
       await presentationImports(
         path,
-        'import { PostStatusName } from "../types/post.status-name";',
+        'import { PostTypeName } from "../types/post.type-name";',
       ),
     ).toHaveLength(1);
     expect(
@@ -134,7 +134,7 @@ describe("feature catalog and display boundaries", () => {
     expect(
       await presentationImports(
         path,
-        'import { PageStatusName } from "@/features/page/types/page.status-name.ts";',
+        'import { PageTemplateName } from "@/features/page/types/page.template-name.ts";',
       ),
     ).toHaveLength(1);
     expect(

@@ -82,10 +82,14 @@ export async function createPage(
         .onConflictDoNothing({
           target: [schema.page.authorId, schema.page.creationToken],
         })
-        .returning();
+        .returning({ id: schema.page.id, version: schema.page.version });
       if (!created) {
         const [existing] = await tx
-          .select()
+          .select({
+            id: schema.page.id,
+            version: schema.page.version,
+            creationInputHash: schema.page.creationInputHash,
+          })
           .from(schema.page)
           .where(
             and(
@@ -220,7 +224,7 @@ export async function updatePage(
         "当前账户无权保存此页面",
       );
       const [current] = await tx
-        .select()
+        .select({ version: schema.page.version, status: schema.page.status })
         .from(schema.page)
         .where(eq(schema.page.id, input.id))
         .limit(1);
@@ -275,43 +279,36 @@ export async function updatePage(
           "CONFLICT",
           "页面已修改，请核对最新内容后重试",
         );
-      if (title !== undefined || content !== undefined) {
+      if (title !== undefined && sanitizedContent !== undefined) {
+        await tx
+          .insert(schema.pageTranslation)
+          .values(toPageTranslationRows(id, title, sanitizedContent))
+          .onConflictDoUpdate({
+            target: [
+              schema.pageTranslation.pageId,
+              schema.pageTranslation.locale,
+            ],
+            set: {
+              title: sql`excluded.title`,
+              content: sql`excluded.content`,
+            },
+          });
+      } else if (title !== undefined || sanitizedContent !== undefined) {
         for (const locale of supportedLanguages) {
-          if (title !== undefined && sanitizedContent !== undefined) {
-            await tx
-              .insert(schema.pageTranslation)
-              .values({
-                pageId: id,
-                locale,
-                title: title[locale],
-                content: sanitizedContent[locale],
-              })
-              .onConflictDoUpdate({
-                target: [
-                  schema.pageTranslation.pageId,
-                  schema.pageTranslation.locale,
-                ],
-                set: {
-                  title: title[locale],
-                  content: sanitizedContent[locale],
-                },
-              });
-          } else {
-            await tx
-              .update(schema.pageTranslation)
-              .set({
-                ...(title !== undefined ? { title: title[locale] } : {}),
-                ...(sanitizedContent !== undefined
-                  ? { content: sanitizedContent[locale] }
-                  : {}),
-              })
-              .where(
-                and(
-                  eq(schema.pageTranslation.pageId, id),
-                  eq(schema.pageTranslation.locale, locale),
-                ),
-              );
-          }
+          await tx
+            .update(schema.pageTranslation)
+            .set({
+              ...(title !== undefined ? { title: title[locale] } : {}),
+              ...(sanitizedContent !== undefined
+                ? { content: sanitizedContent[locale] }
+                : {}),
+            })
+            .where(
+              and(
+                eq(schema.pageTranslation.pageId, id),
+                eq(schema.pageTranslation.locale, locale),
+              ),
+            );
         }
       }
 

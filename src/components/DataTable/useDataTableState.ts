@@ -40,27 +40,16 @@ export function normalizeDataTableParams(
 // 后台表格保持每页 20 条的展示策略，独立于 API 缺省查询量。
 const tablePaginationDefaults = { page: paginationDefaults.page, limit: 20 };
 
-export function useDataTableState<TData = unknown>(
-  options: UseDataTableStateOptions<TData>,
+export function useDataTableState(
+  options: UseDataTableStateOptions,
 ): UseDataTableStateResult {
-  const { pagination, onChange, onSelectionChange } = options;
+  const { pagination, clearSelection } = options;
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     [],
   );
   const [paginationState, setPaginationState] =
     React.useState<DataTablePaginationState>(tablePaginationDefaults);
-  const onChangeRef = React.useRef(onChange);
-  const onSelectionChangeRef = React.useRef(onSelectionChange);
-
-  React.useEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
-
-  React.useEffect(() => {
-    onSelectionChangeRef.current = onSelectionChange;
-  }, [onSelectionChange]);
-
   const requestParams = React.useMemo(
     () =>
       normalizeDataTableParams({
@@ -72,17 +61,9 @@ export function useDataTableState<TData = unknown>(
     [columnFilters, pagination, paginationState, sorting],
   );
 
-  React.useEffect(() => {
-    onChangeRef.current?.(requestParams);
-  }, [requestParams]);
-
-  React.useEffect(() => {
-    onSelectionChangeRef.current?.([]);
-  }, []);
-
   const handleSortingChange = React.useCallback(
     (updaterOrValue: React.SetStateAction<SortingState>) => {
-      onSelectionChangeRef.current?.([]);
+      clearSelection();
       setSorting(updaterOrValue);
       if (pagination) {
         setPaginationState((previous) => ({
@@ -91,12 +72,12 @@ export function useDataTableState<TData = unknown>(
         }));
       }
     },
-    [pagination],
+    [pagination, clearSelection],
   );
 
   const handleColumnFiltersChange = React.useCallback(
     (updaterOrValue: React.SetStateAction<ColumnFiltersState>) => {
-      onSelectionChangeRef.current?.([]);
+      clearSelection();
       setColumnFilters(updaterOrValue);
       if (pagination) {
         setPaginationState((previous) => ({
@@ -105,15 +86,15 @@ export function useDataTableState<TData = unknown>(
         }));
       }
     },
-    [pagination],
+    [pagination, clearSelection],
   );
 
   const handlePaginationChange = React.useCallback(
     (value: DataTablePaginationState) => {
-      onSelectionChangeRef.current?.([]);
+      clearSelection();
       setPaginationState(value);
     },
-    [],
+    [clearSelection],
   );
 
   return {

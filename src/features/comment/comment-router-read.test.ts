@@ -57,7 +57,7 @@ describe("Comment Router", () => {
           createdAt: new Date(),
         },
       ];
-      const mockCount = [{ count: "2" }];
+      const mockCount = [{ count: 2 }];
 
       mockDb.query.comment.findMany.mockResolvedValueOnce(mockComments);
       mockDb.where.mockResolvedValueOnce(mockCount);

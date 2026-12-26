@@ -48,7 +48,7 @@ export function generateStaticParams() {
 async function getPrefetchedPostDetail(id: string) {
   "use cache";
 
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheLife("hours");
   cacheTag(POST_DETAILS_CACHE_TAG, postDetailCacheTag(id));
 
   const trpc = await createServerClient({

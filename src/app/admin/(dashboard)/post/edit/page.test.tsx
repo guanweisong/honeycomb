@@ -71,27 +71,6 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
   useCan: () => true,
   useCurrentUser: () => ({ user: { id: "owner" } }),
 }));
-vi.mock("@/components/Sheet", () => ({
-  Sheet: ({
-    children,
-    onConfirm,
-    onOpenChange,
-  }: {
-    children: React.ReactNode;
-    onConfirm: () => void;
-    onOpenChange: () => void;
-  }) => (
-    <div>
-      {children}
-      <button type="button" onClick={onConfirm}>
-        Confirm cover
-      </button>
-      <button type="button" onClick={onOpenChange}>
-        Cancel cover
-      </button>
-    </div>
-  ),
-}));
 vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
 vi.mock("@/app/admin/(dashboard)/components/MediaPageShell", () => {
   state.mediaModuleLoads += 1;
@@ -220,9 +199,11 @@ describe("post editor interaction boundary", () => {
 describe("post cover media loading", () => {
   it("loads the media module only on open and preserves cancel, selection and fresh sessions", async () => {
     const container = document.createElement("div");
+    document.body.append(container);
     const root = createRoot(container);
     const click = async (text: string) => {
-      const button = Array.from(container.querySelectorAll("button")).find(
+      const scope = document.querySelector('[role="dialog"]') ?? container;
+      const button = Array.from(scope.querySelectorAll("button")).find(
         (item) => item.textContent === text,
       );
       if (!button) throw new Error(`Missing ${text}`);
@@ -235,15 +216,17 @@ describe("post cover media loading", () => {
       expect(container.textContent).not.toContain("Select image");
       await click("Choose cover");
       expect(state.mediaModuleLoads).toBe(1);
-      expect(container.textContent).toContain("Select image");
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+        "Select image",
+      );
       await click("Select image");
-      await click("Cancel cover");
+      await click("取消");
       expect(state.setValue).not.toHaveBeenCalled();
       await click("Choose cover");
-      await click("Confirm cover");
+      await click("确定");
       expect(state.setValue).not.toHaveBeenCalled();
       await click("Select image");
-      await click("Confirm cover");
+      await click("确定");
       expect(state.setValue).toHaveBeenCalledExactlyOnceWith(
         "coverId",
         "chosen-cover",
@@ -252,9 +235,10 @@ describe("post cover media loading", () => {
       expect(state.setCoverPreview).toHaveBeenCalledExactlyOnceWith({
         id: "chosen-cover",
       });
-      expect(container.textContent).not.toContain("Select image");
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
     } finally {
       await act(async () => root.unmount());
+      container.remove();
     }
   });
 });

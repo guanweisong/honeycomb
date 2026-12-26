@@ -45,26 +45,16 @@ describe("Tag Router", () => {
           createdAt: new Date(),
         },
       ];
-      const mockCount = [{ count: "2" }];
-
-      // 设置标签列表查询的模拟调用链。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockReturnValueOnce(mockDb);
-      mockDb.orderBy.mockReturnValueOnce(mockDb);
-      mockDb.limit.mockReturnValueOnce(mockDb);
-      mockDb.offset.mockResolvedValueOnce(mockTags);
-
-      // 设置总数查询的模拟调用。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockResolvedValueOnce(mockCount);
-      mockDb.where.mockResolvedValueOnce([
-        { tagId: TEST_IDS.ID_1, locale: "en", name: "Tag 1" },
-        { tagId: TEST_IDS.ID_1, locale: "zh", name: "标签1" },
-        { tagId: TEST_IDS.ID_2, locale: "en", name: "Tag 2" },
-        { tagId: TEST_IDS.ID_2, locale: "zh", name: "标签2" },
-      ]);
+      mockDb.query.tag.findMany.mockResolvedValueOnce(
+        mockTags.map(({ name, ...tag }) => ({
+          ...tag,
+          translations: [
+            { locale: "en", name: name.en },
+            { locale: "zh", name: name.zh },
+          ],
+        })),
+      );
+      mockDb.where.mockResolvedValueOnce([{ count: 2 }]);
 
       const caller = tagRouter.createCaller(createMockContext(null, mockDb));
 
@@ -77,21 +67,8 @@ describe("Tag Router", () => {
     });
 
     it("should handle empty tag list", async () => {
-      const mockTags: [] = [];
-      const mockCount = [{ count: "0" }];
-
-      // 设置空标签列表查询的模拟调用链。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockReturnValueOnce(mockDb);
-      mockDb.orderBy.mockReturnValueOnce(mockDb);
-      mockDb.limit.mockReturnValueOnce(mockDb);
-      mockDb.offset.mockResolvedValueOnce(mockTags);
-
-      // 设置总数查询的模拟调用。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockResolvedValueOnce(mockCount);
+      mockDb.query.tag.findMany.mockResolvedValueOnce([]);
+      mockDb.where.mockResolvedValueOnce([{ count: 0 }]);
 
       const caller = tagRouter.createCaller(createMockContext(null, mockDb));
 
