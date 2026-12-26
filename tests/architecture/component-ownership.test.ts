@@ -159,22 +159,36 @@ describe("component ownership", () => {
   });
 
   it.each(["post", "page"])(
-    "keeps %s publication display in app and tied to its own state contract",
+    "keeps %s publication display in app and tied to both state contracts",
     async (feature) => {
-      const path = `src/app/admin/(dashboard)/${feature}/list/components/publication-status-tone.ts`;
+      const path = "src/app/admin/(dashboard)/lib/publication-status-tone.ts";
       const dependencies = await moduleDependencies(
         readFileSync(path, "utf8"),
         path,
       );
-      expect(dependencies).toContainEqual({
-        specifier: `@/features/${feature}/types/${feature}.status`,
+      for (const owner of ["page", "post"]) {
+        expect(dependencies).toContainEqual({
+          specifier: `@/features/${owner}/types/${owner}.status`,
+          typeOnly: true,
+        });
+      }
+      const consumer = `src/app/admin/(dashboard)/${feature}/list/components/constants/${feature}-list-table-columns.tsx`;
+      expect(
+        await moduleDependencies(readFileSync(consumer, "utf8"), consumer),
+      ).toContainEqual({
+        specifier: "@/app/admin/(dashboard)/lib/publication-status-tone",
         typeOnly: false,
       });
+      expect(
+        existsSync(
+          `src/app/admin/(dashboard)/${feature}/list/components/publication-status-tone.ts`,
+        ),
+      ).toBe(false);
       expect(
         dependencies.filter(({ specifier }) =>
           specifier.startsWith("@/features/"),
         ),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
       expect(
         existsSync("src/components/admin/publication-status-tone.ts"),
       ).toBe(false);

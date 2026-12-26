@@ -12,6 +12,7 @@ import type { Database } from "@/lib/db/db";
 import { TagType } from "@/features/tag/types/tag.type";
 import { createMediaRepository } from "@/features/media/server/media-repository";
 import { destroyMedia } from "@/features/media/server/media-delete";
+import { destroyTags } from "@/features/tag/server/tag-commands";
 import { UserLevel } from "@/features/user/types/user.level";
 import { MultiLangEnum } from "@/lib/i18n/i18n";
 import { UserStatus } from "@/features/user/types/user.status";
@@ -261,5 +262,37 @@ describe("media deletion outcomes and related post versions", () => {
       expect(await versions(db)).toEqual(original);
       expect(storage.deleteObjects).toHaveBeenCalledTimes(1);
       expect(cache.invalidate).toHaveBeenCalledTimes(1);
+    }));
+});
+
+const advanced = { affected: 8, "also-affected": 8, unaffected: 7 };
+
+describe("post versions on related deletion", () => {
+  it("increments once per affected post across multiple deleted tags and roles, not on retries", () =>
+    withDatabase(async (db) => {
+      const cache = invalidator();
+      await expect(
+        destroyTags(db, ["a", "b", "a", "missing"], cache),
+      ).resolves.toEqual({ success: true, publicSync: "completed" });
+      expect(await versions(db)).toEqual(advanced);
+      expect(await db.select().from(schema.postTag)).toEqual([
+        { postId: "unaffected", tagId: "keep", type: TagType.ACTOR },
+      ]);
+      await destroyTags(db, ["a", "b"], cache);
+      await destroyTags(db, [], cache);
+      expect(await versions(db)).toEqual(advanced);
+      expect(cache.invalidate).toHaveBeenCalledTimes(3);
+    }));
+  it("rolls back tag deletion and revision together and never invalidates", () =>
+    withDatabase(async (db, client) => {
+      await client.execute(
+        "CREATE TRIGGER reject_tag_delete BEFORE DELETE ON tag BEGIN SELECT RAISE(ABORT, 'test deletion rejected'); END",
+      );
+      const cache = invalidator();
+      await expect(destroyTags(db, ["a", "b"], cache)).rejects.toThrow();
+      expect(await versions(db)).toEqual(original);
+      expect(await db.select().from(schema.postTag)).toHaveLength(5);
+      expect(await db.select().from(schema.tag)).toHaveLength(3);
+      expect(cache.invalidate).not.toHaveBeenCalled();
     }));
 });

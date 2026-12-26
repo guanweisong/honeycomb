@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
+import type { Client } from "@libsql/client/node";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MultiLangEnum } from "@/lib/i18n/i18n";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
@@ -25,70 +26,68 @@ const cache = (state: "completed" | "degraded" = "completed") => ({
 });
 
 describe("Tag update transaction result boundary", () => {
-  let directory: string | undefined;
-  let client: Client | undefined;
+  let snapshot: Uint8Array;
+  let client: Client;
   let db: Database;
   let committed: boolean;
   let failTranslationRead: "never" | "always" | "after-commit";
   let translationReadPhases: boolean[];
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    client?.close();
-    client = undefined;
-    if (directory) {
-      rmSync(directory, { recursive: true, force: true });
-      expect(existsSync(directory)).toBe(false);
-      directory = undefined;
-    }
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      const db = drizzle(client, { schema });
+      await migrate(db, { migrationsFolder: "drizzle" });
+      await db.insert(schema.tag).values({ id: "subject" });
+      await db.insert(schema.tagTranslation).values([
+        { tagId: "subject", locale: MultiLangEnum.En, name: "Before" },
+        { tagId: "subject", locale: MultiLangEnum.Zh, name: "之前" },
+      ]);
+    });
   });
 
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-tag-boundary-"));
-    const info = lstatSync(directory);
-    expect(info.isSymbolicLink()).toBe(false);
-    if (process.getuid) expect(info.uid).toBe(process.getuid());
-    client = createClient({ url: `file:${join(directory, "test.db")}` });
-    committed = false;
-    failTranslationRead = "never";
-    translationReadPhases = [];
-    db = drizzle(client, {
-      schema,
-      logger: {
-        logQuery(query) {
-          if (
-            !query.startsWith("select ") ||
-            !query.includes('from "tag_translation"')
-          )
-            return;
-          translationReadPhases.push(committed);
-          if (
-            failTranslationRead === "always" ||
-            (failTranslationRead === "after-commit" && committed)
-          ) {
-            throw new Error("translation read unavailable");
-          }
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      client = localClient;
+      committed = false;
+      failTranslationRead = "never";
+      translationReadPhases = [];
+      db = drizzle(client, {
+        schema,
+        logger: {
+          logQuery(query) {
+            if (
+              !query.startsWith("select ") ||
+              !query.includes('from "tag_translation"')
+            )
+              return;
+            translationReadPhases.push(committed);
+            if (
+              failTranslationRead === "always" ||
+              (failTranslationRead === "after-commit" && committed)
+            ) {
+              throw new Error("translation read unavailable");
+            }
+          },
         },
-      },
-    });
-    await migrate(db, { migrationsFolder: "drizzle" });
-    await db.insert(schema.tag).values({ id: "subject" });
-    await db.insert(schema.tagTranslation).values([
-      { tagId: "subject", locale: MultiLangEnum.En, name: "Before" },
-      { tagId: "subject", locale: MultiLangEnum.Zh, name: "之前" },
-    ]);
-    // Observe the real driver's successful COMMIT, not merely callback completion.
-    const transaction = client.transaction.bind(client);
-    vi.spyOn(client, "transaction").mockImplementation(async (...args) => {
-      const tx = await transaction(...args);
-      const commit = tx.commit.bind(tx);
-      vi.spyOn(tx, "commit").mockImplementation(async () => {
-        await commit();
-        committed = true;
       });
-      return tx;
-    });
-  });
+      // Observe the real driver's successful COMMIT, not merely callback completion.
+      const transaction = client.transaction.bind(client);
+      vi.spyOn(client, "transaction").mockImplementation(async (...args) => {
+        const tx = await transaction(...args);
+        const commit = tx.commit.bind(tx);
+        vi.spyOn(tx, "commit").mockImplementation(async () => {
+          await commit();
+          committed = true;
+        });
+        return tx;
+      });
+      try {
+        await runTest();
+      } finally {
+        vi.restoreAllMocks();
+      }
+    }, snapshot),
+  );
 
   it.each(["completed", "degraded"] as const)(
     "returns the committed multilingual result with %s sync without a post-commit read",
@@ -111,7 +110,7 @@ describe("Tag update transaction result boundary", () => {
         publicSync: state,
       });
       expect(committed).toBe(true);
-      expect(client?.transaction).toHaveBeenCalledOnce();
+      expect(client.transaction).toHaveBeenCalledOnce();
       expect(translationReadPhases).toEqual([false]);
       expect(invalidator.invalidate).toHaveBeenCalledExactlyOnceWith({
         refreshLayout: true,
@@ -138,7 +137,7 @@ describe("Tag update transaction result boundary", () => {
       updateTag(db, { id: "subject", name: changed }, invalidator),
     ).rejects.toThrow("translation read unavailable");
     expect(translationReadPhases).toEqual([false]);
-    expect(client?.transaction).toHaveBeenCalledOnce();
+    expect(client.transaction).toHaveBeenCalledOnce();
     failTranslationRead = "never";
     expect(
       await db

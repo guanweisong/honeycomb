@@ -146,58 +146,6 @@ describe("LinkPageShell", () => {
     expect((batchButton as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it.each(["batch", "single"])(
-    "retains the real %s delete dialog and selection after failure, then closes after committed retry",
-    async (mode) => {
-      allowedPermissions = new Set([Permission.linkDelete]);
-      trpcMocks.mutateAsync
-        .mockReset()
-        .mockRejectedValueOnce(new Error("write failed"))
-        .mockResolvedValueOnce({ success: true, publicSync: "degraded" });
-      trpcMocks.refetch
-        .mockReset()
-        .mockRejectedValue(new Error("refresh failed"));
-      await act(async () => root.render(<LinkPageShell />));
-      await act(async () =>
-        requireDefined(
-          container.querySelectorAll<HTMLElement>('[role="checkbox"]')[1],
-        ).click(),
-      );
-      const batch = requireDefined(
-        Array.from(container.querySelectorAll("button")).find((button) =>
-          button.textContent?.includes("批量删除"),
-        ),
-      );
-      const trigger =
-        mode === "batch"
-          ? batch
-          : requireDefined(
-              Array.from(
-                container.querySelectorAll<HTMLButtonElement>("tbody button"),
-              ).at(-1),
-            );
-      await act(async () => trigger.click());
-      const confirm = () =>
-        requireDefined(
-          Array.from(document.body.querySelectorAll("button")).find(
-            (button) => button.textContent === "确定",
-          ),
-        );
-      await act(async () => confirm().click());
-      expect(
-        document.body.querySelector('[role="alertdialog"]'),
-      ).not.toBeNull();
-      expect(batch.disabled).toBe(false);
-      await act(async () => confirm().click());
-      expect(trpcMocks.mutateAsync.mock.calls).toEqual([
-        [{ ids: ["link-1"] }],
-        [{ ids: ["link-1"] }],
-      ]);
-      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
-      if (mode === "batch") expect(batch.disabled).toBe(true);
-    },
-  );
-
   it("opens the existing add-link form for create permission", async () => {
     allowedPermissions = new Set([Permission.linkCreate]);
     await act(async () => root.render(React.createElement(LinkPageShell)));

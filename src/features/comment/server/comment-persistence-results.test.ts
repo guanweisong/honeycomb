@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { createCommentCommandRepository } from "@/features/comment/server/comment-command-repository";
+import { createCommentNotificationRepository } from "@/features/comment/server/comment-notification-repository";
 import { toPublicCommentSource } from "@/features/comment/server/comment-dto";
 import { toPublicComment } from "@/features/comment/server/comment-public-dto";
 import { PostStatus } from "@/features/post/types/post.status";
@@ -16,7 +17,10 @@ vi.mock("@/lib/observability/server", () => ({
     operation: () => unknown,
   ) => operation(),
 }));
-describe("required persistence results", () => {
+vi.mock("@/env/client", () => ({
+  clientEnv: { NEXT_PUBLIC_ASSET_URL: "https://assets.test" },
+}));
+describe("required comment persistence results", () => {
   const commentRow: typeof schema.comment.$inferSelect = {
     id: "comment",
     author: "author",
@@ -73,5 +77,19 @@ describe("required persistence results", () => {
       toPublicComment(toPublicCommentSource({ ...commentRow, status: null }))
         .status,
     ).toBeNull();
+  });
+  it("rejects invalid status when loading a notification comment", async () => {
+    const db = createMockDb();
+    db.where.mockResolvedValue([{ ...commentRow, post: null, page: null }]);
+    await expect(
+      createCommentNotificationRepository(asMockDatabase(db)).getComment(
+        "comment",
+      ),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+  });
+  it("rejects invalid status in public comment data", () => {
+    expect(() => toPublicComment(toPublicCommentSource(commentRow))).toThrow(
+      expect.objectContaining({ code: "INTERNAL_SERVER_ERROR" }),
+    );
   });
 });

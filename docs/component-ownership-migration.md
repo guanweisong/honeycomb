@@ -84,7 +84,7 @@
 - 41 个 page/layout/template/route 等框架入口原位保留，路由和 URL 不变；NoData 仅归列表路由。
 - SectionCard 保留原 Card/CardProps 导出名称、JSX 和样式，不添加 client 指令，仍供 RSC 与客户端评论共享。
 - MultiLangText 唯一新增明确 use client 指令；语言切换、缺省回退和两个 SVG 不变，其余原有 RSC/client 指令保持。
-- post/page 各自 publicationStatusToneMap 保留三种字符串键及颜色：PUBLISHED→GREEN、DRAFT→GRAY、TO_AUDIT→AMBER；分别引用自己的状态 enum，StatusBadge 保持共享。
+- post/page 共用后台 app 层的 publicationStatusToneMap，保持三种字符串键及颜色：PUBLISHED→GREEN、DRAFT→GRAY、TO_AUDIT→AMBER；类型同时满足两者的状态 enum，StatusBadge 保持共享。
 - media/admin 收拢只改变路径，原查询/上传/删除/取消/选择行为、导出、动态加载保持。通用 editor 仍仅定义媒体 renderer，由 EditorMediaProvider 注入，不反向依赖 feature。
 - 日期工具保留本地时间与无效值行为，不与 UTC/account-security 格式化合并；未新增通用 fixture、barrel 或假想共享抽象。
 
