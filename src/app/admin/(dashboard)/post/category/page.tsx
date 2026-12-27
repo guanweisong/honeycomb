@@ -74,8 +74,9 @@ const Category = () => {
       errorMessage: "删除失败",
     });
     if (state === "success") {
+      const deletedIds = new Set(ids);
       tableState.setSelectedRowIds((selected) =>
-        selected.filter((id) => !ids.includes(id)),
+        selected.filter((id) => !deletedIds.has(id)),
       );
     }
     return state === "success";

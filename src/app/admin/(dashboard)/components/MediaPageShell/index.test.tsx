@@ -15,10 +15,6 @@ type MediaIndexQuery = typeof trpcClient.media.index.query;
 import { Permission } from "@/lib/auth/permissions";
 import type { MediaRecord as MediaViewModel } from "@/features/media/types/media.record";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 let accountId: string | undefined = "user-1";
 let allowedPermissions = new Set<Permission>();
 const existingMedia: MediaViewModel = {

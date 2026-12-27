@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const inputMocks = vi.hoisted(() => ({
   onChange: undefined as
-    ((event: { target: { value: string } }) => void) | undefined,
+    | ((event: { target: { value: string } }) => void)
+    | undefined,
 }));
 
 vi.mock("@/components/ui/button", () => ({
@@ -40,10 +41,6 @@ vi.mock("@/components/Editor/components/ToolbarButton", () => ({
 }));
 
 import { ToolbarLinkItem } from "@/components/Editor/components/ToolbarLinkItem";
-
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("ToolbarLinkItem", () => {
   let container: HTMLDivElement;

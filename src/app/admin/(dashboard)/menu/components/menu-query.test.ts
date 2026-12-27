@@ -87,11 +87,10 @@ vi.mock("@/lib/trpc/client/trpc", () => ({
   },
 }));
 
-import { getMenuQueryInputs, useMenuQuery } from "@/app/admin/(dashboard)/menu/components/menu-query";
-
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
+import {
+  getMenuQueryInputs,
+  useMenuQuery,
+} from "@/app/admin/(dashboard)/menu/components/menu-query";
 
 describe("menu query inputs", () => {
   it("preserves the collection limits and unfiltered admin menu input", () => {

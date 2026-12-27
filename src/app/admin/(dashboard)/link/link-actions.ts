@@ -6,6 +6,7 @@ import type { LinkRecord as LinkEntity } from "@/features/link/types/link.record
 import { useAdminRecordActions } from "@/app/admin/(dashboard)/lib/use-admin-record-actions";
 import { trpc } from "@/lib/trpc/client/trpc";
 import {
+  createAdminListRefresh,
   submitAdminRecordUpdate,
   type AdminDialogState,
   type AdminListActionOptions,
@@ -22,12 +23,10 @@ export function submitLinkUpdate(options: SubmitLinkUpdateOptions) {
 
 export function useLinkActions(options: AdminListActionOptions<LinkEntity>) {
   const utils = trpc.useUtils();
-  const refetch = async () => {
-    await utils.link.adminIndex
-      .invalidate(undefined, { refetchType: "none" })
-      .catch(() => {});
-    return options.refetch();
-  };
+  const refetch = createAdminListRefresh(
+    utils.link.adminIndex,
+    options.refetch,
+  );
   const create = trpc.link.create.useMutation();
   const update = trpc.link.update.useMutation();
   const destroy = trpc.link.destroy.useMutation();

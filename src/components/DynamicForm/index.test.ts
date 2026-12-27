@@ -32,10 +32,6 @@ if (typeof ResizeObserver === "undefined") {
   } as typeof ResizeObserver;
 }
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 describe("DynamicForm", () => {
   let container: HTMLDivElement;
   let root: Root;

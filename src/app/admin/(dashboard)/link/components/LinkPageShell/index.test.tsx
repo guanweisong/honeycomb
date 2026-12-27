@@ -16,10 +16,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { waitFor } from "@testing-library/react";
 import { Permission } from "@/lib/auth/permissions";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 beforeAll(() => {
   globalThis.ResizeObserver = class {
     observe() {}

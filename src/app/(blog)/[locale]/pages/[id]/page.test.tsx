@@ -8,10 +8,6 @@ import { PostStatus } from "@/features/post/types/post.status";
 import { PageTemplate } from "@/features/page/types/page.template";
 import { EnableStatus } from "@/lib/validation/enable-status";
 
-(
-  globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 const mockPageDetail = vi.fn();
 const mockCreateServerClient = vi.fn();
 const mockComments = vi.fn();

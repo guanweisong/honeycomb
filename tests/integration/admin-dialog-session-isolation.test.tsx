@@ -31,9 +31,6 @@ vi.mock("@/lib/trpc/client/trpc", () => {
 import { useUserActions } from "@/app/admin/(dashboard)/user/user-actions";
 import { useLinkActions } from "@/app/admin/(dashboard)/link/link-actions";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
 const id = "000000000000000000000001";
 const user: UserRecord = {
   id,

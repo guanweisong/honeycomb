@@ -46,6 +46,24 @@ export type AdminListActionOptions<Record> = {
   refetch: () => unknown;
 };
 
+/** Mark all cached filter variants stale, then refresh only the current list. */
+export function createAdminListRefresh(
+  procedure: {
+    invalidate: (
+      input: undefined,
+      filters: { refetchType: "none" },
+    ) => Promise<unknown>;
+  },
+  refetch: () => unknown,
+) {
+  return async () => {
+    await procedure
+      .invalidate(undefined, { refetchType: "none" })
+      .catch(() => {});
+    return refetch();
+  };
+}
+
 interface RunAdminMutationOptions<Input, Result> extends AdminMutationFeedback {
   input: Input;
   mutate: (input: Input) => Promise<Result>;

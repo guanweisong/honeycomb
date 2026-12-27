@@ -33,10 +33,6 @@ vi.mock("@/components/ui/button", () => ({
 
 import { ToolbarGroupItem } from "@/components/Editor/components/ToolbarGroupItem";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 describe("ToolbarGroupItem", () => {
   let container: HTMLDivElement;
   let root: Root;

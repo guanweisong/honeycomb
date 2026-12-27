@@ -18,18 +18,6 @@ import {
   type SocialProviderId,
 } from "@/lib/auth/providers";
 
-const providerLabels = SOCIAL_PROVIDER_LABELS;
-
-// 与无 fetchOptions 的实际调用一致，避免泛型 ReturnType 丢失响应字段类型。
-type AccountItem = Pick<
-  NonNullable<
-    Awaited<
-      ReturnType<typeof authClient.listAccounts<Record<never, never>>>
-    >["data"]
-  >[number],
-  "id" | "providerId" | "accountId"
->;
-
 type Props = {
   providers: SocialProviderId[];
 };
@@ -44,7 +32,10 @@ const LinkedAccountsPanel = ({
   userId,
 }: Props & { userId?: string }) => {
   const mutation = useAccountMutation();
-  const [unlinkTarget, setUnlinkTarget] = useState<AccountItem | null>(null);
+  const [unlinkTarget, setUnlinkTarget] = useState<{
+    id: string;
+    provider: SocialProviderId;
+  } | null>(null);
 
   const queryClient = useQueryClient();
   const accountsQuery = useQuery({
@@ -128,7 +119,7 @@ const LinkedAccountsPanel = ({
           return (
             <Item
               key={provider}
-              title={providerLabels[provider]}
+              title={SOCIAL_PROVIDER_LABELS[provider]}
               description={account ? "已关联" : "未关联"}
               actions={
                 <>
@@ -138,7 +129,9 @@ const LinkedAccountsPanel = ({
                       variant="outline"
                       size="sm"
                       onClickCapture={focusDialogOpener}
-                      onClick={() => setUnlinkTarget(account)}
+                      onClick={() =>
+                        setUnlinkTarget({ id: account.id, provider })
+                      }
                       disabled={mutation.pending}
                     >
                       解除关联
@@ -175,7 +168,7 @@ const LinkedAccountsPanel = ({
           }
         }}
         title="解除账号关联"
-        description={`确定解除 ${unlinkTarget ? (Object.entries(providerLabels).find(([id]) => id === unlinkTarget.providerId)?.[1] ?? unlinkTarget.providerId) : "该账号"} 关联吗？`}
+        description={`确定解除 ${unlinkTarget ? SOCIAL_PROVIDER_LABELS[unlinkTarget.provider] : "该账号"} 关联吗？`}
         onOK={unlinkAccount}
         OKProps={{ children: "确认解除", disabled: mutation.pending }}
         type="danger"
