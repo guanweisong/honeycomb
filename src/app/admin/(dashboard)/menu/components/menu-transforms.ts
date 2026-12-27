@@ -65,20 +65,6 @@ export function toggleMenuSelection(
   ];
 }
 
-export function isMenuSelected(
-  checkedList: MenuEntityTree[],
-  item: MenuSelectableItem,
-): boolean {
-  return checkedList.some((menu) => menu.id === item.id);
-}
-
-export function isMenuSelectionDisabled(
-  checkedList: MenuEntityTree[],
-  item: MenuSelectableItem,
-): boolean {
-  return checkedList.some((menu) => menu.parent === item.id);
-}
-
 export function formatMenuTree(
   checkedList: MenuEntityTree[],
 ): SortableMenuNode[] {

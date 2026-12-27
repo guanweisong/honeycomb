@@ -1,24 +1,15 @@
 import React from "react";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-
 import { EmptyState } from ".";
 
+afterEach(cleanup);
+
 describe("EmptyState", () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
-  afterEach(() => {
-    act(() => root?.unmount());
-    container?.remove();
-  });
-
   it("renders the empty-state title with centered spacing", () => {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    act(() => root.render(<EmptyState title="没有内容" className="py-20" />));
+    const { container } = render(
+      <EmptyState title="没有内容" className="py-20" />,
+    );
 
     expect(container.textContent).toBe("没有内容");
     expect(container.firstElementChild?.className).toContain("text-center");

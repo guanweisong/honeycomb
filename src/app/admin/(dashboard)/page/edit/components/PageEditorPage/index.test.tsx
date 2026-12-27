@@ -804,25 +804,52 @@ describe("PageEditorPage", () => {
       readPageCreationAttempt(mocks.actorId, otherTab.creationToken),
     ).toEqual(otherTab);
   });
-  it("keeps new typing during a creation and backs it up before navigation", async () => {
-    await render(null);
-    await act(async () => {
-      requireDefined(mocks.form).setValue("title", originalDetail.title);
-      requireDefined(mocks.form).setValue("content", originalDetail.content);
-    });
-    const pending = Promise.withResolvers<{ id: string; version: number }>();
-    mocks.create.mockReturnValue(pending.promise);
-    await save();
-    await editTitle("later creation edit");
-    await act(async () => pending.resolve({ id: pageId, version: 0 }));
-    const saved = JSON.parse(
-      localStorage.getItem(`honeycomb:draft:page:draft-user:${pageId}`) ??
-        "null",
-    );
-    expect(saved.values.title.zh).toBe("later creation edit");
-    expect(saved.values.baseVersion).toBe(0);
-    expect(mocks.push).toHaveBeenCalledTimes(1);
-  });
+  it.each([true, false])(
+    "keeps new typing during creation (backup succeeds=%s)",
+    async (backupSucceeds) => {
+      await render(null);
+      await act(async () => {
+        requireDefined(mocks.form).setValue("title", originalDetail.title);
+        requireDefined(mocks.form).setValue("content", originalDetail.content);
+      });
+      const pending = Promise.withResolvers<{ id: string; version: number }>();
+      mocks.create.mockReturnValue(pending.promise);
+      await save();
+      await editTitle("later creation edit");
+      const key = `honeycomb:draft:page:draft-user:${pageId}`;
+      const setItem = Storage.prototype.setItem;
+      const storage = vi
+        .spyOn(Storage.prototype, "setItem")
+        .mockImplementation(function (this: Storage, k, v) {
+          if (!backupSucceeds && k === key)
+            throw new DOMException("quota", "QuotaExceededError");
+          setItem.call(this, k, v);
+        });
+      try {
+        await act(async () => pending.resolve({ id: pageId, version: 0 }));
+        expect(mocks.create).toHaveBeenCalledOnce();
+        if (backupSucceeds) {
+          const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+          expect(saved.values.title.zh).toBe("later creation edit");
+          expect(saved.values.baseVersion).toBe(0);
+          expect(mocks.push).toHaveBeenCalledTimes(1);
+        } else {
+          expect(localStorage.getItem(key)).toBeNull();
+          expect(requireDefined(mocks.form).getValues("title.zh")).toBe(
+            "later creation edit",
+          );
+          expect(mocks.push).not.toHaveBeenCalled();
+          expect(mocks.warning).toHaveBeenCalledWith(
+            expect.stringContaining("后续编辑无法备份"),
+          );
+          expect(readPageCreationAttempt(mocks.actorId)).not.toBeNull();
+          expect(container.textContent).toContain("恢复本地内容以核对");
+        }
+      } finally {
+        storage.mockRestore();
+      }
+    },
+  );
   it("blocks creation when frozen input cannot be persisted, without clearing input", async () => {
     await render(null);
     await act(async () => {

@@ -212,6 +212,83 @@ it("blocks an entire delete batch before storage when a known cover refers to on
     expect(first.storage.headObject).not.toHaveBeenCalled();
     expect((await first.repo.list({})).total).toBe(2);
   }));
+it.each(["link", "avatar"] as const)(
+  "protects a managed media reference in the second %s scan batch",
+  (kind) =>
+    withDatabase(async (db) => {
+      const { repo, storage, started, objects } = await fixture(db);
+      const media = await registerMediaUpload(
+        repo,
+        storage,
+        started.intent,
+        "actor",
+      );
+      const normalized = media.url.replace("https:", "") + "?v=1";
+      const ids = Array.from(
+        { length: 65 },
+        (_, index) => `z-ref-${String(index).padStart(3, "0")}`,
+      );
+      const targetId = requireDefined(ids.at(-1));
+      if (kind === "link") {
+        await db.insert(schema.link).values(
+          ids.map((id) => ({
+            id,
+            name: id,
+            url: `https://${id}.example.test`,
+            logo:
+              id === targetId ? normalized : "https://elsewhere.test/logo.png",
+          })),
+        );
+      } else {
+        await db.insert(schema.user).values(
+          ids.map((id) => ({
+            id,
+            image: id === targetId ? normalized : null,
+          })),
+        );
+      }
+      await expect(
+        destroyMedia(repo, storage, [media.id], invalidator, "actor", true),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(storage.deleteObjects).not.toHaveBeenCalled();
+      expect(storage.headObject).not.toHaveBeenCalled();
+      expect(await repo.findRegistered(media.id, "actor")).toEqual(media);
+      expect(objects.has(media.key)).toBe(true);
+      if (kind === "link")
+        await db.delete(schema.link).where(eq(schema.link.id, targetId));
+      else
+        await db
+          .update(schema.user)
+          .set({ image: null })
+          .where(eq(schema.user.id, targetId));
+      await expect(
+        destroyMedia(repo, storage, [media.id], invalidator, "actor", true),
+      ).resolves.toMatchObject({ success: true });
+      expect(await repo.findRegistered(media.id, "actor")).toBeNull();
+      expect(objects.has(media.key)).toBe(false);
+    }),
+);
+it("rejects a different actor registering an otherwise valid intent", () =>
+  withDatabase(async (db) => {
+    const { repo, storage, started } = await fixture(db);
+    const payload = verifyUploadIntent(started.intent, "actor");
+    await expect(
+      repo.insertRegistered(
+        { ...payload, actorId: "other-actor" },
+        "media/foreign.png",
+        {
+          size: payload.size,
+          type: "image/png",
+          width: 2,
+          height: 3,
+          color: null,
+        },
+        "actor",
+      ),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await repo.list({})).total).toBe(0);
+    expect(storage.putValidatedObject).not.toHaveBeenCalled();
+  }));
 it("deletes objects first and physically removes ordinary rows", () =>
   withDatabase(async (db) => {
     const { repo, storage, started, objects } = await fixture(db);
@@ -298,10 +375,7 @@ it("can manually register again after deletion while the signed intent remains v
 it("concurrent registrations publish distinct keys but return the single winning record", () =>
   withDatabase(async (db) => {
     const { repo, storage, started, objects } = await fixture(db);
-    let release: () => void = () => undefined;
-    const wait = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: wait, resolve: release } = Promise.withResolvers<void>();
     storage.putValidatedObject.mockImplementationOnce(async (key, bytes) => {
       await wait;
       objects.set(key, bytes);
@@ -435,14 +509,9 @@ it("serializes deletion against a competing content write without creating a bro
       url,
       authToken: "local-test-sentinel",
     });
-    let release: () => void = () => undefined;
-    const wait = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let entered: () => void = () => undefined;
-    const enteredPromise = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const { promise: wait, resolve: release } = Promise.withResolvers<void>();
+    const { promise: enteredPromise, resolve: entered } =
+      Promise.withResolvers<void>();
     storage.deleteObjects.mockImplementation(async (keys) => {
       entered();
       await wait;

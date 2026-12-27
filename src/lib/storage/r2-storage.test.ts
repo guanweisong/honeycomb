@@ -278,6 +278,17 @@ it("bounds streamed candidate reads and destroys oversized streams", async () =>
   expect(body.destroyed).toBe(true);
 });
 
+it("rejects a non-byte stream and releases the storage response", async () => {
+  const body = Readable.from([{ private: "not image bytes" }]);
+  vi.spyOn(S3Client.prototype, "send").mockImplementation(async () => ({
+    Body: body,
+  }));
+  await expect(R2Storage.readObject("media/a.png", 100)).rejects.toThrow(
+    "Invalid object stream",
+  );
+  expect(body.destroyed).toBe(true);
+});
+
 it("expires a silent body and releases the real registration validation slot", async () => {
   vi.stubEnv("AUTH_SECRET", "synthetic-only-storage-timeout-test-secret");
   vi.stubEnv("AUTH_URL", "https://auth.example.test");

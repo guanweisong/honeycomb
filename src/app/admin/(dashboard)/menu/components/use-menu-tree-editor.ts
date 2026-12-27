@@ -7,8 +7,6 @@ import {
   flattenMenuTree,
   formatMenuTree,
   getCheckedMenuList,
-  isMenuSelected,
-  isMenuSelectionDisabled,
   toggleMenuSelection,
   type MenuSelectableItem,
   type CheckedMenuData,
@@ -60,6 +58,9 @@ export function useMenuTreeEditor(
     setBaseline({ rows, version: checkedData.version });
   }, [checkedData, dirty, baseline.version, protectedSnapshot]);
 
+  const selectedIds = new Set(checkedList.map((item) => item.id));
+  const parentIds = new Set(checkedList.map((item) => item.parent));
+
   return {
     checkedList,
     menuTree: formatMenuTree(checkedList),
@@ -68,19 +69,11 @@ export function useMenuTreeEditor(
     removeBranch: (id) => {
       if (baseline.version === undefined) return;
       setCheckedList((current) => {
+        const children = Map.groupBy(current, (item) => item.parent);
         const removed = new Set([id]);
-        let changed = true;
-        while (changed) {
-          changed = false;
-          for (const item of current)
-            if (
-              item.parent &&
-              removed.has(item.parent) &&
-              !removed.has(item.id)
-            ) {
-              removed.add(item.id);
-              changed = true;
-            }
+        for (const parent of removed) {
+          if (!parent) continue;
+          for (const child of children.get(parent) ?? []) removed.add(child.id);
         }
         return current.filter((item) => !removed.has(item.id));
       });
@@ -102,9 +95,8 @@ export function useMenuTreeEditor(
       if (baseline.version === undefined) return;
       setCheckedList(flattenMenuTree(treeData));
     },
-    getCheckedStatus: (item) => isMenuSelected(checkedList, item),
+    getCheckedStatus: (item) => selectedIds.has(item.id),
     getDisabledStatus: (item) =>
-      baseline.version === undefined ||
-      isMenuSelectionDisabled(checkedList, item),
+      baseline.version === undefined || parentIds.has(item.id),
   };
 }

@@ -132,10 +132,8 @@ describe("tag actions and form dialog", () => {
   )(
     "does not close a new session after old $phase completes ($change)",
     async ({ phase, change }) => {
-      let finish!: () => void;
-      const pending = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
+      const { promise: pending, resolve: finish } =
+        Promise.withResolvers<void>();
       if (phase === "write") mocks.create.mockReturnValueOnce(pending);
       else mocks.refetch.mockReturnValueOnce(pending);
       const view = render(<Harness />);

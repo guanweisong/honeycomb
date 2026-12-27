@@ -4,9 +4,12 @@ import {
   getVisibleNodeCount,
   SortableTree,
 } from "@nosferatu500/react-sortable-tree";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import type { CheckedMenuData } from "@/app/admin/(dashboard)/menu/components/menu-transforms";
+import type {
+  CheckedMenuData,
+  MenuSelectableItem,
+} from "@/app/admin/(dashboard)/menu/components/menu-transforms";
 import { Save } from "lucide-react";
 import { renderCategoryTitleByDepth } from "@/app/admin/(dashboard)/post/edit/components/category-title";
 import {
@@ -18,7 +21,8 @@ import { MenuType } from "@/features/menu/types/menu.type";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/LoadingButton";
 import { RetryAlert } from "@/components/Alert";
-import { Checkbox } from "@/components/Checkbox";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { Tabs } from "@/components/Tabs";
 import LoadingState from "@/components/LoadingState";
 import { useMenuActions } from "@/app/admin/(dashboard)/menu/menu-actions";
@@ -71,6 +75,69 @@ function MenuEditor() {
     Math.max(getVisibleNodeCount({ treeData: editor.menuTree }), 1) *
     MENU_TREE_ROW_HEIGHT;
 
+  function renderOptions<Item extends MenuSelectableItem>({
+    items,
+    type,
+    error,
+    loading,
+    fetching,
+    retry,
+    description,
+    retryLabel,
+    title,
+  }: {
+    items: Item[] | undefined;
+    type: MenuType;
+    error: boolean;
+    loading: boolean;
+    fetching: boolean;
+    retry: () => PromiseLike<unknown>;
+    description: string;
+    retryLabel: string;
+    title: (item: Item) => ReactNode;
+  }) {
+    return (
+      <div className="overflow-y-auto bg-gray-50 py-2">
+        {error && (
+          <RetryAlert
+            description={description}
+            retrying={fetching}
+            onRetry={retry}
+            retryLabel={retryLabel}
+          />
+        )}
+        {loading && !items?.length ? (
+          <LoadingState variant="region" />
+        ) : (
+          items?.map((item) => {
+            const label = title(item);
+            return (
+              <div
+                key={item.id}
+                className="px-3 leading-8 transition-all hover:bg-gray-100"
+              >
+                <Label className="inline-flex cursor-pointer font-normal select-text">
+                  <Checkbox
+                    onCheckedChange={(checked) =>
+                      editor.onCheck(item, checked === true, type)
+                    }
+                    checked={editor.getCheckedStatus(item)}
+                    disabled={editor.getDisabledStatus(item)}
+                  />
+                  {label && (
+                    <span className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                      {label}
+                    </span>
+                  )}
+                </Label>
+              </div>
+            );
+          })
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex gap-6">
       <div className="w-72">
@@ -82,87 +149,35 @@ function MenuEditor() {
             {
               label: "分类",
               value: "1",
-              content: (
-                <div className="overflow-y-auto bg-gray-50 py-2">
-                  {categoryError && (
-                    <RetryAlert
-                      description="分类加载失败。"
-                      retrying={categoryFetching}
-                      onRetry={() => retryCategory()}
-                      retryLabel="重试加载分类"
-                    />
-                  )}
-                  {categoryLoading && !categoryList?.list?.length ? (
-                    <LoadingState variant="region" />
-                  ) : (
-                    categoryList?.list?.map((item) => (
-                      <div
-                        key={item.id}
-                        className="px-3 leading-8 transition-all hover:bg-gray-100"
-                      >
-                        <Checkbox
-                          onCheckedChange={(checked) =>
-                            editor.onCheck(
-                              item,
-                              checked === true,
-                              MenuType.CATEGORY,
-                            )
-                          }
-                          checked={editor.getCheckedStatus(item)}
-                          disabled={editor.getDisabledStatus(item)}
-                          label={renderCategoryTitleByDepth(
-                            item.title?.zh,
-                            item,
-                          )}
-                        />
-                      </div>
-                    ))
-                  )}
-                </div>
-              ),
+              content: renderOptions({
+                items: categoryList?.list,
+                type: MenuType.CATEGORY,
+                error: categoryError,
+                loading: categoryLoading,
+                fetching: categoryFetching,
+                retry: retryCategory,
+                description: "分类加载失败。",
+                retryLabel: "重试加载分类",
+                title: (item) =>
+                  renderCategoryTitleByDepth(item.title?.zh, item),
+              }),
             },
             {
               label: "页面",
               value: "2",
-              content: (
-                <div className="overflow-y-auto bg-gray-50 py-2">
-                  {pageError && (
-                    <RetryAlert
-                      description={
-                        pageList?.list?.length
-                          ? "部分页面未加载。"
-                          : "页面加载失败。"
-                      }
-                      retrying={pageFetching}
-                      onRetry={() => retryPages()}
-                      retryLabel="重试加载页面"
-                    />
-                  )}
-                  {pageLoading && !pageList?.list?.length ? (
-                    <LoadingState variant="region" />
-                  ) : (
-                    pageList?.list?.map((item) => (
-                      <div
-                        key={item.id}
-                        className="px-3 leading-8 transition-all hover:bg-gray-100"
-                      >
-                        <Checkbox
-                          onCheckedChange={(checked) =>
-                            editor.onCheck(
-                              item,
-                              checked === true,
-                              MenuType.PAGE,
-                            )
-                          }
-                          checked={editor.getCheckedStatus(item)}
-                          disabled={editor.getDisabledStatus(item)}
-                          label={item.title?.zh}
-                        />
-                      </div>
-                    ))
-                  )}
-                </div>
-              ),
+              content: renderOptions({
+                items: pageList?.list,
+                type: MenuType.PAGE,
+                error: pageError,
+                loading: pageLoading,
+                fetching: pageFetching,
+                retry: retryPages,
+                description: pageList?.list?.length
+                  ? "部分页面未加载。"
+                  : "页面加载失败。",
+                retryLabel: "重试加载页面",
+                title: (item) => item.title?.zh,
+              }),
             },
           ]}
         />

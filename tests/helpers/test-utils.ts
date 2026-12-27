@@ -71,7 +71,6 @@ const mockAll = (mockDb: MockDb, query: unknown) =>
 
 export const createMockDb = (): MockDb => {
   const chain = (): MockDb => mockDb;
-  const queryChain = (): MockDb => mockDb;
 
   const mockDb: MockDb = {
     select: vi.fn(chain),
@@ -106,28 +105,28 @@ export const createMockDb = (): MockDb => {
     commit: vi.fn(chain),
     query: {
       category: {
-        findMany: vi.fn(queryChain),
-        findFirst: vi.fn(queryChain),
+        findMany: vi.fn(chain),
+        findFirst: vi.fn(chain),
       },
       tag: {
-        findMany: vi.fn(queryChain),
-        findFirst: vi.fn(queryChain),
+        findMany: vi.fn(chain),
+        findFirst: vi.fn(chain),
       },
       comment: {
-        findMany: vi.fn(queryChain),
-        findFirst: vi.fn(queryChain),
+        findMany: vi.fn(chain),
+        findFirst: vi.fn(chain),
       },
       page: {
-        findMany: vi.fn(queryChain),
-        findFirst: vi.fn(queryChain),
+        findMany: vi.fn(chain),
+        findFirst: vi.fn(chain),
       },
       post: {
-        findMany: vi.fn(queryChain),
-        findFirst: vi.fn(queryChain),
+        findMany: vi.fn(chain),
+        findFirst: vi.fn(chain),
       },
       menu: {
-        findMany: vi.fn(queryChain),
-        findFirst: vi.fn(queryChain),
+        findMany: vi.fn(chain),
+        findFirst: vi.fn(chain),
       },
     },
   };
@@ -139,57 +138,10 @@ export const createMockDb = (): MockDb => {
 export const asMockDatabase = (mockDb: object): Database =>
   mockDb as unknown as Database;
 
-export const resetMockDb = (mockDb: MockDb) => {
-  const reset = (mock: Mock) => {
-    mock.mockReset();
-    mock.mockReturnValue(mockDb);
-  };
-
-  reset(mockDb.select);
-  reset(mockDb.from);
-  reset(mockDb.where);
-  reset(mockDb.groupBy);
-  reset(mockDb.leftJoin);
-  reset(mockDb.orderBy);
-  reset(mockDb.limit);
-  reset(mockDb.offset);
-  reset(mockDb.insert);
-  reset(mockDb.values);
-  reset(mockDb.onConflictDoUpdate);
-  reset(mockDb.onConflictDoNothing);
-  reset(mockDb.returning);
-  reset(mockDb.delete);
-  reset(mockDb.update);
-  reset(mockDb.set);
-  reset(mockDb.batch);
-  reset(mockDb.resultKind);
-  reset(mockDb._);
-  reset(mockDb.prepare);
-  reset(mockDb.run);
-  mockDb.all.mockReset();
-  mockDb.all.mockImplementation((query: unknown) => mockAll(mockDb, query));
-  reset(mockDb.get);
-  reset(mockDb.dbValues);
-  reset(mockDb.execute);
-  mockDb.transaction.mockReset();
-  mockDb.transaction.mockImplementation(
-    async (callback: (tx: MockDb) => unknown) => callback(mockDb),
-  );
-  reset(mockDb.rollback);
-  reset(mockDb.commit);
-
-  reset(mockDb.query.category.findMany);
-  reset(mockDb.query.category.findFirst);
-  reset(mockDb.query.tag.findMany);
-  reset(mockDb.query.tag.findFirst);
-  reset(mockDb.query.comment.findMany);
-  reset(mockDb.query.comment.findFirst);
-  reset(mockDb.query.page.findMany);
-  reset(mockDb.query.page.findFirst);
-  reset(mockDb.query.post.findMany);
-  reset(mockDb.query.post.findFirst);
-  reset(mockDb.query.menu.findMany);
-  reset(mockDb.query.menu.findFirst);
+export const resetMockDb = ({ query, ...mockDb }: MockDb) => {
+  for (const mock of Object.values(mockDb)) mock.mockReset();
+  for (const model of Object.values(query))
+    for (const mock of Object.values(model)) mock.mockReset();
 };
 
 export const createMockContext = (

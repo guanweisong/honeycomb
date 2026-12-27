@@ -102,10 +102,8 @@ describe("CategoryFormDialog", () => {
   )(
     "does not close a new session after old $phase completes ($change)",
     async ({ phase, change }) => {
-      let finish: (() => void) | undefined;
-      const pending = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
+      const { promise: pending, resolve: finish } =
+        Promise.withResolvers<void>();
       if (phase === "write") mocks.create.mockReturnValueOnce(pending);
       else mocks.categoryQuery.refetch.mockReturnValueOnce(pending);
       const modalProps = { type: ModalType.ADD, open: true };
@@ -166,7 +164,7 @@ describe("CategoryFormDialog", () => {
         );
       }
       await act(async () => {
-        requireDefined(finish)();
+        finish();
         await requireDefined(saving);
       });
       expect(mocks.setModalProps).not.toHaveBeenCalled();

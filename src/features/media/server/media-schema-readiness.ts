@@ -29,7 +29,7 @@ export async function assertOrdinaryMediaSchema(db: Pick<Database, "all">) {
   if (
     parsed.data.length !== expectedColumns.size ||
     columns.size !== expectedColumns.size ||
-    [...columns].some((name) => !expectedColumns.has(name))
+    !columns.isSubsetOf(expectedColumns)
   )
     throw unavailable();
 }

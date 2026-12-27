@@ -49,9 +49,7 @@ describe("Menu server operations", () => {
   it("通过校验后保存菜单树", async () => {
     const db = createMockDb();
     db.limit.mockResolvedValue([{ level: "ADMIN", status: "ENABLE" }]);
-    db.returning
-      .mockResolvedValueOnce([{ version: 1 }])
-      .mockResolvedValueOnce([{ id: "first" }, { id: "second" }]);
+    db.returning.mockResolvedValueOnce([{ version: 1 }]);
     const cache = invalidator();
     await expect(
       saveAllMenus(
@@ -62,6 +60,8 @@ describe("Menu server operations", () => {
       ),
     ).resolves.toEqual({ count: 2, version: 1, publicSync: "completed" });
     expect(db.transaction).toHaveBeenCalledOnce();
+    // Only the revision is consumed; menu IDs are already generated locally.
+    expect(db.returning).toHaveBeenCalledOnce();
     const rows = db.values.mock.calls[0]?.[0];
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({
@@ -190,9 +190,7 @@ describe("site snapshot commands", () => {
   it("returns committed menu version if public invalidation unexpectedly throws", async () => {
     const db = createMockDb();
     db.limit.mockResolvedValue([{ level: "ADMIN", status: "ENABLE" }]);
-    db.returning
-      .mockResolvedValueOnce([{ version: 1 }])
-      .mockResolvedValueOnce([{ id }]);
+    db.returning.mockResolvedValueOnce([{ version: 1 }]);
     const invalidator = {
       invalidate: vi.fn().mockRejectedValue(new Error("cache unavailable")),
     };

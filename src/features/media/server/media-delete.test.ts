@@ -125,9 +125,9 @@ it("verifies a large batch in full chunks of at most eight HEADs", async () => {
   storage.headObject.mockImplementation(async () => {
     active++;
     maxActive = Math.max(maxActive, active);
-    await new Promise<void>((resolve) => {
-      release.push(resolve);
-    });
+    const pending = Promise.withResolvers<void>();
+    release.push(pending.resolve);
+    await pending.promise;
     active--;
     return null;
   });
@@ -168,9 +168,9 @@ it.each(["unknown", "present"])(
         if (failure === "unknown") throw new Error("unknown");
         return { size: 1, type: "image/png" };
       }
-      await new Promise<void>((resolve) => {
-        release.push(resolve);
-      });
+      const pending = Promise.withResolvers<void>();
+      release.push(pending.resolve);
+      await pending.promise;
       return null;
     });
     let settled = false;

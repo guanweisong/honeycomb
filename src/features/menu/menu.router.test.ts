@@ -70,9 +70,7 @@ describe("Menu Router", () => {
       // 设置插入操作的模拟调用。
       mockDb.insert.mockReturnValueOnce(mockDb);
       mockDb.values.mockReturnValueOnce(mockDb);
-      mockDb.returning
-        .mockResolvedValueOnce([{ version: 1 }])
-        .mockResolvedValueOnce(menuItems);
+      mockDb.returning.mockResolvedValueOnce([{ version: 1 }]);
 
       const caller = menuRouter.createCaller(
         createMockContext(createAdminUser(TEST_IDS.ID_1), mockDb),
@@ -130,10 +128,8 @@ describe("Menu Router", () => {
         .mockResolvedValueOnce([{ id: TEST_IDS.ID_1 }]);
       tx.delete.mockResolvedValueOnce(undefined);
       tx.insert.mockReturnValueOnce(tx);
-      tx.values.mockReturnValueOnce(tx);
-      tx.returning
-        .mockResolvedValueOnce([{ version: 1 }])
-        .mockRejectedValueOnce(insertError);
+      tx.values.mockRejectedValueOnce(insertError);
+      tx.returning.mockResolvedValueOnce([{ version: 1 }]);
       mockDb.transaction.mockImplementationOnce(
         async (callback: (txDb: typeof tx) => Promise<unknown>) => callback(tx),
       );

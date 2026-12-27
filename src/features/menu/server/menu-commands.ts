@@ -153,8 +153,7 @@ export async function saveAllMenus(
         ) {
           await tx
             .insert(schema.menu)
-            .values(ordered.slice(offset, offset + menuInsertChunkSize))
-            .returning({ id: schema.menu.id });
+            .values(ordered.slice(offset, offset + menuInsertChunkSize));
         }
         return { count: rows.length, version: revision.version };
       }),

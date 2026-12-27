@@ -7,8 +7,6 @@ import {
   flattenMenuTree,
   formatMenuTree,
   getCheckedMenuList,
-  isMenuSelectionDisabled,
-  isMenuSelected,
   toggleMenuSelection,
   type MenuEntityTree,
   type MenuSelectableItem,
@@ -136,27 +134,5 @@ describe("menu transforms", () => {
     expect(
       toggleMenuSelection(added, selectablePage, false, MenuType.PAGE),
     ).toEqual([categoryMenu]);
-    expect(isMenuSelected(added, selectablePage)).toBe(true);
-  });
-
-  it("disables removing a selected item that still owns a child", () => {
-    const category = {
-      id: categoryMenu.id,
-      title: categoryMenu.title,
-      path: categoryMenu.path,
-      createdAt,
-      updatedAt: null,
-    } satisfies MenuSelectableItem;
-    const page = {
-      id: pageMenu.id,
-      title: { en: "About", zh: "关于" },
-      createdAt,
-      updatedAt: null,
-    } satisfies MenuSelectableItem;
-
-    expect(isMenuSelectionDisabled([categoryMenu, pageMenu], category)).toBe(
-      true,
-    );
-    expect(isMenuSelectionDisabled([categoryMenu, pageMenu], page)).toBe(false);
   });
 });

@@ -341,40 +341,63 @@ describe("usePostEditor draft recovery and version conflicts", () => {
     ).not.toBeNull();
   });
 
-  it("preserves edits arriving during first creation under the created record draft", async () => {
-    let complete:
-      ((value: { id: string; version: number }) => void) | undefined;
-    mocks.create.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          complete = resolve;
+  it.each([true, false])(
+    "preserves edits arriving during first creation (backup succeeds=%s)",
+    async (backupSucceeds) => {
+      const pending = Promise.withResolvers<{ id: string; version: number }>();
+      mocks.create.mockReturnValueOnce(pending.promise);
+      await renderEditor();
+      let saving: Promise<boolean> | undefined;
+      await act(async () => {
+        saving = requireDefined(editor).submit(PostStatus.DRAFT);
+      });
+      await act(async () =>
+        requireDefined(editor).form.setValue("movieActors", [tag], {
+          shouldDirty: true,
         }),
-    );
-    await renderEditor();
-    let saving: Promise<boolean> | undefined;
-    await act(async () => {
-      saving = requireDefined(editor).submit(PostStatus.DRAFT);
-    });
-    await act(async () =>
-      requireDefined(editor).form.setValue("movieActors", [tag], {
-        shouldDirty: true,
-      }),
-    );
-    await act(async () => {
-      requireDefined(complete)({ id: postId, version: 0 });
-      await saving;
-    });
-    const retained = JSON.parse(
-      localStorage.getItem(`honeycomb:draft:post:draft-user:${postId}`) ??
-        "null",
-    );
-    expect(retained?.values).toEqual(
-      expect.objectContaining({
-        baseVersion: 0,
-        movieActors: [{ id: tag.id, name: tag.name }],
-      }),
-    );
-  });
+      );
+      const key = `honeycomb:draft:post:draft-user:${postId}`;
+      const setItem = Storage.prototype.setItem;
+      const storage = vi
+        .spyOn(Storage.prototype, "setItem")
+        .mockImplementation(function (this: Storage, k, v) {
+          if (!backupSucceeds && k === key)
+            throw new DOMException("quota", "QuotaExceededError");
+          setItem.call(this, k, v);
+        });
+      try {
+        await act(async () => {
+          pending.resolve({ id: postId, version: 0 });
+          await saving;
+        });
+        const values = {
+          baseVersion: 0,
+          movieActors: [{ id: tag.id, name: tag.name }],
+        };
+        expect(mocks.create).toHaveBeenCalledOnce();
+        if (backupSucceeds) {
+          const retained = JSON.parse(localStorage.getItem(key) ?? "null");
+          expect(retained?.values).toMatchObject(values);
+          expect(mocks.push).toHaveBeenCalledWith(
+            `/admin/post/edit?id=${postId}`,
+          );
+        } else {
+          expect(localStorage.getItem(key)).toBeNull();
+          expect(requireDefined(editor).preservedDraft).toMatchObject(values);
+          expect(requireDefined(editor).form.getValues("movieActors")).toEqual([
+            tag,
+          ]);
+          expect(mocks.push).not.toHaveBeenCalled();
+          expect(mocks.warning).toHaveBeenCalledWith(
+            expect.stringContaining("后续编辑无法备份"),
+          );
+          expect(readPostCreationAttempt(mocks.userId)).not.toBeNull();
+        }
+      } finally {
+        storage.mockRestore();
+      }
+    },
+  );
 
   it("preserves later edits under the created id when an unknown attempt is found", async () => {
     mocks.create.mockRejectedValueOnce(new Error("lost response"));

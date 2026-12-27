@@ -47,6 +47,85 @@ describe("menu actions", () => {
     expect(notifyError).not.toHaveBeenCalled();
   });
 
+  it.each(["refetch-rejected", "refetch-unsuccessful"] as const)(
+    "acknowledges the committed revision despite %s, without replay",
+    async (failure) => {
+      const saveAll = vi.fn().mockResolvedValue({ count: 1, version: 4 });
+      const refetch =
+        failure === "refetch-rejected"
+          ? vi.fn().mockRejectedValue(new Error("offline"))
+          : vi.fn().mockResolvedValue({ isSuccess: false });
+      const onCommitted = vi.fn();
+      const notifySuccess = vi.fn(),
+        notifyError = vi.fn(),
+        notifyWarning = vi.fn();
+      await expect(
+        submitMenuChanges({
+          checkedList,
+          expectedVersion: 3,
+          saveAll,
+          refetch,
+          onCommitted,
+          notifySuccess,
+          notifyError,
+          notifyWarning,
+        }),
+      ).resolves.toMatchObject({ state: "success", refreshFailed: true });
+      expect(onCommitted).toHaveBeenCalledExactlyOnceWith({
+        count: 1,
+        version: 4,
+      });
+      expect(saveAll).toHaveBeenCalledOnce();
+      expect(notifyWarning).toHaveBeenCalledWith(
+        "已保存，菜单待刷新，请勿重复提交",
+      );
+      expect(notifyError).not.toHaveBeenCalled();
+      expect(notifySuccess).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["save", "refresh"] as const)(
+    "suppresses outdated feedback after %s",
+    async (phase) => {
+      const pending = Promise.withResolvers<{
+        count: number;
+        version: number;
+      }>();
+      const ready = Promise.withResolvers<void>();
+      let active = true;
+      const saveAll =
+        phase === "save"
+          ? vi.fn().mockReturnValue(pending.promise)
+          : vi.fn().mockResolvedValue({ count: 1, version: 4 });
+      const refetch = vi.fn(async () => {
+        ready.resolve();
+        await pending.promise;
+      });
+      const onCommitted = vi.fn(),
+        notifySuccess = vi.fn(),
+        notifyError = vi.fn(),
+        notifyWarning = vi.fn();
+      const result = submitMenuChanges({
+        checkedList,
+        expectedVersion: 3,
+        saveAll,
+        refetch,
+        onCommitted,
+        notifySuccess,
+        notifyError,
+        notifyWarning,
+        isActive: () => active,
+      });
+      if (phase === "refresh") await ready.promise;
+      active = false;
+      pending.resolve({ count: 1, version: 4 });
+      await expect(result).resolves.toEqual({ state: "stale" });
+      expect(onCommitted).toHaveBeenCalledTimes(phase === "save" ? 0 : 1);
+      expect(refetch).toHaveBeenCalledTimes(phase === "save" ? 0 : 1);
+      expect(notifySuccess).not.toHaveBeenCalled();
+      expect(notifyError).not.toHaveBeenCalled();
+      expect(notifyWarning).not.toHaveBeenCalled();
+    },
+  );
   it("reports an error without refetching when saveAll rejects", async () => {
     const saveAll = vi.fn().mockRejectedValue(new Error("save failed"));
     const refetch = vi.fn().mockResolvedValue(undefined);

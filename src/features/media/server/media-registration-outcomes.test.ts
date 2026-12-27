@@ -67,6 +67,29 @@ it("returns an existing record unchanged without reading or writing storage", as
   expect(storage.readObject).not.toHaveBeenCalled();
   expect(storage.putValidatedObject).not.toHaveBeenCalled();
 });
+it("rejects a matching digest for invalid image content before publishing", async () => {
+  const bytes = Buffer.from("not an image");
+  const { intent } = createUploadIntent(
+    {
+      name: "invalid.png",
+      type: "image/png",
+      size: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    },
+    "actor",
+  );
+  const repo = mediaRepositoryFixture();
+  const storage = mediaStorageFixture();
+  storage.readObject.mockResolvedValue(bytes);
+  await expect(
+    registerMediaUpload(repo, storage, intent, "actor"),
+  ).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+    message: "图片内容未通过验证，请重新上传",
+  });
+  expect(storage.putValidatedObject).not.toHaveBeenCalled();
+  expect(repo.insertRegistered).not.toHaveBeenCalled();
+});
 it("rejects overwritten bytes before final PUT", async () => {
   const { intent, repo, storage, bytes } = await setup();
   storage.readObject.mockResolvedValue(Buffer.alloc(bytes.length));
