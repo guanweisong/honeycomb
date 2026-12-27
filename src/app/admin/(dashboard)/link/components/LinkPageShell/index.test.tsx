@@ -50,6 +50,9 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
 
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      link: { adminIndex: { invalidate: vi.fn(async () => undefined) } },
+    }),
     link: {
       adminIndex: {
         useQuery: () => ({

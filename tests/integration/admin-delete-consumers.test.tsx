@@ -30,6 +30,12 @@ const mocks = vi.hoisted(() => ({
     comment: vi.fn(),
   },
   refetch: vi.fn(),
+  invalidate: {
+    tag: vi.fn(),
+    link: vi.fn(),
+    user: vi.fn(),
+    comment: vi.fn(),
+  },
 }));
 let allowedPermission: Permission;
 const tag: TagRecord = {
@@ -129,6 +135,10 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
     useUtils: () => ({
+      tag: { index: { invalidate: mocks.invalidate.tag } },
+      link: { adminIndex: { invalidate: mocks.invalidate.link } },
+      user: { index: { invalidate: mocks.invalidate.user } },
+      comment: { index: { invalidate: mocks.invalidate.comment } },
       post: {
         adminDetail: { prefetch: vi.fn().mockResolvedValue(undefined) },
         adminIndex: { invalidate: vi.fn().mockResolvedValue(undefined) },
@@ -238,8 +248,10 @@ describe.each([
       );
       allowedPermission = permission;
       for (const destroy of Object.values(mocks.destroy)) destroy.mockReset();
+      for (const invalidate of Object.values(mocks.invalidate))
+        invalidate.mockReset().mockResolvedValue(undefined);
       mocks.destroy[name]
-        .mockRejectedValueOnce(new Error("write failed"))
+        .mockRejectedValueOnce({ data: { code: "BAD_REQUEST" } })
         .mockResolvedValueOnce({ success: true, publicSync: "degraded" });
       mocks.refetch.mockReset().mockRejectedValue(new Error("refresh failed"));
       container = document.createElement("div");
@@ -280,6 +292,8 @@ describe.each([
           document.body.querySelector('[role="alertdialog"]'),
         ).not.toBeNull();
         expect(batch.disabled).toBe(false);
+        for (const invalidate of Object.values(mocks.invalidate))
+          expect(invalidate).not.toHaveBeenCalled();
         await act(async () => confirm().click());
         const input =
           name === "post" || name === "page"
@@ -289,6 +303,14 @@ describe.each([
         for (const [route, destroy] of Object.entries(mocks.destroy)) {
           if (route !== name) expect(destroy).not.toHaveBeenCalled();
         }
+        for (const [route, invalidate] of Object.entries(mocks.invalidate)) {
+          if (route === name)
+            expect(invalidate).toHaveBeenCalledExactlyOnceWith(undefined, {
+              refetchType: "none",
+            });
+          else expect(invalidate).not.toHaveBeenCalled();
+        }
+        expect(mocks.refetch).toHaveBeenCalledOnce();
         expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
         if (mode === "batch") expect(batch.disabled).toBe(true);
       },

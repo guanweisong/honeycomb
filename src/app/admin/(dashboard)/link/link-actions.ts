@@ -21,18 +21,28 @@ export function submitLinkUpdate(options: SubmitLinkUpdateOptions) {
 }
 
 export function useLinkActions(options: AdminListActionOptions<LinkEntity>) {
+  const utils = trpc.useUtils();
+  const refetch = async () => {
+    await utils.link.adminIndex
+      .invalidate(undefined, { refetchType: "none" })
+      .catch(() => {});
+    return options.refetch();
+  };
   const create = trpc.link.create.useMutation();
   const update = trpc.link.update.useMutation();
   const destroy = trpc.link.destroy.useMutation();
-  return useAdminRecordActions<LinkEntity, LinkInsert, LinkUpdate>(options, {
-    create: create.mutateAsync,
-    update: (record, values, feedback) =>
-      submitLinkUpdate({
-        ...feedback,
-        record,
-        values,
-        update: update.mutateAsync,
-      }),
-    destroy: destroy.mutateAsync,
-  });
+  return useAdminRecordActions<LinkEntity, LinkInsert, LinkUpdate>(
+    { ...options, refetch },
+    {
+      create: create.mutateAsync,
+      update: (record, values, feedback) =>
+        submitLinkUpdate({
+          ...feedback,
+          record,
+          values,
+          update: update.mutateAsync,
+        }),
+      destroy: destroy.mutateAsync,
+    },
+  );
 }

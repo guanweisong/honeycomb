@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   link: { create: vi.fn(), update: vi.fn(), destroy: vi.fn() },
   user: { create: vi.fn(), update: vi.fn(), destroy: vi.fn() },
   refetch: vi.fn(),
+  invalidate: {
+    link: vi.fn(async () => undefined),
+    user: vi.fn(async () => undefined),
+  },
   selection: vi.fn(),
   success: vi.fn(),
   warning: vi.fn(),
@@ -25,6 +29,10 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      link: { adminIndex: { invalidate: mocks.invalidate.link } },
+      user: { index: { invalidate: mocks.invalidate.user } },
+    }),
     link: {
       create: { useMutation: () => ({ mutateAsync: mocks.link.create }) },
       update: { useMutation: () => ({ mutateAsync: mocks.link.update }) },
@@ -123,6 +131,11 @@ function describeFeedback<Record extends { id: string }, Create, Update>(
             const other = namespace === "link" ? "user" : "link";
             for (const mock of Object.values(mocks[other]))
               expect(mock).not.toHaveBeenCalled();
+            expect(mocks.invalidate[namespace]).toHaveBeenCalledExactlyOnceWith(
+              undefined,
+              { refetchType: "none" },
+            );
+            expect(mocks.invalidate[other]).not.toHaveBeenCalled();
             expect(mocks.refetch).toHaveBeenCalledOnce();
             expect(requireDefined(actions).dialogState.open).toBe(false);
             expect(mocks.error).not.toHaveBeenCalled();

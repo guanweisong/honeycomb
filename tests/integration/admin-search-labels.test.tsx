@@ -14,6 +14,10 @@ vi.mock("@/lib/trpc/client/trpc", () => {
   return {
     trpc: {
       useUtils: () => ({
+        tag: { index: { invalidate: vi.fn(async () => undefined) } },
+        link: { adminIndex: { invalidate: vi.fn(async () => undefined) } },
+        user: { index: { invalidate: vi.fn(async () => undefined) } },
+        comment: { index: { invalidate: vi.fn(async () => undefined) } },
         post: {
           adminDetail: { prefetch: vi.fn() },
           adminIndex: { invalidate: vi.fn() },

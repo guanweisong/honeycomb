@@ -37,6 +37,7 @@ vi.mock("@/app/admin/(dashboard)/link/components/LinkFormDialog", () => ({
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
     useUtils: () => ({
+      link: { adminIndex: { invalidate: vi.fn(async () => undefined) } },
       page: {
         adminDetail: { prefetch: vi.fn().mockResolvedValue(undefined) },
         adminIndex: { invalidate: vi.fn().mockResolvedValue(undefined) },

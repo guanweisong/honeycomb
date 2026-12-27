@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   destroy: vi.fn(),
   refetch: vi.fn(),
+  invalidate: vi.fn(async () => undefined),
   success: vi.fn(),
   warning: vi.fn(),
   error: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({ tag: { index: { invalidate: mocks.invalidate } } }),
     tag: {
       create: { useMutation: () => ({ mutateAsync: mocks.create }) },
       update: { useMutation: () => ({ mutateAsync: mocks.update }) },
@@ -111,6 +113,7 @@ describe("tag actions and form dialog", () => {
       mocks.update,
       mocks.destroy,
       mocks.refetch,
+      mocks.invalidate,
       mocks.success,
       mocks.warning,
       mocks.error,
@@ -182,6 +185,9 @@ describe("tag actions and form dialog", () => {
           open(mode);
           await submit();
           expect(mutation).toHaveBeenCalledOnce();
+          expect(mocks.invalidate).toHaveBeenCalledExactlyOnceWith(undefined, {
+            refetchType: "none",
+          });
           expect(mocks.refetch).toHaveBeenCalledOnce();
           expect(screen.queryByRole("dialog")).toBeNull();
           expect(mocks.error).not.toHaveBeenCalled();
@@ -243,7 +249,11 @@ describe("tag actions and form dialog", () => {
     render(<Harness />);
     open("create");
     await submit();
-    expect(mocks.error).toHaveBeenCalledWith("添加失败");
+    expect(mocks.invalidate).not.toHaveBeenCalled();
+    expect(mocks.refetch).not.toHaveBeenCalled();
+    expect(mocks.error).toHaveBeenCalledWith(
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    );
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });

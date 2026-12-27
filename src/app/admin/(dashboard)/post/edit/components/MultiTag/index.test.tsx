@@ -17,6 +17,7 @@ const queryInputs: Array<{ name?: string }> = [];
 const createInputs: unknown[] = [];
 const loggedErrors: unknown[] = [];
 const retrySearch = vi.fn();
+const invalidateTags = vi.fn(async () => undefined);
 
 let queryState: {
   data?: { list: Array<{ id: string; name: { en: string; zh: string } }> };
@@ -39,6 +40,7 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
 
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({ tag: { index: { invalidate: invalidateTags } } }),
     tag: {
       create: { useMutation: () => createState },
       index: {
@@ -140,6 +142,7 @@ describe("MultiTag", () => {
     createInputs.length = 0;
     loggedErrors.length = 0;
     retrySearch.mockReset();
+    invalidateTags.mockClear();
     queryState = { isFetching: false };
     createState = {
       isPending: false,
@@ -316,6 +319,9 @@ describe("MultiTag", () => {
         }),
       );
       expect(onChange).not.toHaveBeenCalled();
+      expect(invalidateTags).toHaveBeenCalledExactlyOnceWith(undefined, {
+        refetchType: "none",
+      });
     },
   );
 
@@ -486,6 +492,9 @@ describe("MultiTag", () => {
     });
 
     expect(createInputs).toEqual([{ name: { en: "React", zh: "React" } }]);
+    expect(invalidateTags).toHaveBeenCalledExactlyOnceWith(undefined, {
+      refetchType: "none",
+    });
     expect(changes).toEqual([
       [{ id: "created-tag", name: { en: "React", zh: "React" } }],
     ]);
@@ -512,9 +521,10 @@ describe("MultiTag", () => {
     });
 
     expect(changes).toEqual([]);
+    expect(invalidateTags).not.toHaveBeenCalled();
     expect(container.querySelector("input")?.value).toBe("Broken");
     expect(toastMocks.error).toHaveBeenCalledExactlyOnceWith(
-      "标签创建失败，请重试",
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
     );
     expect(loggedErrors).toEqual([
       ["client.error", { operation: "tag.create", outcome: "error" }],

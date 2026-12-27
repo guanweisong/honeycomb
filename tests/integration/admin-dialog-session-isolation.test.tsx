@@ -17,7 +17,16 @@ vi.mock("@/lib/trpc/client/trpc", () => {
     update: { useMutation: () => ({ mutateAsync: mocks.mutate }) },
     destroy: { useMutation: () => ({ mutateAsync: mocks.mutate }) },
   };
-  return { trpc: { user: resource, link: resource } };
+  return {
+    trpc: {
+      useUtils: () => ({
+        link: { adminIndex: { invalidate: vi.fn(async () => undefined) } },
+        user: { index: { invalidate: vi.fn(async () => undefined) } },
+      }),
+      user: resource,
+      link: resource,
+    },
+  };
 });
 import { useUserActions } from "@/app/admin/(dashboard)/user/user-actions";
 import { useLinkActions } from "@/app/admin/(dashboard)/link/link-actions";
@@ -51,7 +60,8 @@ for (const kind of ["user", "link"] as const) {
     let container: HTMLDivElement;
     let root: ReturnType<typeof createRoot>;
     let actions:
-      ReturnType<typeof useUserActions> | ReturnType<typeof useLinkActions>;
+      | ReturnType<typeof useUserActions>
+      | ReturnType<typeof useLinkActions>;
     function UserHarness() {
       actions = useUserActions({
         selectedRows: [],

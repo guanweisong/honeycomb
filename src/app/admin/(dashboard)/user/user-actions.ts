@@ -27,18 +27,28 @@ export function submitUserUpdate(options: SubmitUserUpdateOptions) {
 }
 
 export function useUserActions(options: AdminListActionOptions<UserEntity>) {
+  const utils = trpc.useUtils();
+  const refetch = async () => {
+    await utils.user.index
+      .invalidate(undefined, { refetchType: "none" })
+      .catch(() => {});
+    return options.refetch();
+  };
   const create = trpc.user.create.useMutation();
   const update = trpc.user.update.useMutation();
   const destroy = trpc.user.destroy.useMutation();
-  return useAdminRecordActions<UserEntity, UserInsert, UserUpdate>(options, {
-    create: create.mutateAsync,
-    update: (record, values, feedback) =>
-      submitUserUpdate({
-        ...feedback,
-        record,
-        values,
-        update: update.mutateAsync,
-      }),
-    destroy: destroy.mutateAsync,
-  });
+  return useAdminRecordActions<UserEntity, UserInsert, UserUpdate>(
+    { ...options, refetch },
+    {
+      create: create.mutateAsync,
+      update: (record, values, feedback) =>
+        submitUserUpdate({
+          ...feedback,
+          record,
+          values,
+          update: update.mutateAsync,
+        }),
+      destroy: destroy.mutateAsync,
+    },
+  );
 }

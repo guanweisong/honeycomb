@@ -19,6 +19,9 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      tag: { index: { invalidate: vi.fn(async () => undefined) } },
+    }),
     tag: {
       index: {
         useQuery: () => ({

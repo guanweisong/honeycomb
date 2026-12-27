@@ -13,8 +13,15 @@ import {
 export function useCommentActions({
   selectedRows,
   onSelectionChange,
-  refetch,
+  refetch: refetchCurrent,
 }: AdminListActionOptions<AdminCommentViewModel>) {
+  const utils = trpc.useUtils();
+  const refetch = async () => {
+    await utils.comment.index
+      .invalidate(undefined, { refetchType: "none" })
+      .catch(() => {});
+    return refetchCurrent();
+  };
   const updateComment = trpc.comment.update.useMutation();
   const destroyComment = trpc.comment.destroy.useMutation();
 

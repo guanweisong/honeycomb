@@ -151,7 +151,9 @@ describe("page deletion public sync feedback", () => {
   it("reports rejected deletion without success or synchronization warning", async () => {
     mocks.destroy.mockRejectedValue(new Error("write failed"));
     await deletePage();
-    expect(mocks.error).toHaveBeenCalledExactlyOnceWith("删除失败");
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith(
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    );
     expect(mocks.success).not.toHaveBeenCalled();
     expect(mocks.warning).not.toHaveBeenCalled();
     expect(mocks.refetch).not.toHaveBeenCalled();

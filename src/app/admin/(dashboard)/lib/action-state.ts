@@ -1,3 +1,7 @@
+import {
+  isDeterminateRejectionCode,
+  readTrpcErrorCode,
+} from "@/lib/trpc/client/mutation-error";
 import { ModalType } from "@/app/admin/(dashboard)/types/modal-type";
 
 export type AdminDialogState<Record> = {
@@ -75,6 +79,16 @@ export function notifyPublicSyncWarning(
   return true;
 }
 
+export function adminMutationErrorMessage(
+  error: unknown,
+  rejectionMessage: string,
+) {
+  const code = readTrpcErrorCode(error);
+  if (isDeterminateRejectionCode(code)) return rejectionMessage;
+  if (code === "CONFLICT") return "操作未完成，请核对当前数据后再试";
+  return "操作结果暂时无法确认，请先核对列表，不要直接重复提交";
+}
+
 export async function runAdminMutation<Input, Result>({
   input,
   mutate,
@@ -90,8 +104,8 @@ export async function runAdminMutation<Input, Result>({
   let result: Result;
   try {
     result = await mutate(input);
-  } catch {
-    notifyError(errorMessage);
+  } catch (error) {
+    notifyError(adminMutationErrorMessage(error, errorMessage));
     return "error";
   }
   if (isSuccess && !isSuccess(result)) return "noop";

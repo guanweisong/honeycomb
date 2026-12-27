@@ -307,7 +307,9 @@ describe("CategoryFormDialog", () => {
       }),
     );
     expect(mocks.setModalProps).not.toHaveBeenCalled();
-    expect(mocks.error).toHaveBeenCalledWith("添加失败");
+    expect(mocks.error).toHaveBeenCalledWith(
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    );
     expect(mocks.success).not.toHaveBeenCalled();
     expect(mocks.warning).not.toHaveBeenCalled();
   });

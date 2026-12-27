@@ -22,6 +22,9 @@ vi.mock("sonner", () => ({
 
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      user: { index: { invalidate: vi.fn(async () => undefined) } },
+    }),
     user: {
       create: { useMutation: () => ({ mutateAsync: mocks.create }) },
       update: { useMutation: () => ({ mutateAsync: mocks.update }) },

@@ -18,18 +18,28 @@ export function submitTagUpdate(options: SubmitTagUpdateOptions) {
 }
 
 export function useTagActions(options: AdminListActionOptions<TagRecord>) {
+  const utils = trpc.useUtils();
+  const refetch = async () => {
+    await utils.tag.index
+      .invalidate(undefined, { refetchType: "none" })
+      .catch(() => {});
+    return options.refetch();
+  };
   const create = trpc.tag.create.useMutation();
   const update = trpc.tag.update.useMutation();
   const destroy = trpc.tag.destroy.useMutation();
-  return useAdminRecordActions<TagRecord, TagInsertInput, TagUpdate>(options, {
-    create: create.mutateAsync,
-    update: (record, values, feedback) =>
-      submitTagUpdate({
-        ...feedback,
-        record,
-        values,
-        update: update.mutateAsync,
-      }),
-    destroy: destroy.mutateAsync,
-  });
+  return useAdminRecordActions<TagRecord, TagInsertInput, TagUpdate>(
+    { ...options, refetch },
+    {
+      create: create.mutateAsync,
+      update: (record, values, feedback) =>
+        submitTagUpdate({
+          ...feedback,
+          record,
+          values,
+          update: update.mutateAsync,
+        }),
+      destroy: destroy.mutateAsync,
+    },
+  );
 }

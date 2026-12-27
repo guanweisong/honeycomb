@@ -29,6 +29,11 @@ vi.mock("@/lib/trpc/client/trpc", () => {
   const useMutation = () => ({ mutateAsync: vi.fn() });
   return {
     trpc: {
+      useUtils: () => ({
+        link: { adminIndex: { invalidate: vi.fn(async () => undefined) } },
+        user: { index: { invalidate: vi.fn(async () => undefined) } },
+        comment: { index: { invalidate: vi.fn(async () => undefined) } },
+      }),
       link: {
         create: { useMutation },
         update: { useMutation },

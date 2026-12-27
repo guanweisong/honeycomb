@@ -152,7 +152,9 @@ describe("category bulk deletion from the complete tree", () => {
 
     expect(checkedRows()).toHaveLength(3);
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
-    expect(mocks.error).toHaveBeenCalledWith("删除失败");
+    expect(mocks.error).toHaveBeenCalledWith(
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    );
     expect(mocks.refetch).not.toHaveBeenCalled();
 
     await act(async () => button("确定").click());

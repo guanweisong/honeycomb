@@ -106,24 +106,43 @@ describe("admin action state", () => {
     expect(notifySuccess).not.toHaveBeenCalled();
   });
 
-  it("reports mutation failures without refreshing", async () => {
-    const refetch = vi.fn();
-    const notifyError = vi.fn();
+  it.each([
+    [
+      new Error("network"),
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    ],
+    [
+      { data: { code: "INTERNAL_SERVER_ERROR" } },
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    ],
+    [
+      { data: { code: { toString: () => "BAD_REQUEST" } } },
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    ],
+    [{ data: { code: "BAD_REQUEST" } }, "保存失败"],
+    [{ data: { code: "FORBIDDEN" } }, "保存失败"],
+    [{ data: { code: "CONFLICT" } }, "操作未完成，请核对当前数据后再试"],
+  ])(
+    "classifies write rejection without refreshing (%j)",
+    async (error, message) => {
+      const refetch = vi.fn();
+      const notifyError = vi.fn();
 
-    await expect(
-      runAdminMutation({
-        input: { id: "record-1" },
-        mutate: vi.fn().mockRejectedValue(new Error("network")),
-        refetch,
-        notifySuccess: vi.fn(),
-        notifyError,
-        successMessage: "保存成功",
-        errorMessage: "保存失败",
-      }),
-    ).resolves.toBe("error");
-    expect(refetch).not.toHaveBeenCalled();
-    expect(notifyError).toHaveBeenCalledWith("保存失败");
-  });
+      await expect(
+        runAdminMutation({
+          input: { id: "record-1" },
+          mutate: vi.fn().mockRejectedValue(error),
+          refetch,
+          notifySuccess: vi.fn(),
+          notifyError,
+          successMessage: "保存成功",
+          errorMessage: "保存失败",
+        }),
+      ).resolves.toBe("error");
+      expect(refetch).not.toHaveBeenCalled();
+      expect(notifyError).toHaveBeenCalledExactlyOnceWith(message);
+    },
+  );
 });
 
 describe("public sync feedback", () => {

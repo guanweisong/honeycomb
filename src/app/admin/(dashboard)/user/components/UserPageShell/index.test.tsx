@@ -26,6 +26,9 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
 
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      user: { index: { invalidate: vi.fn(async () => undefined) } },
+    }),
     user: {
       index: {
         useQuery: () => ({
