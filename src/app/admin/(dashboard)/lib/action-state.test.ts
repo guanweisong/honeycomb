@@ -116,7 +116,7 @@ describe("admin action state", () => {
       "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
     ],
     [
-      { data: { code: { toString: () => "BAD_REQUEST" } } },
+      { data: { code: { toString: (): string => "BAD_REQUEST" } } },
       "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
     ],
     [{ data: { code: "BAD_REQUEST" } }, "保存失败"],
