@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
+import { SQL_ID_CHUNK_SIZE } from "@/lib/db/query/parameter-limits";
 import type { Database } from "@/lib/db/db";
 import type { MediaRecord } from "@/features/media/types/media.record";
 import type { I18n } from "@/lib/i18n/i18n";
@@ -45,7 +46,7 @@ export async function assertMediaReferencesExist(
   await assertOrdinaryMediaSchema(tx);
   if (input.coverId) {
     const [cover] = await tx
-      .select()
+      .select({ id: schema.media.id })
       .from(schema.media)
       .where(eq(schema.media.id, input.coverId))
       .limit(1);
@@ -64,14 +65,16 @@ export async function assertMediaReferencesExist(
   const previous = new Set(
     getLocalizedImageLinks(input.previousContent).map(managedMediaKey),
   );
-  const rows = await tx
-    .select()
-    .from(schema.media)
-    .where(inArray(schema.media.key, keys));
-  const existingKeys = new Set(rows.map((row) => row.key));
-  for (const key of keys) {
-    // Unknown historical URLs may remain unchanged, but cannot be newly introduced.
-    if (!existingKeys.has(key) && !previous.has(key))
+  // Unknown historical references may remain unchanged; only new keys need checking.
+  const newKeys = keys.filter((key) => !previous.has(key));
+  for (let offset = 0; offset < newKeys.length; offset += SQL_ID_CHUNK_SIZE) {
+    const batch = newKeys.slice(offset, offset + SQL_ID_CHUNK_SIZE);
+    const rows = await tx
+      .select({ key: schema.media.key })
+      .from(schema.media)
+      .where(inArray(schema.media.key, batch));
+    const existingKeys = new Set(rows.map((row) => row.key));
+    if (batch.some((key) => !existingKeys.has(key)))
       throw new ApplicationError(
         "CONFLICT",
         "正文中的受管媒体不可用，请核对后重试",

@@ -102,13 +102,13 @@ E2E 的显式临时目录初始化、凭据隔离及清理契约见 [README 的 
 
 开发态 [404 浏览器测试](e2e/blog/not-found.spec.ts) 自 Next.js 16.5.0 起使用 Escape 关闭已知会拦截点击的浮层：详情路由的 404 即时验证误报、返回列表时的即时验证内部错误，以及本地化布局的主题脚本提示。测试仍会真实点击「返回首页」，检查目标列表、语言和 SEO 元数据；不强制点击、不关闭即时验证，也不改变生产测试。当前 16.5.3 仍保留此处理；尚未以无 workaround 的浏览器回归证实浮层问题已消失。后续在隔离环境移除此处理并运行该测试验证，再决定是否删除。
 
-macOS 本地开发 E2E 若在测试启动前遇到 Turbopack `unable to start FSEvent stream`，该次运行没有验证浏览器用例；保留原有文件监听配置和服务隔离，在 PR 的 Linux `high_risk_development_e2e` 检查中完成验证，并在交付时注明本地 E2E 未运行。
+macOS 本地开发 E2E 若在测试启动前遇到 Turbopack `unable to start FSEvent stream`，该次运行没有验证浏览器用例；保留原有文件监听配置和服务隔离，在交付时注明开发模式 E2E 未验证。PR 的 Linux `high_risk_production_e2e` 是独立的生产模式门禁，不代表开发诊断已通过。
 
-[`quality`](../.github/workflows/quality.yml) 在 PR 和推送到 `master` 时运行。始终执行规格检查、类型检查、Lint、迁移治理、六个串行进程级套件、工作流契约测试、生产依赖审计和生产构建。普通改动有测试目标时运行相关测试，高风险改动运行完整普通单元和集成测试及开发 E2E。生产 E2E 由[路径分类脚本](../scripts/classify-quality-changes.sh)单独判定，例如依赖、PWA 和 E2E 工具链改动。测试分组以 [`vitest-test-groups.mts`](../vitest-test-groups.mts) 为准。
+[`quality`](../.github/workflows/quality.yml) 在 PR 和推送到 `master` 时运行。始终执行规格检查、类型检查、Lint、迁移治理、六个串行进程级套件、工作流契约测试、生产依赖审计和生产构建。普通改动有测试目标时运行相关测试，高风险改动由[路径分类脚本](../scripts/classify-quality-changes.sh)判定，运行完整普通单元和集成测试及全部生产模式 E2E（包括原开发模式用例）。测试分组以 [`vitest-test-groups.mts`](../vitest-test-groups.mts) 为准。
 
 [`quality-full`](../.github/workflows/quality-full.yml) 每日定时运行，也可手动触发。它将普通单元和集成测试分到两个独立覆盖率 shard，每个文件执行一次。`vitest.shard.config.mts` 继承完整测试清单、覆盖率分母和隔离配置，将阈值检查延后到合并阶段。`coverage_gate` 必须取得两个指定 blob，合并后执行全部全局和关键文件阈值；缺片、测试失败或合并失败都不能通过 `verify`。分片必须把未导入源码纳入分母。
 
-完整工作流的开发 E2E、生产 E2E 和 bundle 分析是三个独立任务，各自使用随机独占临时数据库。生产 E2E 由 Playwright 构建并启动应用，bundle 分析在自己的任务中构建。开发和生产 E2E 覆盖完整且互不重叠的 Chromium 清单。各 CI Playwright 任务使用单 worker 和专属服务。生产构建的缓存仅包含 `.next/cache/turbopack`。
+完整工作流的生产 E2E 和 bundle 分析是独立任务，各自使用随机独占临时数据库。生产 E2E 由 Playwright 一次构建并启动应用，运行完整 Chromium 清单；bundle 分析在自己的任务中构建。开发 E2E 命令仍可用于本地诊断，不作为 CI 门禁。测试登录准备步骤仅在服务端实际返回有界的限流等待时重试一次，不关闭生产限流或复用退出登录的会话。各 CI Playwright 任务使用单 worker 和专属服务，仅安装 Chromium Headless Shell 及 FFmpeg 和所需系统依赖；本地 headed 调试仍可安装完整 Chromium。依赖缓存按操作系统、架构、Bun 版本和锁文件精确匹配，不回退到其他锁文件的缓存；生产构建的缓存仅包含 `.next/cache/turbopack`。
 
 独占数据库是整个验证 step 的安全边界，不代表整个 step 都在建库。每条构建/测试/迁移/种子命令分别输出耗时并写入 Actions step summary；清理单独记录耗时。所有阶段仍在同一 EXIT/signal 清理边界内，任何命令失败都保留非零退出码。
 

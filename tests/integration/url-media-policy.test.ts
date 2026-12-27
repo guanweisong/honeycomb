@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { CommentSiteSchema } from "@/features/comment/schemas/comment.fields.schema";
 import { LinkInsertSchema } from "@/features/link/schemas/link.insert.schema";

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { I18nSchema as DomainI18n } from "@/lib/i18n/i18n";
 import { I18nSchema as InputI18n } from "@/lib/validation/validation";

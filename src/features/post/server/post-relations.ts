@@ -1,4 +1,4 @@
-import type { MediaRecord } from "@/features/media/types/media.record";
+import { MediaRecordSchema } from "@/features/media/schemas/media.record.schema";
 import type { TagRecord } from "@/features/tag/types/tag.record";
 import "server-only";
 import { assertOrdinaryMediaSchema } from "@/features/media/server/media-schema-readiness";
@@ -17,7 +17,7 @@ import { PostStatus } from "@/features/post/types/post.status";
 import { observeDbOperation } from "@/lib/observability/server";
 import type { PostWithRelations } from "@/features/post/types/post.read-model";
 import type { PostVisibility } from "@/features/post/types/post.list-query";
-import { groupPostTranslations } from "@/features/post/server/post-translations";
+import type { PostTranslationRow } from "@/features/post/server/post-translations";
 import {
   assembleLocalizedField,
   assembleRequiredLocalizedField,
@@ -27,32 +27,10 @@ import {
   PublicPostListItemSchema,
 } from "@/features/post/schemas/post.read-model.schema";
 type PostRecord = typeof schema.post.$inferSelect;
-type PostTranslations =
-  ReturnType<typeof groupPostTranslations> extends Map<string, infer Value>
-    ? Value
-    : never;
-
-export function toMediaRecord(
-  media: typeof schema.media.$inferSelect,
-): MediaRecord {
-  return {
-    id: media.id,
-    key: media.key,
-    name: media.name,
-    size: media.size,
-    type: media.type,
-    url: media.url,
-    color: media.color,
-    height: media.height,
-    width: media.width,
-    createdAt: media.createdAt,
-    updatedAt: media.updatedAt,
-  };
-}
 
 function toPostViewModel(
   post: PostRecord,
-  translations: PostTranslations | undefined,
+  translations: readonly PostTranslationRow[],
   relations: {
     [
       Key in keyof Pick<
@@ -78,12 +56,18 @@ function toPostViewModel(
     views: post.views,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
-    title: translations?.title ?? null,
-    content: translations?.content ?? null,
-    excerpt: translations?.excerpt ?? null,
-    galleryLocation: translations?.galleryLocation ?? null,
-    quoteAuthor: translations?.quoteAuthor ?? null,
-    quoteContent: translations?.quoteContent ?? null,
+    title: assembleLocalizedField(translations, (row) => row.title),
+    content: assembleLocalizedField(translations, (row) => row.content),
+    excerpt: assembleLocalizedField(translations, (row) => row.excerpt),
+    galleryLocation: assembleLocalizedField(
+      translations,
+      (row) => row.galleryLocation,
+    ),
+    quoteAuthor: assembleLocalizedField(translations, (row) => row.quoteAuthor),
+    quoteContent: assembleLocalizedField(
+      translations,
+      (row) => row.quoteContent,
+    ),
     status: parseEnumValue(
       post.status,
       Object.values(PostStatus),
@@ -97,7 +81,9 @@ function toPostViewModel(
     ),
     category: relations.category ?? undefined,
     author: relations.author ?? undefined,
-    cover: relations.cover ? toMediaRecord(relations.cover) : undefined,
+    cover: relations.cover
+      ? MediaRecordSchema.parse(relations.cover)
+      : undefined,
     movieActors: relations.movieActors,
     movieDirectors: relations.movieDirectors,
     movieStyles: relations.movieStyles,
@@ -182,9 +168,7 @@ export async function loadPostRelations(
         }
       : undefined;
     // Published metadata and translations must come from the same payload read.
-    const post = currentPost;
-    const localized = groupPostTranslations(translations).get(item.id);
-    return toPostViewModel(post, localized, {
+    return toPostViewModel(currentPost, translations, {
       category: category
         ? {
             id: category.id,

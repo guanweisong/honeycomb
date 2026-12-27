@@ -19,6 +19,9 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      tag: { index: { invalidate: vi.fn(async () => undefined) } },
+    }),
     tag: {
       index: {
         useQuery: () => ({
@@ -35,28 +38,42 @@ vi.mock("@/lib/trpc/client/trpc", () => ({
 vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
   useCan: () => true,
 }));
-vi.mock("@/app/admin/(dashboard)/tag/components/tag-table-columns", () => ({ tagTableColumns: [] }));
+vi.mock("@/app/admin/(dashboard)/tag/components/tag-table-columns", () => ({
+  tagTableColumns: [],
+}));
 vi.mock("@/components/DataTable", () => ({
-  DataTable: ({ rowActions }: { rowActions: (row: TagRecord) => ReactNode }) =>
-    rowActions({
-      id: "507f1f77bcf86cd799439011",
-      name: { zh: "标签", en: "Tag" },
-      createdAt: null,
-      updatedAt: null,
-    }),
+  DataTable: ({
+    rowActions,
+    toolBar,
+  }: {
+    rowActions: (row: TagRecord) => ReactNode;
+    toolBar: (table: { getColumn: () => undefined }) => ReactNode;
+  }) => (
+    <>
+      {toolBar({ getColumn: () => undefined })}
+      {rowActions({
+        id: "507f1f77bcf86cd799439011",
+        name: { zh: "标签", en: "Tag" },
+        createdAt: null,
+        updatedAt: null,
+      })}
+    </>
+  ),
 }));
 vi.mock("@/components/Dialog", () => ({
   Dialog: ({
     children,
     trigger,
     onOK,
+    open,
   }: {
+    open?: boolean;
     children?: ReactNode;
     trigger?: ReactNode;
     onOK?: () => Promise<void>;
   }) => (
     <>
-      {children}
+      {open && children}
       {trigger}
       {onOK && (
         <button data-delete onClick={() => void onOK()}>
@@ -69,20 +86,23 @@ vi.mock("@/components/Dialog", () => ({
 vi.mock("@/components/DynamicForm", () => ({
   DynamicForm: ({
     onSubmit,
+    fields,
   }: {
     onSubmit: (values: { name: { zh: string; en: string } }) => Promise<void>;
-  }) => (
-    <button
-      data-create
-      onClick={() =>
-        void onSubmit({ name: { zh: "新标签", en: "Tag" } }).then(() =>
-          mocks.submitted(),
-        )
-      }
-    >
-      create
-    </button>
-  ),
+    fields: { multiLang?: boolean }[];
+  }) =>
+    fields.some((field) => field.multiLang) ? (
+      <button
+        data-create
+        onClick={() =>
+          void onSubmit({ name: { zh: "新标签", en: "Tag" } }).then(() =>
+            mocks.submitted(),
+          )
+        }
+      >
+        create
+      </button>
+    ) : null,
 }));
 
 import Tag from "@/app/admin/(dashboard)/tag/page";
@@ -104,6 +124,15 @@ describe("Tag page public-sync feedback", () => {
     container.remove();
   });
 
+  async function openCreate() {
+    const button = requireDefined(
+      [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+        (element) => element.textContent?.includes("添加新标签"),
+      ),
+    );
+    await act(async () => button.click());
+  }
+
   it("names the tag row actions", () => {
     expect(
       container.querySelector('button[aria-label="编辑标签"]'),
@@ -123,6 +152,7 @@ describe("Tag page public-sync feedback", () => {
         }),
     );
 
+    await openCreate();
     await act(async () =>
       requireDefined(
         container.querySelector<HTMLButtonElement>("[data-create]"),
@@ -150,6 +180,7 @@ describe("Tag page public-sync feedback", () => {
         if (refreshFails)
           mocks.refetch.mockRejectedValue(new Error("refresh failed"));
 
+        if (operation === "create") await openCreate();
         await act(async () =>
           requireDefined(
             container.querySelector<HTMLButtonElement>(
@@ -161,16 +192,18 @@ describe("Tag page public-sync feedback", () => {
         expect(mocks[operation]).toHaveBeenCalledOnce();
         expect(mocks.refetch).toHaveBeenCalledOnce();
         expect(mocks.error).not.toHaveBeenCalled();
+        expect(mocks.warning.mock.calls).toEqual([
+          ...(publicSync === "degraded"
+            ? [["已保存，公开内容同步未完成，请稍后检查公开页面"]]
+            : []),
+          ...(refreshFails ? [["操作已完成，列表待刷新，请勿重复提交"]] : []),
+        ]);
         if (publicSync === "degraded") {
-          expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-            "已保存，公开内容同步未完成，请稍后检查公开页面",
-          );
           expect(mocks.success).not.toHaveBeenCalled();
         } else {
           expect(mocks.success).toHaveBeenCalledExactlyOnceWith(
             operation === "create" ? "添加成功" : "删除成功",
           );
-          expect(mocks.warning).not.toHaveBeenCalled();
         }
       },
     );

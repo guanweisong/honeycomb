@@ -171,6 +171,126 @@ test.describe("@smoke admin page rendering with real local reads", () => {
     });
   }
 
+  test("@regression table keeps selection and actions fixed during horizontal scroll", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 480, height: 800 });
+    await visit(page, "/admin/post/list", ["post.adminIndex"]);
+    const container = page.locator('[data-slot="table-container"]');
+    await expect(container).toBeVisible();
+    await expect(
+      container.getByRole("checkbox", { name: "选择当前页全部可选行" }),
+    ).toBeEnabled();
+    const geometry = () =>
+      container.evaluate((element) => {
+        const row = element.querySelector("tbody tr");
+        const head = element.querySelector("thead tr");
+        if (!row || !head) throw new Error("Expected a real table row");
+        const box = element.getBoundingClientRect();
+        const rect = (parent: Element, index: number) =>
+          parent.children.item(index)?.getBoundingClientRect();
+        return {
+          scrollLeft: element.scrollLeft,
+          maxScrollLeft: element.scrollWidth - element.clientWidth,
+          left: box.left + element.clientLeft,
+          right: box.left + element.clientLeft + element.clientWidth,
+          headLeft: rect(head, 0)?.left ?? NaN,
+          rowLeft: rect(row, 0)?.left ?? NaN,
+          headRight: rect(head, head.children.length - 1)?.right ?? NaN,
+          rowRight: rect(row, row.children.length - 1)?.right ?? NaN,
+          unpinnedLeft: rect(head, 1)?.left ?? NaN,
+          scrollHeight: element.clientHeight,
+          scrollTopEdge: box.top + element.clientTop,
+          selectionRight: rect(head, 0)?.right ?? NaN,
+          actionLeft: rect(head, head.children.length - 1)?.left ?? NaN,
+          shadows: Array.from(
+            element.parentElement?.querySelectorAll(
+              ':scope > span[aria-hidden="true"]',
+            ) ?? [],
+            (shadow) => {
+              const edge = shadow.getBoundingClientRect();
+              return {
+                left: edge.left,
+                right: edge.right,
+                top: edge.top,
+                height: edge.height,
+              };
+            },
+          ).sort((a, b) => a.left - b.left),
+        };
+      });
+    await expect
+      .poll(async () => (await geometry()).maxScrollLeft)
+      .toBeGreaterThan(30);
+    const initial = await geometry();
+    for (const target of [
+      initial.maxScrollLeft / 2,
+      initial.maxScrollLeft,
+      0,
+    ]) {
+      await container.evaluate((element, left) => {
+        element.scrollLeft = left;
+      }, target);
+      await expect
+        .poll(async () => {
+          const g = await geometry();
+          const expectedEdges = [
+            ...(target > 0.5
+              ? [{ key: "left" as const, position: g.selectionRight }]
+              : []),
+            ...(target < g.maxScrollLeft - 0.5
+              ? [{ key: "right" as const, position: g.actionLeft }]
+              : []),
+          ];
+          if (g.shadows.length !== expectedEdges.length) return Infinity;
+          const shadowDifferences = expectedEdges.flatMap(
+            ({ key, position }, index) => {
+              const shadow = g.shadows[index];
+              if (!shadow) return [Infinity];
+              return [
+                Math.abs(shadow[key] - position),
+                Math.abs(shadow.top - g.scrollTopEdge),
+                Math.abs(shadow.height - g.scrollHeight),
+              ];
+            },
+          );
+          return Math.max(
+            ...shadowDifferences,
+            Math.abs(g.scrollLeft - target),
+            Math.abs(g.headLeft - g.left),
+            Math.abs(g.rowLeft - g.left),
+            Math.abs(g.headRight - g.right),
+            Math.abs(g.rowRight - g.right),
+            Math.abs(g.unpinnedLeft - (initial.unpinnedLeft - g.scrollLeft)),
+          );
+        })
+        .toBeLessThan(3);
+    }
+  });
+
+  test("@regression tag form dialog restores focus when cancelled", async ({
+    page,
+  }) => {
+    await visit(page, "/admin/tag", ["tag.index"]);
+    for (const { opener, title } of [
+      {
+        opener: page.getByRole("button", { name: "添加新标签" }),
+        title: "新增标签",
+      },
+      {
+        opener: page.getByRole("button", { name: "编辑标签" }).first(),
+        title: "修改标签",
+      },
+    ]) {
+      await opener.click();
+      const dialog = page.getByRole("dialog", { name: title });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    }
+  });
+
   for (const kind of ["post", "page"] as const) {
     for (const editing of [false, true]) {
       test(`${kind} ${editing ? "edit" : "create"}`, async ({ page }) => {

@@ -1,7 +1,7 @@
 # TS 7 and Oxc tooling migration
 
-- `bun run check-types` and local PR verification use TSRS 7.1.0, which
-  ports TypeScript 7.1.2. Next's default build CLI still uses the official
+- `bun run check-types` and local PR verification generate Next route types
+  and use `bun check --incremental`. Next's default build CLI still uses the official
   TypeScript 7.1.2 package, with its build-time checks enabled. Architecture
   tests use its native asynchronous compiler API and syntax tree utilities;
   the separate TypeScript 6 package is no longer required.
@@ -19,9 +19,10 @@
   React JSX variable tracking is built in, and the React Compiler config and
   gating rules have no corresponding configurable Oxlint setting. These are
   not claims of byte-for-byte parity with ESLint's diagnostics.
-- `bun run format` uses Oxfmt with 80-column output, no package.json sorting,
-  and the existing TS/TSX/Markdown/CSS/SCSS scope. Only touched files are
-  migrated; no whole-repository formatting sweep is part of the PR.
+- `bun run format` uses native `bun fmt` with the Oxfmt-compatible style,
+  80-column output, no package.json sorting, and the TS/TSX/Markdown/CSS
+  scope. `bunfig.toml` retains the previous generated-file exclusions. Only
+  touched files are formatted; no whole-repository sweep is part of the PR.
 - ESLint, eslint-config-next, Prettier and their configurations are removed.
   The security follow-up below also removes React Email and its transitive
   Prettier dependency; administrator mail uses the existing Resend HTML
@@ -30,6 +31,29 @@
   1.4.x runtime. Keep Vitest, unit coverage thresholds and browser tests
   unchanged. The CI and local hook use the same package lint entry point.
   Routine build checks are not disabled.
+
+## Bun native tooling follow-up (2026-12-25)
+
+On the PR #67 baseline (`3ac38de`), Bun 1.5.0, Oxfmt 0.84.0 and TSRS 7.1.0,
+seven alternating full-check runs on the same Linux host gave median format
+check times of 118 vs 49 ms, and full type-check times of 1.296 vs 1.156 s.
+Unchanged incremental runs were 260 vs 31 ms; one-file changes were 619 vs
+135 ms. Both tools reported the same 11 injected errors, including route
+types and `.mts` config. All 1,864 selected files were formatted on disposable
+copies; 1,862 outputs matched byte for byte and the other two differed only
+in wrapping negated conditions. This excludes Next build type checking and
+is not a claim of improved site response time. The lockfile-only comparison
+could remove 30 cross-platform package entries in isolation. Oxlint actually
+requires the installed TSRS executable for type-aware linting, so TSRS stays
+in devDependencies. Bun lint 1.5.0 reports 27 React globals errors on existing
+test harnesses under the same config ([Bun issue #49620](https://github.com/oven-sh/bun/issues/49620)). Do not change or weaken the lint gate.
+The final lockfile removes Oxfmt and YAML-only entries (22 total), with other
+versions unchanged.
+
+The YAML and glob calls in tooling tests now use native Bun YAML and
+`node:fs/promises` glob. The glob check explicitly includes public route-group
+files and excludes the service worker. Keep the npm semver implementation for
+production audit: Bun accepts some malformed ranges that node-semver rejects.
 
 ## Local benchmark (single comparison, 2026-12-24 UTC)
 

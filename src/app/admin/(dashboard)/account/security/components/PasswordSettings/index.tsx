@@ -32,10 +32,10 @@ const PasswordSettingsPanel = () => {
 
     await mutation.run({
       mutate: () =>
-        authClient.$fetch("/change-password", {
-          method: "POST",
-          body: { currentPassword, newPassword, revokeOtherSessions: true },
-        }),
+        authClient.changePassword(
+          { currentPassword, newPassword, revokeOtherSessions: true },
+          { disableSignal: true },
+        ),
       failure: "密码修改失败",
       success: "密码修改成功，其他设备已退出登录",
       committed: () => formRef.current?.reset(),

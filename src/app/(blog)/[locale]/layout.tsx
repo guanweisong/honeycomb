@@ -2,7 +2,7 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import { Suspense } from "react";
 import { clientEnv } from "@/env/client";
 import type { Metadata, Viewport } from "next";
-import "@/app/(blog)/app.scss";
+import "@/app/(blog)/app.css";
 import BackToTop from "@/app/(blog)/components/BackToTop";
 import BlogObservability from "@/app/(blog)/components/BlogObservability";
 import Header from "@/app/(blog)/components/Header";

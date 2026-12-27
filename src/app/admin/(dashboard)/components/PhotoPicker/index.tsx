@@ -3,7 +3,17 @@
 import dynamic from "next/dynamic";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Sheet } from "@/components/Sheet";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/LoadingButton";
+import { useDialogReturnFocus } from "@/lib/hooks/use-dialog-return-focus";
 import LoadingState from "@/components/LoadingState";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
 import type { MediaRecord } from "@/features/media/types/media.record";
@@ -44,6 +54,7 @@ function PhotoPickerSession({
   const [currentItem, setCurrentItem] = useState<MediaRecord>();
   const active = useRef(true);
   const confirmed = useRef(false);
+  const returnFocus = useDialogReturnFocus();
   useLayoutEffect(() => {
     active.current = true;
     return () => {
@@ -62,15 +73,25 @@ function PhotoPickerSession({
   };
 
   return (
-    <Sheet
-      open
-      onConfirm={confirm}
-      title="选择图片"
-      className="data-[side=right]:w-full data-[side=right]:sm:max-w-[1000px]"
-      onOpenChange={() => handlePhotoPickerCancel()}
-      showFooter
-    >
-      <MediaPageShell selection={{ currentItem, setCurrentItem }} />
+    <Sheet open onOpenChange={() => handlePhotoPickerCancel()}>
+      <SheetContent
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-[1000px]"
+        aria-describedby={undefined}
+        {...returnFocus}
+      >
+        <SheetHeader>
+          <SheetTitle>选择图片</SheetTitle>
+        </SheetHeader>
+        <div className="flex-1 overflow-auto px-4">
+          <MediaPageShell selection={{ currentItem, setCurrentItem }} />
+        </div>
+        <SheetFooter>
+          <SheetClose asChild>
+            <Button variant="outline">取消</Button>
+          </SheetClose>
+          <LoadingButton onClick={confirm}>确定</LoadingButton>
+        </SheetFooter>
+      </SheetContent>
     </Sheet>
   );
 }

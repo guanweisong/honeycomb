@@ -1,6 +1,9 @@
 "use client";
 
-import { LoadingButton } from "@/components/LoadingButton";
+import {
+  EditorRecoveryNotice,
+  RecoveryAction,
+} from "@/app/admin/(dashboard)/components/EditorRecoveryNotices";
 
 import { ModalType } from "@/app/admin/(dashboard)/types/modal-type";
 import { LocalDraftPrompt } from "@/app/admin/(dashboard)/components/LocalDraftPrompt";
@@ -71,85 +74,63 @@ function PostDetailContent() {
       {header}
       <div inert={readOnly} aria-busy={readOnly}>
         {editor.saveProblem && (
-          <div
-            role="status"
-            className="mb-4 rounded-md border border-amber-300 p-3 text-sm"
-          >
-            <p>
-              {editor.saveProblem === "conflict"
+          <EditorRecoveryNotice
+            message={
+              editor.saveProblem === "conflict"
                 ? "服务器版本已改变，本地编辑仍保留。请加载最新版本后核对，不会自动覆盖服务器。"
-                : "保存结果暂时无法确认，本地编辑仍保留。请先核对，不要重复新建。"}
-            </p>
+                : "保存结果暂时无法确认，本地编辑仍保留。请先核对，不要重复新建。"
+            }
+          >
             {id && (
-              <LoadingButton
-                variant="link"
-                size="xs"
-                type="button"
-                className="h-auto p-0 text-inherit font-normal underline"
-                disabled={loading}
-                onClick={() => editor.loadLatest()}
-              >
+              <RecoveryAction disabled={loading} onClick={editor.loadLatest}>
                 保留本地内容并加载最新版本
-              </LoadingButton>
+              </RecoveryAction>
             )}
-          </div>
+          </EditorRecoveryNotice>
         )}
         {editor.preservedDraft && (
-          <div role="status" className="mb-4 text-sm">
-            已保留加载前的本地内容。
-            <button
-              type="button"
-              className="underline"
-              onClick={editor.restorePreservedDraft}
-            >
+          <EditorRecoveryNotice message="已保留加载前的本地内容。">
+            <RecoveryAction onClick={editor.restorePreservedDraft}>
               恢复本地内容以核对
-            </button>
-          </div>
+            </RecoveryAction>
+          </EditorRecoveryNotice>
         )}
         {editor.creationAttempt && (
-          <div
-            role="status"
-            className="mb-4 rounded-md border border-amber-300 p-3 text-sm"
-          >
-            <p>
-              存在尚未确认的创建请求。先核对上次结果；重试只使用原始内容，不包含之后的编辑。
-            </p>
-            {editor.creationResult.data ? (
-              <button
-                type="button"
-                className="underline"
-                onClick={editor.openCreated}
-              >
-                打开已创建文章
-              </button>
-            ) : (
+          <EditorRecoveryNotice
+            message={
               <>
                 <p>
-                  查无结果不代表从未创建。如果文章已删除，重试可能重新创建，请先人工核对。
+                  存在尚未确认的创建请求。先核对上次结果；重试只使用原始内容，不包含之后的编辑。
                 </p>
-                <LoadingButton
-                  variant="link"
-                  size="xs"
-                  type="button"
-                  className="h-auto p-0 mr-3 text-inherit font-normal underline"
+                {!editor.creationResult.data && (
+                  <p>
+                    查无结果不代表从未创建。如果文章已删除，重试可能重新创建，请先人工核对。
+                  </p>
+                )}
+              </>
+            }
+          >
+            {editor.creationResult.data ? (
+              <RecoveryAction onClick={editor.openCreated}>
+                打开已创建文章
+              </RecoveryAction>
+            ) : (
+              <>
+                <RecoveryAction
                   disabled={loading}
                   onClick={() => editor.creationResult.refetch()}
                 >
                   核对上次结果
-                </LoadingButton>
-                <LoadingButton
-                  variant="link"
-                  size="xs"
-                  type="button"
-                  className="h-auto p-0 text-inherit font-normal underline"
+                </RecoveryAction>
+                <RecoveryAction
                   disabled={loading}
-                  onClick={() => editor.retryCreation()}
+                  onClick={editor.retryCreation}
                 >
                   已核对，重试原始创建
-                </LoadingButton>
+                </RecoveryAction>
               </>
             )}
-          </div>
+          </EditorRecoveryNotice>
         )}
         {editor.draft && <LocalDraftPrompt {...editor.draft} />}
         <FormProvider {...form}>

@@ -5,7 +5,7 @@ import { parseEnumValue, requireWriteResult } from "@/lib/db/value-validation";
 import { UserLevel } from "@/features/user/types/user.level";
 import { UserStatus } from "@/features/user/types/user.status";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, count } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import {
@@ -136,14 +136,14 @@ export function createUserRepository(db: Database) {
         ),
         observeDbOperation("user.count", "select", () =>
           db
-            .select({ count: sql<number>`count(*)`.as("count") })
+            .select({ count: count().as("count") })
             .from(schema.user)
             .where(where),
         ),
       ]);
       return {
         list: list.map(validateUserState),
-        total: Number(counts[0]?.count) || 0,
+        total: counts[0]?.count ?? 0,
       };
     },
     async create(input: UserCommandInput) {

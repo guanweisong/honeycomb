@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, it } from "vitest";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { listLinks } from "@/features/link/server/link-operations";
@@ -40,3 +42,16 @@ it("rejects an unknown persisted link status at the read boundary", async () => 
     "Invalid stored link.status",
   );
 });
+
+it.each([{ rows: [{ count: 0 }] }, { rows: [] }])(
+  "returns zero for an empty link list ($rows)",
+  async ({ rows }) => {
+    const db = createMockDb();
+    db.offset.mockResolvedValue([]);
+    db.where.mockReturnValueOnce(db).mockResolvedValueOnce(rows);
+    await expect(listLinks(asMockDatabase(db), {}, "ALL")).resolves.toEqual({
+      list: [],
+      total: 0,
+    });
+  },
+);

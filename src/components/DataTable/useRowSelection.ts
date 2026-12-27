@@ -1,9 +1,9 @@
-import * as React from "react";
-import type { CheckedState } from "radix-ui/checkbox";
-import type {
-  UseRowSelectionOptions,
-  UseRowSelectionResult,
-} from "@/components/DataTable/types";
+import { useEffect, useMemo } from "react";
+import {
+  functionalUpdate,
+  type OnChangeFn,
+  type RowSelectionState,
+} from "@tanstack/react-table";
 
 export function selectedRowsById<TData>(
   selectableById: ReadonlyMap<string, TData>,
@@ -15,111 +15,48 @@ export function selectedRowsById<TData>(
   });
 }
 
-export function useRowSelection<TData>(
-  options: UseRowSelectionOptions<TData>,
-): UseRowSelectionResult<TData> {
-  const {
-    rows,
-    isFetching,
-    getRowId,
-    selectedRows,
-    selectedRowIds,
-    onSelectedRowIdsChange,
-    disabledRowSelectable,
-    onSelectionChange,
-  } = options;
-  const selectableRows = React.useMemo(
-    () => rows.filter((row) => !disabledRowSelectable?.(row)),
-    [disabledRowSelectable, rows],
-  );
-  const selectableById = React.useMemo(
-    () => new Map(selectableRows.map((row) => [getRowId(row), row])),
-    [getRowId, selectableRows],
-  );
-  // 选择仅属于当前页；刷新时保留业务身份，但使用最新记录（包括版本）。
-  const currentSelectedRows = React.useMemo(
+/** Adapt the caller-owned IDs to TanStack's native selection, limited to current eligible rows. */
+export function useRowSelection<TData>({
+  rows,
+  getRowId,
+  disabledRowSelectable,
+  selectedRowIds,
+  onSelectedRowIdsChange,
+  isFetching,
+}: {
+  rows: TData[];
+  getRowId: (row: TData) => string;
+  selectedRowIds: readonly string[];
+  onSelectedRowIdsChange?: (ids: string[]) => void;
+  disabledRowSelectable?: (row: TData) => boolean;
+  isFetching?: boolean;
+}) {
+  const selectableIds = useMemo(
     () =>
-      selectedRowsById(
-        selectableById,
-        selectedRowIds ?? selectedRows.map(getRowId),
+      new Set(
+        rows.filter((row) => !disabledRowSelectable?.(row)).map(getRowId),
       ),
-    [getRowId, selectableById, selectedRowIds, selectedRows],
+    [rows, disabledRowSelectable, getRowId],
   );
-  const selectedIds = React.useMemo(
-    () => new Set(currentSelectedRows.map(getRowId)),
-    [currentSelectedRows, getRowId],
+  const ids = useMemo(
+    () => [...new Set(selectedRowIds)].filter((id) => selectableIds.has(id)),
+    [selectedRowIds, selectableIds],
   );
-
-  React.useEffect(() => {
-    if (selectedRowIds !== undefined) {
-      if (selectedIds.size !== selectedRowIds.length) {
-        onSelectedRowIdsChange?.([...selectedIds]);
-      }
-    } else if (
-      currentSelectedRows.length !== selectedRows.length ||
-      currentSelectedRows.some((row, index) => row !== selectedRows[index])
-    ) {
-      onSelectionChange?.(currentSelectedRows);
-    }
-  }, [
-    currentSelectedRows,
-    onSelectedRowIdsChange,
-    onSelectionChange,
-    selectedIds,
-    selectedRowIds,
-    selectedRows,
-  ]);
-
-  const changeSelection = React.useCallback(
-    (rows: TData[]) => {
-      if (selectedRowIds !== undefined) {
-        onSelectedRowIdsChange?.(rows.map(getRowId));
-      } else {
-        onSelectionChange?.(rows);
-      }
-    },
-    [getRowId, onSelectedRowIdsChange, onSelectionChange, selectedRowIds],
-  );
-  const isRowSelected = React.useCallback(
-    (row: TData) => selectedIds.has(getRowId(row)),
-    [getRowId, selectedIds],
-  );
-  const isAllSelectedOnCurrentPage =
-    selectableRows.length > 0 && selectableRows.every(isRowSelected);
-  const handleSelectAll = React.useCallback(
-    (checked: CheckedState) => {
-      if (isFetching) return;
-      changeSelection(checked === true ? [...selectableById.values()] : []);
-    },
-    [changeSelection, isFetching, selectableById],
-  );
-  const handleSelectRow = React.useCallback(
-    (row: TData, checked: CheckedState) => {
-      if (isFetching) return;
-      const id = getRowId(row);
-      const current = selectableById.get(id);
-      const remaining = currentSelectedRows.filter(
-        (selected) => getRowId(selected) !== id,
-      );
-      changeSelection(
-        checked === true && current !== undefined
-          ? [...remaining, current]
-          : remaining,
-      );
-    },
-    [
-      changeSelection,
-      currentSelectedRows,
-      getRowId,
-      isFetching,
-      selectableById,
-    ],
+  const rowSelection: RowSelectionState = Object.fromEntries(
+    ids.map((id) => [id, true]),
   );
 
-  return {
-    isAllSelectedOnCurrentPage,
-    isRowSelected,
-    handleSelectAll,
-    handleSelectRow,
+  useEffect(() => {
+    if (ids.length !== selectedRowIds.length) onSelectedRowIdsChange?.(ids);
+  }, [ids, selectedRowIds, onSelectedRowIdsChange]);
+
+  const onRowSelectionChange: OnChangeFn<RowSelectionState> = (updater) => {
+    if (isFetching) return;
+    const next = functionalUpdate(updater, rowSelection);
+    onSelectedRowIdsChange?.(
+      Object.keys(next).filter((id) => next[id] && selectableIds.has(id)),
+    );
   };
+
+  return { rowSelection, onRowSelectionChange };
 }

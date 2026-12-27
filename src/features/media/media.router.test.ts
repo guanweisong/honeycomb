@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { beforeEach, expect, it, vi } from "vitest";
 import { MediaDeleteSchema } from "@/features/media/schemas/media.delete.schema";
 import { mediaRouter } from "@/features/media/router";
@@ -17,7 +19,9 @@ vi.mock("@/features/media/server/media-upload", () => ({
   prepareMediaUpload: service.begin,
   registerMediaUpload: service.confirm,
 }));
-vi.mock("@/features/media/server/media-delete", () => ({ destroyMedia: service.destroy }));
+vi.mock("@/features/media/server/media-delete", () => ({
+  destroyMedia: service.destroy,
+}));
 vi.mock("@/lib/storage/r2-storage", () => ({ default: {} }));
 vi.mock("@/lib/cache/next-public-content-invalidator", () => ({
   publicContentInvalidator: { invalidate: vi.fn() },

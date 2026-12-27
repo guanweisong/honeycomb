@@ -124,6 +124,8 @@ describe("架构复杂度治理", () => {
       "list-to-tree-lite",
       "autoprefixer",
       "bcryptjs",
+      "tinyglobby",
+      "yaml",
     ].filter(
       (dependency) =>
         manifest.dependencies?.[dependency] !== undefined ||
@@ -133,7 +135,6 @@ describe("架构复杂度治理", () => {
     expect(redundantDependencies).toEqual([]);
     expect(manifest.devDependencies).toMatchObject({
       "@serwist/build": expect.any(String),
-      tinyglobby: expect.any(String),
       "@better-fetch/fetch": expect.any(String),
       nanostores: expect.any(String),
       esbuild: expect.any(String),

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { MenuType } from "@/features/menu/types/menu.type";

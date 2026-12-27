@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, it } from "vitest";
 import * as ts from "typescript/ast";
 import { sourceFile } from "@tests/helpers/source-files";

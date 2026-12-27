@@ -1,3 +1,6 @@
+// @vitest-environment node
+
+import { count } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";
 import * as schema from "@/lib/db/schema";
@@ -17,12 +20,14 @@ describe("dashboard statistics", () => {
     db.select.mockImplementation((selection) => {
       if (selection?.id && selection?.name) {
         return {
-          from: vi.fn().mockResolvedValue([
-            { id: "named", name: "Named user" },
-            { id: "unnamed", name: null },
-            { id: "empty-name", name: "" },
-            { id: "no-posts", name: "No posts" },
-          ]),
+          from: () => ({
+            leftJoin: async () => [
+              { id: "named", name: "Named user", count: 9 },
+              { id: "unnamed", name: null, count: 2 },
+              { id: "empty-name", name: "", count: 0 },
+              { id: "no-posts", name: "No posts", count: 0 },
+            ],
+          }),
         };
       }
       if (selection?.item) {
@@ -30,30 +35,32 @@ describe("dashboard statistics", () => {
           selection.item === schema.post.type
             ? [
                 { item: "MOVIE", count: 3 },
-                { item: "ARTICLE", count: "2" },
-                { item: "QUOTE", count: "invalid" },
+                { item: "ARTICLE", count: 2 },
               ]
             : selection.item === schema.user.level
               ? [
-                  { item: "EDITOR", count: "4" },
+                  { item: "EDITOR", count: 4 },
                   { item: "ADMIN", count: 1 },
                 ]
               : [
                   { item: "BAN", count: 5 },
-                  { item: "RUBBISH", count: "6" },
+                  { item: "RUBBISH", count: 6 },
                   { item: "PUBLISH", count: 7 },
                   { item: "TO_AUDIT", count: 8 },
                 ];
         return { from: () => ({ groupBy: async () => rows }) };
       }
-      return db;
+      return {
+        from: () => ({
+          groupBy: () => ({
+            as: () => ({
+              authorId: schema.post.authorId,
+              count: count().as("count"),
+            }),
+          }),
+        }),
+      };
     });
-    db.groupBy.mockResolvedValue([
-      { authorId: "named", count: "9" },
-      { authorId: "unnamed", count: "2" },
-      { authorId: "empty-name", count: "invalid" },
-      { authorId: "absent-user", count: "100" },
-    ]);
 
     const result = await getStatistics(asMockDatabase(db));
     expect(result).toEqual({
@@ -90,7 +97,6 @@ describe("dashboard statistics", () => {
       ["statistics.posts-by-type", "select"],
       ["statistics.users-by-level", "select"],
       ["statistics.comments-by-status", "select"],
-      ["statistics.user-list", "select"],
       ["statistics.posts-by-author", "select"],
     ]);
   });
@@ -99,8 +105,19 @@ describe("dashboard statistics", () => {
     const db = createMockDb();
     db.select.mockImplementation((selection) =>
       selection?.id && selection?.name
-        ? { from: vi.fn().mockResolvedValue([]) }
-        : db,
+        ? { from: () => ({ leftJoin: async () => [] }) }
+        : selection?.authorId
+          ? {
+              from: () => ({
+                groupBy: () => ({
+                  as: () => ({
+                    authorId: schema.post.authorId,
+                    count: count().as("count"),
+                  }),
+                }),
+              }),
+            }
+          : db,
     );
     db.groupBy.mockResolvedValue([]);
     const result = await getStatistics(asMockDatabase(db));

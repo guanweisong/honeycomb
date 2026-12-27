@@ -1,20 +1,23 @@
+import { VersionSchema } from "@/lib/validation/version.schema";
 import { z } from "zod";
 import { hasUpdateFields } from "@/lib/validation/validation";
 import { IdSchema } from "@/lib/validation/id.schema";
+import { supportedLanguages, type MultiLangEnum } from "@/lib/i18n/i18n";
 import {
   PostFieldsSchema,
   PostRelationPatchSchema,
-  PostVersionSchema,
 } from "@/features/post/schemas/post.fields.schema";
 
 export const PostUpdateSchema = PostFieldsSchema.partial()
   .extend(PostRelationPatchSchema.shape)
   .extend({
     id: IdSchema,
-    expectedVersion: PostVersionSchema,
+    expectedVersion: VersionSchema,
     removeLocales: z
-      .array(z.enum(["en", "zh"]))
-      .max(2)
+      .array(
+        z.enum<readonly `${MultiLangEnum}`[]>(supportedLanguages.toReversed()),
+      )
+      .max(supportedLanguages.length)
       .refine(
         (locales) => new Set(locales).size === locales.length,
         "删除语言不能重复",

@@ -1,16 +1,12 @@
 // @vitest-environment node
-import {
-  createClient,
-  type Client,
-  type InStatement,
-  type InArgs,
-} from "@libsql/client/node";
+import type { Client, InStatement, InArgs } from "@libsql/client/node";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { mkdtempSync, rmSync, existsSync, lstatSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
+import { aroundEach, beforeAll, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import { PostStatus } from "@/features/post/types/post.status";
@@ -25,39 +21,39 @@ vi.mock("@/lib/cache/upstash-cache", () => ({
   setCacheJSON: vi.fn(),
 }));
 import { getRandomPostsByCategory } from "@/features/post/server/post-queries";
-let directory: string | undefined;
+let snapshot: Uint8Array;
 let client: Client;
 let db: Database;
-afterEach(() => {
-  client?.close();
-  if (directory) {
-    rmSync(directory, { recursive: true, force: true });
-    expect(existsSync(directory)).toBe(false);
-  }
-  directory = undefined;
-});
-beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), "honeycomb-post-random-"));
-  expect(lstatSync(directory).isSymbolicLink()).toBe(false);
-  expect(lstatSync(directory).uid).toBe(process.getuid?.());
-  client = createClient({ url: `file:${join(directory, "random.db")}` });
-  db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
-  await client.execute("pragma foreign_keys = on");
-  await db.insert(schema.user).values({ id: "author" });
-  await db.insert(schema.category).values({ id: "category", path: "category" });
-  await db.insert(schema.post).values({
-    id: "post",
-    authorId: "author",
-    categoryId: "category",
-    status: PostStatus.PUBLISHED,
-  });
-  await db.insert(schema.postTranslation).values({
-    postId: "post",
-    locale: MultiLangEnum.En,
-    title: "Public title",
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
+    const db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await client.execute("pragma foreign_keys = on");
+    await db.insert(schema.user).values({ id: "author" });
+    await db
+      .insert(schema.category)
+      .values({ id: "category", path: "category" });
+    await db.insert(schema.post).values({
+      id: "post",
+      authorId: "author",
+      categoryId: "category",
+      status: PostStatus.PUBLISHED,
+    });
+    await db.insert(schema.postTranslation).values({
+      postId: "post",
+      locale: MultiLangEnum.En,
+      title: "Public title",
+    });
   });
 });
+aroundEach((runTest) =>
+  withTestDatabase(async (localClient) => {
+    client = localClient;
+    db = drizzle(client, { schema });
+    await client.execute("pragma foreign_keys = on");
+    await runTest();
+  }, snapshot),
+);
 it("does not combine previously published IDs with newly private translation values", async () => {
   const execute = client.execute.bind(client);
   let withdrew = false;

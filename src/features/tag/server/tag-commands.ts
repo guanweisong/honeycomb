@@ -4,12 +4,13 @@ import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import { observeDbOperation } from "@/lib/observability/server";
-import { supportedLanguages } from "@/lib/i18n/i18n";
-import { toTagTranslationRows } from "@/features/tag/server/tag-translations";
+import {
+  toTagReadRecord,
+  toTagTranslationRows,
+} from "@/features/tag/server/tag-translations";
 import type { TagInsert } from "@/features/tag/types/tag.insert";
 import type { TagUpdate } from "@/features/tag/types/tag.update";
 import type { PublicContentInvalidator } from "@/lib/cache/public-content-invalidator";
-import { withTranslations } from "@/features/tag/server/tag-translations";
 
 export async function createTag(
   db: Database,
@@ -57,24 +58,22 @@ export async function updateTag(
             .from(schema.tag)
             .where(eq(schema.tag.id, id))
             .limit(1);
-      if (updated && name !== undefined) {
-        for (const locale of supportedLanguages) {
-          await tx
-            .insert(schema.tagTranslation)
-            .values({ tagId: id, locale, name: name[locale] })
-            .onConflictDoUpdate({
-              target: [
-                schema.tagTranslation.tagId,
-                schema.tagTranslation.locale,
-              ],
-              set: { name: name[locale] },
-            });
-        }
-      }
       if (!updated) return undefined;
+      if (name !== undefined) {
+        await tx
+          .insert(schema.tagTranslation)
+          .values(toTagTranslationRows(id, name))
+          .onConflictDoUpdate({
+            target: [schema.tagTranslation.tagId, schema.tagTranslation.locale],
+            set: { name: sql`excluded.name` },
+          });
+      }
       // Assemble the response before commit so a failed read rolls back the write.
-      const [result] = await withTranslations(tx, [updated]);
-      return requireWriteResult(result, "update", "tag");
+      const translations = await tx
+        .select()
+        .from(schema.tagTranslation)
+        .where(eq(schema.tagTranslation.tagId, updated.id));
+      return toTagReadRecord(updated, translations);
     }),
   );
   const persisted = requireWriteResult(value, "update", "tag");

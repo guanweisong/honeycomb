@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VersionSchema } from "@/lib/validation/version.schema";
 import { PostStatus } from "@/features/post/types/post.status";
 import { PostType } from "@/features/post/types/post.type";
 import { EnableStatus } from "@/lib/validation/enable-status";
@@ -33,7 +34,7 @@ export const PostAuthorRecordSchema = z.object({
 export const PostWithRelationsSchema = z.object({
   id: z.string(),
   authorId: z.string(),
-  version: z.number().int().nonnegative(),
+  version: VersionSchema,
   categoryId: z.string(),
   title: localized,
   content: localized,

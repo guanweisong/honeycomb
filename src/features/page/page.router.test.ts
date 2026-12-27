@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { pageRouter } from "@/features/page/router";
 import * as schema from "@/lib/db/schema";

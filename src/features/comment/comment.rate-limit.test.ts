@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiRatelimit } from "@/lib/rate-limit/rate-limit";
 import { createMockContext, createMockDb } from "@tests/helpers/test-utils";

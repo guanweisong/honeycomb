@@ -6,8 +6,9 @@ import {
 import { hashCanonicalInput } from "@/lib/canonical-input-hash";
 import { parseEnumValue } from "@/lib/db/value-validation";
 import { assembleLocalizedField } from "@/lib/db/translation-values";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
+import { SQL_ID_CHUNK_SIZE } from "@/lib/db/query/parameter-limits";
 import type { Database } from "@/lib/db/db";
 import { observeDbOperation } from "@/lib/observability/server";
 import { PostStatus } from "@/features/post/types/post.status";
@@ -37,6 +38,9 @@ import { assertPublicationStatusChange } from "@/lib/validation/publication-stat
 import { assertMediaReferencesExist } from "@/features/media/server/media-references";
 
 const busyMessage = "保存暂时繁忙，请核对结果后重试";
+const postTagInsertChunkSize = Math.floor(
+  SQL_ID_CHUNK_SIZE / Object.keys(getTableColumns(schema.postTag)).length,
+);
 
 function hasRelationPatch(input: PostRelationPatch) {
   return Object.values(postTagRoles).some(
@@ -48,18 +52,27 @@ async function patchRelations(
   id: string,
   input: PostRelationPatch,
 ) {
-  for (const { input: key, type } of Object.values(postTagRoles)) {
+  const roles = Object.values(postTagRoles).flatMap(({ input: key, type }) => {
     const ids = input[key];
-    if (ids === undefined) continue;
+    return ids === undefined ? [] : [{ type, ids }];
+  });
+  if (!roles.length) return;
+  await tx.delete(schema.postTag).where(
+    and(
+      eq(schema.postTag.postId, id),
+      inArray(
+        schema.postTag.type,
+        roles.map(({ type }) => type),
+      ),
+    ),
+  );
+  const rows = roles.flatMap(({ type, ids }) =>
+    ids.map((tagId) => ({ postId: id, tagId, type })),
+  );
+  for (let offset = 0; offset < rows.length; offset += postTagInsertChunkSize) {
     await tx
-      .delete(schema.postTag)
-      .where(and(eq(schema.postTag.postId, id), eq(schema.postTag.type, type)));
-    if (ids.length)
-      await tx
-        .insert(schema.postTag)
-        .values(
-          [...new Set(ids)].map((tagId) => ({ postId: id, tagId, type })),
-        );
+      .insert(schema.postTag)
+      .values(rows.slice(offset, offset + postTagInsertChunkSize));
   }
 }
 
@@ -117,10 +130,14 @@ export async function createPost(
         .onConflictDoNothing({
           target: [schema.post.authorId, schema.post.creationToken],
         })
-        .returning();
+        .returning({ id: schema.post.id, version: schema.post.version });
       if (!created) {
         const [existing] = await tx
-          .select()
+          .select({
+            id: schema.post.id,
+            version: schema.post.version,
+            creationInputHash: schema.post.creationInputHash,
+          })
           .from(schema.post)
           .where(
             and(
@@ -262,7 +279,11 @@ export async function updatePost(
         "当前账户无权保存此文章",
       );
       const [current] = await tx
-        .select()
+        .select({
+          version: schema.post.version,
+          status: schema.post.status,
+          coverId: schema.post.coverId,
+        })
         .from(schema.post)
         .where(eq(schema.post.id, input.id))
         .limit(1);

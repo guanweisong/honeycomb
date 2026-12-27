@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { notifyPublicSyncWarning } from "@/app/admin/(dashboard)/lib/action-state";
+import {
+  adminMutationErrorMessage,
+  notifyPublicSyncWarning,
+} from "@/app/admin/(dashboard)/lib/action-state";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { TagType } from "@/features/tag/types/tag.type";
 import type { TagRecord as TagEntity } from "@/features/tag/types/tag.record";
@@ -53,6 +56,7 @@ export function useMultiTag({
     isCurrentSearch && !isError && !isPlaceholderData
       ? (searchResult?.list ?? [])
       : [];
+  const utils = trpc.useUtils();
   const { mutateAsync: createTag, isPending: isCreating } =
     trpc.tag.create.useMutation();
 
@@ -75,16 +79,20 @@ export function useMultiTag({
     const requestGeneration = generation.current;
     try {
       const tag = await createTag({ name: { zh: name, en: name } });
+      // The global write committed even if the editor session has changed.
+      await utils.tag.index
+        .invalidate(undefined, { refetchType: "none" })
+        .catch(() => {});
       if (generation.current !== requestGeneration) return;
       addTag(tag);
       notifyPublicSyncWarning(tag, toast.warning);
-    } catch {
+    } catch (error) {
       if (generation.current !== requestGeneration) return;
       clientLogger.error(LogEvent.clientError, {
         operation: "tag.create",
         outcome: "error",
       });
-      toast.error("标签创建失败，请重试");
+      toast.error(adminMutationErrorMessage(error, "标签创建失败，请重试"));
     }
   };
 

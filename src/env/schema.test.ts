@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

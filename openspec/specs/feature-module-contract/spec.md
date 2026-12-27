@@ -6,7 +6,7 @@
 
 ### Requirement: Feature 模块必须具有单一职责边界
 
-每个业务 feature MUST 在自己的目录中拥有 router、schema、type、纯规则和 server 操作。业务浏览器 UI 由 `src/app` 拥有，通用 UI 位于 `src/components`。文件与目录按需建立，不得创建空目录、无消费者 barrel 或人工 application/domain/infrastructure 层。
+每个业务 feature MUST 在自己的目录中按实际职责拥有所需的 router、schema、type、纯规则和 server 操作，而非强制每种目录齐备。业务浏览器 UI 由 `src/app` 拥有，通用 UI 位于 `src/components`。文件与目录按需建立，不得创建空目录、无消费者 barrel 或人工 application/domain/infrastructure 层。
 
 #### Scenario: 业务模块访问其他模块
 

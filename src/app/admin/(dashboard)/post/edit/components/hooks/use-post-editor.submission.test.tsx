@@ -11,6 +11,7 @@ import {
 } from "@tests/helpers/post-editor-test-helpers";
 
 import type { trpc } from "@/lib/trpc/client/trpc";
+import { readPostCreationAttempt } from "@/app/admin/(dashboard)/post/edit/components/utils/post-draft";
 
 type CreatePostMutation = ReturnType<
   typeof trpc.post.create.useMutation
@@ -152,9 +153,10 @@ describe("usePostEditor submission outcomes and validation", () => {
       await act(async () => {
         const submit = requireDefined(editor).submit;
         first = submit(PostStatus.PUBLISHED);
-        void first.then(() => {
+        const markSettled = () => {
           settled = true;
-        });
+        };
+        void first.then(markSettled, markSettled);
         duplicate = submit(PostStatus.DRAFT);
       });
 
@@ -334,25 +336,39 @@ describe("usePostEditor submission outcomes and validation", () => {
   });
 
   it.each([
-    [new z.ZodError([]), "unknown"],
-    [{ data: { code: { toString: () => "FORBIDDEN" } } }, null],
-  ])(
-    "retains post-specific thrown-error classification %#",
-    async (error, problem) => {
-      mocks.detail = { ...originalDetail, version: 3 };
-      mocks.update.mockRejectedValueOnce(error);
-      await renderEditor(postId);
-      await act(async () => {
-        await requireDefined(editor).submit(PostStatus.DRAFT);
-      });
-      expect(requireDefined(editor).saveProblem).toBe(problem);
-      expect(mocks.error).toHaveBeenCalledWith(
-        problem === "unknown"
-          ? "保存结果暂时无法确认，本地内容已保留，请先核对"
-          : "更新失败",
-      );
-    },
-  );
+    new z.ZodError([]),
+    { data: { code: { toString: () => "FORBIDDEN" } } },
+  ])("classifies malformed transport errors as unknown %#", async (error) => {
+    mocks.detail = { ...originalDetail, version: 3 };
+    mocks.update.mockRejectedValueOnce(error);
+    await renderEditor(postId);
+    await act(async () => {
+      await requireDefined(editor).submit(PostStatus.DRAFT);
+    });
+    expect(requireDefined(editor).saveProblem).toBe("unknown");
+    expect(mocks.error).toHaveBeenCalledWith(
+      "保存结果暂时无法确认，本地内容已保留，请先核对",
+    );
+  });
+
+  it("retains the creation token when a non-string error code only resembles a rejection", async () => {
+    mocks.create.mockRejectedValueOnce({
+      data: { code: { toString: () => "FORBIDDEN" } },
+    });
+    await renderEditor();
+    await act(async () => {
+      await expect(
+        requireDefined(editor).submit(PostStatus.DRAFT),
+      ).resolves.toBe(false);
+    });
+    expect(mocks.create).toHaveBeenCalledOnce();
+    const token = mocks.create.mock.calls[0]?.[0].creationToken;
+    expect(token).toBeTruthy();
+    expect(requireDefined(editor).saveProblem).toBe("unknown");
+    expect(requireDefined(editor).creationAttempt?.creationToken).toBe(token);
+    expect(readPostCreationAttempt(mocks.userId)?.creationToken).toBe(token);
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
 
   it("returns false when the cover is missing", async () => {
     await renderEditor();

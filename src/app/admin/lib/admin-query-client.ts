@@ -1,4 +1,5 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { readTrpcErrorCode } from "@/lib/trpc/client/mutation-error";
 
 type AuthErrorCode = "UNAUTHORIZED" | "FORBIDDEN";
 
@@ -12,20 +13,8 @@ type AdminQueryClientOptions = {
  * 不使用 instanceof，避免错误经过不同 bundle 或序列化边界后识别失败。
  */
 export function getAuthErrorCode(error: unknown): AuthErrorCode | undefined {
-  if (!error || typeof error !== "object" || !("data" in error)) {
-    return undefined;
-  }
-
-  const data = error.data;
-  if (!data || typeof data !== "object" || !("code" in data)) {
-    return undefined;
-  }
-
-  if (data.code === "UNAUTHORIZED" || data.code === "FORBIDDEN") {
-    return data.code;
-  }
-
-  return undefined;
+  const code = readTrpcErrorCode(error);
+  return code === "UNAUTHORIZED" || code === "FORBIDDEN" ? code : undefined;
 }
 
 /**

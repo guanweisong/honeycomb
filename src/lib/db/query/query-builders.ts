@@ -1,16 +1,20 @@
 import { repositoryPaginationDefaults } from "@/lib/validation/pagination";
 import {
   and,
+  asc,
+  desc,
   inArray,
   like,
   SQL,
-  sql,
   getTableColumns,
   type Table,
 } from "drizzle-orm";
 
 export type QueryValue =
-  string | number | boolean | Array<string | number | boolean>;
+  | string
+  | number
+  | boolean
+  | Array<string | number | boolean>;
 export type QueryRecord = Record<string, QueryValue | undefined>;
 type ColumnContainer = Table;
 
@@ -53,8 +57,6 @@ export function buildDrizzleWhere(
     }
   }
 
-  if (!clauses.length) return undefined;
-  if (clauses.length === 1) return clauses[0];
   return and(...clauses);
 }
 
@@ -73,7 +75,6 @@ export function buildDrizzleOrderBy(
   sortOrder: "asc" | "desc" = repositoryPaginationDefaults.sortOrder,
   defaultField: string = repositoryPaginationDefaults.sortField,
 ): SQL<unknown> {
-  const direction = sortOrder.toLowerCase() === "asc" ? "asc" : "desc";
   const columns = getTableColumns(table);
   const field = (sortField && columns[sortField]) || columns[defaultField];
 
@@ -81,5 +82,5 @@ export function buildDrizzleOrderBy(
     throw new Error(`Invalid sort field: ${String(sortField)}`);
   }
 
-  return sql`${field} ${sql.raw(direction)}`;
+  return sortOrder.toLowerCase() === "asc" ? asc(field) : desc(field);
 }

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { settingRouter } from "@/features/setting/router";
 import { TEST_IDS } from "@tests/helpers/test-constants";
@@ -69,9 +71,7 @@ describe("Setting Router", () => {
         },
       };
 
-      const caller = settingRouter.createCaller(
-        createMockContext(null, db),
-      );
+      const caller = settingRouter.createCaller(createMockContext(null, db));
 
       const result = await caller.index();
 

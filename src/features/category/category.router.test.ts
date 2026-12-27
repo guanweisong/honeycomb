@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { categoryRouter } from "@/features/category/router";
 import * as schema from "@/lib/db/schema";
@@ -20,15 +22,6 @@ vi.mock("@/lib/cache/next-public-content-invalidator", () => ({
   publicContentInvalidator: {
     invalidate: vi.fn().mockResolvedValue({ state: "completed" as const }),
   },
-}));
-
-vi.mock("@/lib/db/query/query-builders", () => ({
-  buildDrizzleWhere: vi.fn(() => ({})),
-  buildDrizzleOrderBy: vi.fn(() => ({})),
-}));
-
-vi.mock("@/features/category/tree", () => ({
-  flattenCategoryHierarchy: vi.fn((list) => list),
 }));
 
 const mockDb = createMockDb();
@@ -67,46 +60,16 @@ describe("Category Router", () => {
           createdAt: new Date(),
         },
       ];
-      const mockCount = [{ count: "2" }];
-
-      // 设置分类列表查询的模拟调用链。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockReturnValueOnce(mockDb);
-      mockDb.orderBy.mockReturnValueOnce(mockDb);
-      mockDb.limit.mockReturnValueOnce(mockDb);
-      mockDb.offset.mockResolvedValueOnce(mockCategories);
-
-      // 设置总数查询的模拟调用链。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockResolvedValueOnce(mockCount);
-      mockDb.where.mockResolvedValueOnce([
-        {
-          categoryId: TEST_IDS.ID_1,
-          locale: "en",
-          title: "Category 1",
-          description: "Description 1",
-        },
-        {
-          categoryId: TEST_IDS.ID_1,
-          locale: "zh",
-          title: "分类1",
-          description: "描述1",
-        },
-        {
-          categoryId: TEST_IDS.ID_2,
-          locale: "en",
-          title: "Category 2",
-          description: "Description 2",
-        },
-        {
-          categoryId: TEST_IDS.ID_2,
-          locale: "zh",
-          title: "分类2",
-          description: "描述2",
-        },
-      ]);
+      mockDb.query.category.findMany.mockResolvedValueOnce(
+        mockCategories.map(({ title, description, ...category }) => ({
+          ...category,
+          translations: [
+            { locale: "en", title: title.en, description: description.en },
+            { locale: "zh", title: title.zh, description: description.zh },
+          ],
+        })),
+      );
+      mockDb.where.mockResolvedValueOnce([{ count: 2 }]);
 
       const caller = categoryRouter.createCaller(
         createMockContext(null, mockDb),

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { requireDefined } from "@tests/helpers/require-defined";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

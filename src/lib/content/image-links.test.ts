@@ -1,15 +1,13 @@
 // @vitest-environment node
 
 import { describe, it, expect } from "vitest";
-import { getAllImageLinkFromHtml, getLocalizedImageLinks } from "@/lib/content/image-links";
+import {
+  getAllImageLinkFromHtml,
+  getLocalizedImageLinks,
+} from "@/lib/content/image-links";
 
 describe("image-links", () => {
   it("should return empty array for undefined html", () => {
-    const result = getAllImageLinkFromHtml(undefined);
-    expect(result).toEqual([]);
-  });
-
-  it("should return empty array for falsy html", () => {
     const result = getAllImageLinkFromHtml(undefined);
     expect(result).toEqual([]);
   });

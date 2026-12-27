@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { runTestProcess } from "@tests/helpers/run-test-process";
 import {
   mkdtempSync,

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it, vi } from "vitest";
 // Keep the wrapper real; next-intl's runtime requires Next's server resolver.
 vi.mock("next-intl/navigation", () => ({

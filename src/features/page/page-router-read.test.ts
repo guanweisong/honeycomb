@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { pageRouter } from "@/features/page/router";
 import * as schema from "@/lib/db/schema";
@@ -158,7 +160,7 @@ describe("Page Router", () => {
           createdAt: new Date(),
         },
       ];
-      const mockCount = [{ count: "2" }];
+      const mockCount = [{ count: 2 }];
 
       mockDb.query.page.findMany.mockResolvedValueOnce(
         mockPages.map(({ title, content, ...page }) => ({
@@ -195,26 +197,28 @@ describe("Page Router", () => {
       });
     });
 
-    it("should handle empty page list", async () => {
-      const mockPages: unknown[] = [];
-      const mockCount = [{ count: "0" }];
+    it.each([{ rows: [{ count: 0 }] }, { rows: [] }])(
+      "should handle empty page list ($rows)",
+      async ({ rows: mockCount }) => {
+        const mockPages: unknown[] = [];
 
-      mockDb.query.page.findMany.mockResolvedValueOnce(mockPages);
+        mockDb.query.page.findMany.mockResolvedValueOnce(mockPages);
 
-      // 设置总数查询的模拟调用。
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockResolvedValueOnce(mockCount);
+        // 设置总数查询的模拟调用。
+        mockDb.select.mockReturnValueOnce(mockDb);
+        mockDb.from.mockReturnValueOnce(mockDb);
+        mockDb.where.mockResolvedValueOnce(mockCount);
 
-      const caller = pageRouter.createCaller(createMockContext(null, mockDb));
+        const caller = pageRouter.createCaller(createMockContext(null, mockDb));
 
-      const result = await caller.index({ page: 1, limit: 10 });
+        const result = await caller.index({ page: 1, limit: 10 });
 
-      expect(result).toEqual({
-        list: [],
-        total: 0,
-      });
-    });
+        expect(result).toEqual({
+          list: [],
+          total: 0,
+        });
+      },
+    );
   });
 
   describe("detail procedure", () => {

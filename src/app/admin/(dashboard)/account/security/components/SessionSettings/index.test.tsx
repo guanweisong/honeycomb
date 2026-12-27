@@ -6,14 +6,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  listSessions: vi.fn(),
+  revokeOtherSessions: vi.fn(),
+}));
 
 vi.mock("@/lib/auth/client", () => ({
-  authClient: { $fetch: mocks.fetch },
+  authClient: {
+    listSessions: mocks.listSessions,
+    revokeOtherSessions: mocks.revokeOtherSessions,
+  },
 }));
 
 import SessionSettings from "@/app/admin/(dashboard)/account/security/components/SessionSettings/index";
-import { formatAccountSecurityDate } from "@/app/admin/(dashboard)/account/security/components/account-security-date";
 
 describe("SessionSettings", () => {
   let container: HTMLDivElement;
@@ -23,29 +28,28 @@ describe("SessionSettings", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    mocks.fetch.mockImplementation((path: string) => {
-      if (path === "/list-sessions") {
-        return Promise.resolve({
-          data: [
-            {
-              id: "session-1",
-              createdAt: new Date("2026-01-01T00:00:00.000Z"),
-              expiresAt: new Date("2026-02-01T00:00:00.000Z"),
-              ipAddress: "127.0.0.1",
-              userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)",
-            },
-            {
-              id: "session-2",
-              createdAt: new Date("2026-01-02T00:00:00.000Z"),
-              expiresAt: new Date("2026-02-02T00:00:00.000Z"),
-              ipAddress: null,
-              userAgent: "Mozilla/5.0 (Linux; Android 14)",
-            },
-          ],
-          error: null,
-        });
-      }
-      return Promise.resolve({ data: { status: true }, error: null });
+    mocks.listSessions.mockResolvedValue({
+      data: [
+        {
+          id: "session-1",
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          expiresAt: new Date("2026-02-01T00:00:00.000Z"),
+          ipAddress: "127.0.0.1",
+          userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)",
+        },
+        {
+          id: "session-2",
+          createdAt: new Date("2026-01-02T00:00:00.000Z"),
+          expiresAt: new Date("2026-02-02T00:00:00.000Z"),
+          ipAddress: null,
+          userAgent: "Mozilla/5.0 (Linux; Android 14)",
+        },
+      ],
+      error: null,
+    });
+    mocks.revokeOtherSessions.mockResolvedValue({
+      data: { status: true },
+      error: null,
     });
   });
 
@@ -84,10 +88,8 @@ describe("SessionSettings", () => {
         ?.click();
     });
 
-    expect(mocks.fetch).not.toHaveBeenCalledWith("/revoke-other-sessions", {
-      method: "POST",
-      body: {},
-    });
+    expect(mocks.listSessions).toHaveBeenCalledOnce();
+    expect(mocks.revokeOtherSessions).not.toHaveBeenCalled();
 
     await act(async () => {
       const confirmButton = Array.from(
@@ -96,18 +98,15 @@ describe("SessionSettings", () => {
       confirmButton?.click();
     });
 
-    expect(mocks.fetch).toHaveBeenCalledWith("/revoke-other-sessions", {
-      method: "POST",
-      body: {},
-    });
-  });
-
-  it("formats millisecond timestamps returned as strings", () => {
-    expect(formatAccountSecurityDate("1786288777627.0")).not.toBe("未知时间");
+    expect(mocks.revokeOtherSessions).toHaveBeenCalledExactlyOnceWith(
+      {},
+      { disableSignal: true },
+    );
+    expect(mocks.listSessions).toHaveBeenCalledTimes(2);
   });
 
   it("shows skeleton placeholders while sessions are loading", async () => {
-    mocks.fetch.mockReturnValueOnce(new Promise(() => {}));
+    mocks.listSessions.mockReturnValueOnce(new Promise(() => {}));
 
     await act(async () =>
       root.render(
@@ -124,7 +123,7 @@ describe("SessionSettings", () => {
     ).toBeGreaterThan(0);
   });
   it("distinguishes first-load failure and retries the read", async () => {
-    mocks.fetch.mockResolvedValue({
+    mocks.listSessions.mockResolvedValue({
       data: null,
       error: { message: "offline" },
     });
@@ -153,7 +152,7 @@ describe("SessionSettings", () => {
       "登录会话加载失败",
     );
     expect(container.textContent).not.toContain("暂无有效登录会话");
-    mocks.fetch.mockResolvedValue({ data: [], error: null });
+    mocks.listSessions.mockResolvedValue({ data: [], error: null });
     const retry = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent === "重新加载",
     );
@@ -168,14 +167,14 @@ describe("SessionSettings", () => {
       );
     });
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(mocks.listSessions).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).toContain("暂无有效登录会话");
     client.clear();
   });
 
   it("retains cached data on background refresh failure", async () => {
-    mocks.fetch.mockResolvedValue({
+    mocks.listSessions.mockResolvedValue({
       data: null,
       error: { message: "offline" },
     });

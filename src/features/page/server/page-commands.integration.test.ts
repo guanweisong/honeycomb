@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
+import type { Client } from "@libsql/client/node";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { mkdtempSync, rmSync, existsSync, lstatSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
@@ -34,30 +35,34 @@ const cache = (state: "completed" | "degraded" = "completed") => ({
   invalidate: vi.fn().mockResolvedValue({ state }),
 });
 describe("atomic versioned page writes", () => {
-  let directory: string | undefined, client: Client | undefined, db: Database;
-  afterEach(() => {
-    client?.close();
-    if (directory) {
-      rmSync(directory, { recursive: true, force: true });
-      expect(existsSync(directory)).toBe(false);
-    }
-    client = undefined;
-    directory = undefined;
-  });
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-page-atomic-"));
-    expect(lstatSync(directory).isSymbolicLink()).toBe(false);
-    expect(lstatSync(directory).uid).toBe(process.getuid?.());
-    client = createClient({ url: `file:${join(directory, "page.db")}` });
-    db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: "drizzle" });
-    await client.execute("pragma foreign_keys=on");
-    await db.insert(schema.user).values({
-      id: "author",
-      level: UserLevel.ADMIN,
-      status: UserStatus.ENABLE,
+  let client: Client;
+  let db: Database;
+  let statements: string[];
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      const db = drizzle(client, { schema });
+      await migrate(db, { migrationsFolder: "drizzle" });
+      await client.execute("pragma foreign_keys=on");
+      await db.insert(schema.user).values({
+        id: "author",
+        level: UserLevel.ADMIN,
+        status: UserStatus.ENABLE,
+      });
     });
   });
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      await localClient.execute("pragma foreign_keys = on");
+      client = localClient;
+      statements = [];
+      db = drizzle(client, {
+        schema,
+        logger: { logQuery: (query) => statements.push(query) },
+      });
+      await runTest();
+    }, snapshot),
+  );
   const create = () => commands.createPage(db, input, "author", cache());
   it.each(["completed", "degraded"] as const)(
     "returns minimal committed result with %s invalidation",
@@ -135,7 +140,12 @@ describe("atomic versioned page writes", () => {
     await expect(
       commands.updatePage(
         db,
-        { id: created.id, expectedVersion: 0, title: { zh: "新", en: "New" } },
+        {
+          id: created.id,
+          expectedVersion: 0,
+          title: { zh: "新", en: "New" },
+          content: { zh: "新正文", en: "New body" },
+        },
         "author",
         invalidator,
       ),
@@ -147,6 +157,7 @@ describe("atomic versioned page writes", () => {
     expect(await getPage(db, created.id, "ALL")).toMatchObject({
       version: 0,
       title: input.title,
+      content: input.content,
     });
     expect(invalidator.invalidate).not.toHaveBeenCalled();
   });
@@ -438,6 +449,7 @@ describe("atomic versioned page writes", () => {
   });
   it("updates both bilingual fields atomically and accepts unchanged status", async () => {
     const a = await create();
+    statements.length = 0;
     await commands.updatePage(
       db,
       {
@@ -450,10 +462,47 @@ describe("atomic versioned page writes", () => {
       "author",
       cache(),
     );
+    expect(
+      statements.filter((query) =>
+        query.startsWith('insert into "page_translation"'),
+      ),
+    ).toHaveLength(1);
     expect(await getPage(db, a.id, "ALL")).toMatchObject({
       version: 1,
       title: { en: "New", zh: "新" },
       content: { en: "Body", zh: "文" },
+    });
+  });
+  it("preserves a missing locale during partial updates and restores it during a complete patch", async () => {
+    const a = await create();
+    await client.execute({
+      sql: "delete from page_translation where page_id = ? and locale = 'en'",
+      args: [a.id],
+    });
+    await commands.updatePage(
+      db,
+      { id: a.id, expectedVersion: 0, title: { en: "New", zh: "新" } },
+      "author",
+      cache(),
+    );
+    expect(await db.select().from(schema.pageTranslation)).toMatchObject([
+      { locale: "zh", title: "新", content: input.content.zh },
+    ]);
+    await commands.updatePage(
+      db,
+      {
+        id: a.id,
+        expectedVersion: 1,
+        title: { en: "New", zh: "新版" },
+        content: { en: "<p>Safe</p><script>bad()</script>", zh: "正文新版" },
+      },
+      "author",
+      cache(),
+    );
+    expect(await getPage(db, a.id, "ALL")).toMatchObject({
+      version: 2,
+      title: { en: "New", zh: "新版" },
+      content: { en: "<p>Safe</p>", zh: "正文新版" },
     });
   });
   it("refuses withdrawing an unpublished page and does not increment draft views", async () => {

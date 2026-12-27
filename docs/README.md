@@ -13,7 +13,7 @@
 - [减法版历史实施与验收](reduced-architecture-results.md)：当时范围和验证证据；顶部标明后续媒体方案与冻结提交 CI。
 - [全仓审查实施账本](full-audit-implementation-ledger.json)与[实施计划](superpowers/plans/2026-10-21-full-audit-implementation.md)：74项结论的逐项处理状态。
 - [逐文件复审建议实施](skill-reaudit-implementation.md)与[51项处置账本](skill-reaudit-implementation-ledger.json)：本轮验证、边界和待测项。
-- [TS 7 与 Oxc 工具链迁移](ts7-oxc-tooling.md)：当前 TSRS、Bun、lint/format 配置及按提交记录的性能与安全验证。
+- [TS 7 与 Oxc 工具链迁移](ts7-oxc-tooling.md)：当前 Bun 原生类型检查与格式化、Oxlint 配置及按提交记录的性能与安全验证。
 - [测试指南](../tests/README.md)：architecture、tooling、integration 分组、相邻业务测试和 E2E 命令。
 - [OpenSpec 主规格](../openspec/specs/)记录现行行为，[目录归属变更](../openspec/changes/refine-directory-ownership/proposal.md)保留当时的迁移范围与验收。
 

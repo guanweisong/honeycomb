@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { MenuType } from "@/features/menu/types/menu.type";
 import { buildCommentInput } from "@/app/(blog)/components/features/comment/public/components/utils/comment-input";

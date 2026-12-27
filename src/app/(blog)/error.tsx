@@ -1,6 +1,6 @@
 "use client";
 
-import { captureException } from "@sentry/nextjs";
+import { captureException } from "@sentry/browser";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";

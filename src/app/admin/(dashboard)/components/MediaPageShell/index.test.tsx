@@ -121,20 +121,6 @@ vi.mock("next/image", () => ({
 
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
-vi.mock("@/components/Sheet", () => ({
-  Sheet: ({
-    children,
-    onConfirm,
-  }: {
-    children: React.ReactNode;
-    onConfirm: () => void;
-  }) => (
-    <div>
-      {children}
-      <button onClick={onConfirm}>confirm picker</button>
-    </div>
-  ),
-}));
 import PhotoPickerModal from "@/app/admin/(dashboard)/components/PhotoPicker";
 import { MediaPageShell } from "@/app/admin/(dashboard)/components/MediaPageShell/index";
 import { useMediaActions } from "@/app/admin/(dashboard)/media/media-actions";
@@ -706,30 +692,42 @@ describe("MediaPageShell", () => {
           />,
         ),
       );
+      const picker = requireDefined(document.querySelector('[role="dialog"]'));
+      const cover = requireDefined(picker.querySelector('[title="cover.png"]'));
       await act(async () =>
-        container
-          .querySelector('[title="cover.png"]')
-          ?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+        cover.dispatchEvent(new MouseEvent("click", { bubbles: true })),
       );
-      const remove = container.querySelector<HTMLButtonElement>(
-        '[aria-label="删除 cover.png"]',
+      const remove = requireDefined(
+        picker.querySelector<HTMLButtonElement>(
+          '[aria-label="删除 cover.png"]',
+        ),
       );
-      expect(remove).not.toBeNull();
-      await act(async () => remove?.click());
-      const confirmDelete = Array.from(
-        document.body.querySelectorAll("button"),
-      ).find((button) => button.textContent === "确定");
-      expect(confirmDelete).toBeDefined();
-      await act(async () => confirmDelete?.click());
-      if (outcome !== "success")
-        expect(
-          document.body.querySelector('[role="alertdialog"]'),
-        ).not.toBeNull();
-      await act(async () =>
-        Array.from(container.querySelectorAll("button"))
-          .find((button) => button.textContent === "confirm picker")
-          ?.click(),
+      await act(async () => remove.click());
+      const alert = requireDefined(
+        document.querySelector('[role="alertdialog"]'),
       );
+      const confirmDelete = requireDefined(
+        [...alert.querySelectorAll("button")].find(
+          (button) => button.textContent === "确定",
+        ),
+      );
+      await act(async () => confirmDelete.click());
+      if (outcome !== "success") {
+        expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+        // Dismiss the failed deletion confirmation before confirming the picker.
+        const cancelDelete = requireDefined(
+          [...alert.querySelectorAll("button")].find(
+            (button) => button.textContent === "取消",
+          ),
+        );
+        await act(async () => cancelDelete.click());
+      }
+      const confirmPicker = requireDefined(
+        [...picker.querySelectorAll("button")].find(
+          (button) => button.textContent === "确定",
+        ),
+      );
+      await act(async () => confirmPicker.click());
       if (outcome === "success") {
         expect(onConfirm).not.toHaveBeenCalled();
         expect(toastMocks.info).toHaveBeenCalledWith("请选择图片");

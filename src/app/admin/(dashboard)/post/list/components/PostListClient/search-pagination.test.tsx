@@ -1,5 +1,6 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { requireDefined } from "@tests/helpers/require-defined";
 
@@ -50,30 +51,6 @@ vi.mock("@/components/DynamicForm", () => ({
     </form>
   ),
 }));
-vi.mock("@/components/MultiSelect", () => ({
-  MultiSelect: ({
-    options,
-    value,
-    onChange,
-  }: {
-    options: { label: string; value: string }[];
-    value: string[];
-    onChange: (values: string[]) => void;
-  }) => (
-    <select
-      value={value[0] ?? ""}
-      onChange={(event) => onChange([event.target.value])}
-    >
-      <option value="">全部</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  ),
-}));
-
 import PostListClient from "@/app/admin/(dashboard)/post/list/components/PostListClient/index";
 
 let container: HTMLDivElement;
@@ -152,25 +129,26 @@ it("keeps title search, filters and sorting together while resetting the display
   await act(async () => root.render(<PostListClient />));
   await act(async () => {
     requireDefined(
-      Array.from(container.querySelectorAll("th")).find((header) =>
-        header.textContent?.includes("发表时间"),
-      ),
+      Array.from(container.querySelectorAll("th"))
+        .find((header) => header.textContent?.includes("发表时间"))
+        ?.querySelector("button"),
     ).click();
-    const status = requireDefined(
-      Array.from(container.querySelectorAll("select")).find((select) =>
-        Array.from(select.options).some(
-          (option) => option.value === "PUBLISHED",
-        ),
-      ),
-    );
-    status.value = "PUBLISHED";
-    status.dispatchEvent(new Event("change", { bubbles: true }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "筛选状态" }), {
+      key: "Enter",
+    });
   });
+  const published = await screen.findByRole("menuitemcheckbox", {
+    name: "已发布",
+  });
+  await act(async () => fireEvent.click(published));
+  await act(async () =>
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" }),
+  );
   await nextPage();
   await nextPage();
   expect(lastQuery()).toMatchObject({
     page: 3,
-    sortField: "updatedAt",
+    sortField: "createdAt",
     sortOrder: "desc",
     status: ["PUBLISHED"],
   });
@@ -182,7 +160,7 @@ it("keeps title search, filters and sorting together while resetting the display
     limit: 20,
     title: "honeycomb",
     status: ["PUBLISHED"],
-    sortField: "updatedAt",
+    sortField: "createdAt",
     sortOrder: "desc",
   });
   expect(container.textContent).toContain("第 1 / 4 页");
@@ -200,15 +178,20 @@ it("keeps title search, filters and sorting together while resetting the display
     page: 1,
     limit: 20,
     status: ["PUBLISHED"],
-    sortField: "updatedAt",
+    sortField: "createdAt",
     sortOrder: "desc",
   });
   expect(container.textContent).toContain("第 1 / 4 页");
 });
 
-it.each(["completed", "degraded"])(
-  "keeps a deleted post successful after %s synchronization when refresh fails",
-  async (publicSync) => {
+it.each([
+  { publicSync: "completed", reject: true },
+  { publicSync: "degraded", reject: true },
+  { publicSync: "completed", reject: false },
+  { publicSync: "degraded", reject: false },
+])(
+  "keeps a deleted post successful after $publicSync synchronization when refresh fails (reject: $reject)",
+  async ({ publicSync, reject }) => {
     mocks.can.mockReturnValue(true);
     mocks.query.mockReturnValue({
       data: {
@@ -228,7 +211,8 @@ it.each(["completed", "degraded"])(
       refetch: mocks.refetch,
     });
     mocks.destroy.mockResolvedValue({ success: true, publicSync });
-    mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+    if (reject) mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+    else mocks.refetch.mockResolvedValue({ isSuccess: false });
     await act(async () => root.render(<PostListClient />));
     await act(async () =>
       container
@@ -246,14 +230,19 @@ it.each(["completed", "degraded"])(
       items: [{ id: "post-1", expectedVersion: 3 }],
     });
     expect(mocks.error).not.toHaveBeenCalled();
+    expect(mocks.refetch).toHaveBeenCalledOnce();
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     if (publicSync === "degraded") {
-      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-        "已保存，公开内容同步未完成，请稍后检查公开页面",
-      );
+      expect(mocks.warning.mock.calls).toEqual([
+        ["已保存，公开内容同步未完成，请稍后检查公开页面"],
+        ["已删除，列表待刷新，请勿重复删除"],
+      ]);
       expect(mocks.success).not.toHaveBeenCalled();
     } else {
       expect(mocks.success).toHaveBeenCalledExactlyOnceWith("删除成功");
-      expect(mocks.warning).not.toHaveBeenCalled();
+      expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
+        "已删除，列表待刷新，请勿重复删除",
+      );
     }
   },
 );

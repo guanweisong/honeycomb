@@ -2,6 +2,7 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
   useCurrentUser: () => ({ user: { id: "user-1" } }),
 }));
 import React, { act } from "react";
+import { requireDefined } from "@tests/helpers/require-defined";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -77,6 +78,39 @@ describe("LinkedAccountsSettings", () => {
       accountId: "account-1",
     });
     expect(mocks.listAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not unlink the final login method even after confirmation", async () => {
+    mocks.listAccounts.mockResolvedValue({
+      data: [{ id: "account-1", accountId: "github-1", providerId: "github" }],
+      error: null,
+    });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <LinkedAccountsSettings providers={["github"]} />
+        </QueryClientProvider>,
+      ),
+    );
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(container.textContent).toContain("已关联");
+    await act(async () =>
+      requireDefined(
+        Array.from(container.querySelectorAll("button")).find((button) =>
+          button.textContent?.includes("解除关联"),
+        ),
+      ).click(),
+    );
+    await act(async () =>
+      requireDefined(
+        Array.from(document.querySelectorAll("button")).find((button) =>
+          button.textContent?.includes("确认解除"),
+        ),
+      ).click(),
+    );
+    expect(mocks.unlinkAccount).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("已关联");
+    expect(mocks.listAccounts).toHaveBeenCalledOnce();
   });
 
   it("does not show providers that are not enabled", async () => {

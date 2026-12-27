@@ -7,7 +7,6 @@ import type {
   Table,
 } from "@tanstack/react-table";
 import type { MultiSelectOption } from "@/components/MultiSelect";
-import type { CheckedState } from "radix-ui/checkbox";
 
 import type { PaginationInput } from "@/lib/validation/pagination";
 export type DataTablePaginationState = Required<
@@ -35,19 +34,14 @@ export interface DataTableProps<TData> {
   onRetry?: () => void;
   selectableRows?: boolean;
   disabledRowSelectable?: (row: TData) => boolean;
-  selectedRows?: TData[];
-  onSelectionChange?: (selectedRows: TData[]) => void;
   selectedRowIds?: readonly string[];
   onSelectedRowIdsChange?: (ids: string[]) => void;
   rowActions?: (row: TData) => React.ReactNode;
   toolBar?: React.ReactNode | ((table: Table<TData>) => React.ReactNode);
   className?: string;
   maxHeightRem?: number;
-  stickyHeader?: boolean;
-  onChange?: (params: DataTableQueryParams) => void;
   /** Use the table state that also drives a caller-owned list request. */
-  requestState?: UseDataTableStateResult;
-  pagination?: boolean;
+  requestState: UseDataTableStateResult;
 }
 
 declare module "@tanstack/react-table" {
@@ -55,7 +49,6 @@ declare module "@tanstack/react-table" {
   // oxlint-disable-next-line typescript/no-unused-vars
   interface ColumnMeta<TData extends RowData, TValue> {
     filterOptions?: MultiSelectOption[];
-    pin?: "left" | "right";
   }
 }
 
@@ -66,10 +59,9 @@ export interface DataTableRequestState {
   columnFilters: ColumnFiltersState;
 }
 
-export interface UseDataTableStateOptions<TData> {
+export interface UseDataTableStateOptions {
   pagination: boolean;
-  onChange?: (params: DataTableQueryParams) => void;
-  onSelectionChange?: (selectedRows: TData[]) => void;
+  clearSelection: () => void;
 }
 
 export interface UseDataTableStateResult {
@@ -83,22 +75,4 @@ export interface UseDataTableStateResult {
   handleColumnFiltersChange: React.Dispatch<
     React.SetStateAction<ColumnFiltersState>
   >;
-}
-
-export interface UseRowSelectionOptions<TData> {
-  rows: TData[];
-  isFetching?: boolean;
-  getRowId: (row: TData) => string;
-  selectedRows: TData[];
-  selectedRowIds?: readonly string[];
-  onSelectedRowIdsChange?: (ids: string[]) => void;
-  disabledRowSelectable?: (row: TData) => boolean;
-  onSelectionChange?: (selectedRows: TData[]) => void;
-}
-
-export interface UseRowSelectionResult<TData> {
-  isAllSelectedOnCurrentPage: boolean;
-  isRowSelected: (row: TData) => boolean;
-  handleSelectAll: (checked: CheckedState) => void;
-  handleSelectRow: (row: TData, checked: CheckedState) => void;
 }

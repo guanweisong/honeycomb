@@ -8,12 +8,12 @@
 
 ### Requirement: DataTable 职责独立
 
-系统 SHALL 将 DataTable 的状态参数转换、行选择、表头、表体、工具栏和分页拆分为职责独立模块，同时 MUST 保持现有公开 props 和泛型调用方式。
+系统 SHALL 将 DataTable 的状态参数转换、行选择、表头、表体、工具栏和分页拆分为职责独立模块。后台列表由调用方提供统一的 `requestState`，使用 `selectedRowIds` 和 `onSelectedRowIdsChange` 控制选择，并复用 TanStack Table 的行选择逻辑；不得为未使用的旧接口维护并行状态。
 
 #### Scenario: 现有列表使用 DataTable
 
-- **WHEN** 既有管理页面在重构后传入相同 columns、data、selection 和 onChange
-- **THEN** 排序、筛选、分页、选择和操作列行为保持不变
+- **WHEN** 既有管理页面传入 columns、data、requestState 及受控行 ID
+- **THEN** 排序、筛选、分页、选择和操作列行为保持不变；选择仅属于当前页，刷新后使用当前可选记录（含最新版本）
 
 #### Scenario: 测试表格状态
 
@@ -54,12 +54,12 @@
 
 ### Requirement: CI 必须执行完整且确定性的 Chromium E2E 库存
 
-质量工作流 MUST 在显式隔离的本地数据库迁移并播种最小确定性数据后运行 Chromium E2E。完整库存由[风险分层 CI 规格](../risk-tiered-ci-gates/spec.md)规定的开发和生产分组共同覆盖，MUST NOT 通过点名 spec 文件缩小库存。关键场景 MUST NOT 因缺少运行时内容而条件跳过。
+质量工作流 MUST 在显式隔离的本地数据库迁移并播种最小确定性数据后运行 Chromium E2E。完整库存由[风险分层 CI 规格](../risk-tiered-ci-gates/spec.md)规定的生产模式 Chromium 项目完整覆盖；开发模式保留作本地诊断，MUST NOT 通过点名 spec 文件缩小库存。关键场景 MUST NOT 因缺少运行时内容而条件跳过。
 
 #### Scenario: 新增 E2E spec 自动进入质量门禁
 
 - **WHEN** 开发者在 E2E 目录新增由 Chromium 项目匹配的 spec
-- **THEN** 完整保障 workflow MUST 按用例的 `@production` 标记自动将其纳入对应分组，无需修改工作流文件列表。
+- **THEN** 完整保障 workflow MUST 自动运行 Chromium 项目匹配的全部用例（包括 `@production`），无需修改工作流文件列表。
 
 #### Scenario: 空白 CI 数据库获得确定性场景数据
 

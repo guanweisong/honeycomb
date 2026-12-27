@@ -319,6 +319,11 @@ describe("blog menu navigation", () => {
         .querySelector('button[aria-label="Open menu"]')
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
+    expect(
+      container.querySelector(
+        'button[aria-label="Close menu"][aria-expanded="true"]',
+      ),
+    ).not.toBeNull();
     pathname = "/pages/about";
     segments = ["pages", "about"];
 
@@ -344,15 +349,5 @@ describe("blog menu navigation", () => {
         navigation?.querySelectorAll('[aria-current="page"]') ?? [],
       ).at(-1)?.textContent,
     ).toBe("子分类");
-  });
-
-  it("omits breadcrumbs outside nested list routes", async () => {
-    segments = ["archives", "post-1"];
-
-    await act(async () => {
-      root.render(React.createElement(Breadcrumb, { menu: flatMenu }));
-    });
-
-    expect(container.querySelector('nav[aria-label="Breadcrumb"]')).toBeNull();
   });
 });

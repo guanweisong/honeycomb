@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import type * as schema from "@/lib/db/schema";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { linkRouter } from "@/features/link/router";
@@ -65,7 +67,7 @@ describe("Link Router", () => {
           updatedAt: null,
         },
       ] satisfies (typeof schema.link.$inferSelect)[];
-      const mockCount = [{ count: "2" }];
+      const mockCount = [{ count: 2 }];
 
       mockDb.select.mockReturnValueOnce(mockDb);
       mockDb.from.mockReturnValueOnce(mockDb);

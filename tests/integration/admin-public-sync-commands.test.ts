@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";
 import type { Database } from "@/lib/db/db";

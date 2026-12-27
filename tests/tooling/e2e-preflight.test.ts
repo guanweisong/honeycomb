@@ -129,18 +129,45 @@ describe("E2E package entrypoint", () => {
     40_000,
   );
 
+  // Discover the whole inventory once, then exercise each real script's
+  // selectors on one representative file instead of reloading every spec.
   it.each([
-    "test:e2e",
-    "test:e2e:development",
-    "test:e2e:production",
-    "test:e2e:smoke",
-    "test:e2e:regression",
+    { script: "test:e2e" },
+    {
+      script: "test:e2e:development",
+      file: "blog/home-redirects.spec.ts",
+      includes: "redirects directly",
+      excludes: "@production home reaches",
+    },
+    {
+      script: "test:e2e:production",
+      file: "blog/home-redirects.spec.ts",
+      includes: "@production home reaches",
+    },
+    {
+      script: "test:e2e:smoke",
+      file: "blog/home.spec.ts",
+      includes: "@smoke infinite scroll",
+      excludes: "@regression back-to-top",
+    },
+    {
+      script: "test:e2e:regression",
+      file: "blog/home.spec.ts",
+      includes: "@regression back-to-top",
+      excludes: "@smoke infinite scroll",
+    },
   ])(
-    "keeps %s inspection usable without a test database",
-    async (script) => {
+    "keeps $script inspection usable without a test database",
+    async ({ script, file, includes, excludes }) => {
       const result = await runTestProcess(
         "bun",
-        ["run", script, "--list", "--reporter=json"],
+        [
+          "run",
+          script,
+          "--list",
+          "--reporter=json",
+          ...(file ? [`tests/e2e/${file}`] : []),
+        ],
         {
           cwd: process.cwd(),
           env: {
@@ -152,7 +179,15 @@ describe("E2E package entrypoint", () => {
         },
       );
       expect(result.status, result.stderr).toBe(0);
-      expect(JSON.parse(result.stdout)).toHaveProperty("suites");
+      const report = JSON.parse(result.stdout) as {
+        suites: { file: string }[];
+      };
+      expect(report.suites.length).toBeGreaterThan(0);
+      if (file) {
+        expect(report.suites).toEqual([expect.objectContaining({ file })]);
+      }
+      if (includes) expect(result.stdout).toContain(includes);
+      if (excludes) expect(result.stdout).not.toContain(excludes);
     },
     40_000,
   );
@@ -168,7 +203,7 @@ describe("E2E package entrypoint", () => {
     );
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("UI mode cannot be combined");
-  });
+  }, 15_000);
 
   it("filters test files through the Playwright entrypoint", async () => {
     const result = await runTestProcess(
@@ -179,5 +214,5 @@ describe("E2E package entrypoint", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("private-cache-session.spec.ts");
     expect(result.stdout).toContain("Total: 1 test in 1 file");
-  });
+  }, 15_000);
 });

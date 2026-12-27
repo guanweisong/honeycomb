@@ -2,6 +2,8 @@
 
 本轮仅整理模块内契约与服务端实现位置，不改变枚举值、schema/default/transform、服务端事务、权限或产品行为。
 
+以下为当时的迁移记录。后续精简已将文章/页面发布状态展示合并到后台共享的 `publication-status.ts`，两者的更新与删除版本校验共用 `src/lib/validation/version.schema.ts`；业务状态枚举仍独立。
+
 ## 最小统一约定
 
 - 11 个现有模块按实际职责组织，删除 28 个旧根入口（10 个 types.ts、10 个 schema.ts、8 个 server.ts），不保留兼容 barrel。

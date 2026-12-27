@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ErrorBoundary from "@/app/(blog)/error";
 const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
-vi.mock("@sentry/nextjs", () => sentry);
+vi.mock("@sentry/browser", () => sentry);
 
 describe("Blog error boundary", () => {
   let container: HTMLDivElement;

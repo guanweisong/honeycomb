@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { getAdminUser } from "@/features/user/server/admin-user";
 import { UserLevel } from "@/features/user/types/user.level";
 import { UserStatus } from "@/features/user/types/user.status";

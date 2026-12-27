@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, it } from "vitest";
 import { parseSessionList } from "@/app/admin/(dashboard)/account/security/components/SessionSettings/session-contract";
 

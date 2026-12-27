@@ -12,7 +12,7 @@ export function useAdminTableState(pagination = true) {
   );
   const requestState = useDataTableState({
     pagination,
-    onSelectionChange: clearSelection,
+    clearSelection,
   });
 
   function getSelectedRows<Row extends { id: string }>(

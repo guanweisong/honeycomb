@@ -1,12 +1,23 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { mkdtempSync, rmSync, existsSync, lstatSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  aroundEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { eq } from "drizzle-orm";
+import { SQL_ID_CHUNK_SIZE } from "@/lib/db/query/parameter-limits";
+import { MAX_BATCH_SIZE } from "@/lib/validation/resource-limits";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import * as permissions from "@/lib/auth/permissions";
@@ -47,47 +58,41 @@ const targets = (ids: string[]) => ({
 });
 
 describe("atomic post writes", () => {
-  let directory: string | undefined;
-  let client: Client | undefined;
   let db: Database;
   let statements: string[];
-  afterEach(() => {
-    client?.close();
-    if (directory) {
-      rmSync(directory, { recursive: true, force: true });
-      expect(existsSync(directory)).toBe(false);
-    }
-    client = undefined;
-    directory = undefined;
-  });
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-post-atomic-"));
-    const stat = lstatSync(directory);
-    expect(stat.isSymbolicLink()).toBe(false);
-    expect(stat.uid).toBe(process.getuid?.());
-    client = createClient({ url: `file:${join(directory, "post.db")}` });
-    statements = [];
-    db = drizzle(client, {
-      schema,
-      logger: { logQuery: (query) => statements.push(query) },
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      const db = drizzle(client, { schema });
+      await migrate(db, { migrationsFolder: "drizzle" });
+      await client.execute("pragma foreign_keys = on");
+      await db.insert(schema.user).values({
+        id: actorId,
+        level: UserLevel.ADMIN,
+        status: UserStatus.ENABLE,
+      });
+      await db
+        .insert(schema.category)
+        .values({ id: "category", path: "category" });
+      await db
+        .insert(schema.tag)
+        .values([
+          { id: "507f1f77bcf86cd799439021" },
+          { id: "507f1f77bcf86cd799439022" },
+        ]);
     });
-    await migrate(db, { migrationsFolder: "drizzle" });
-    await client.execute("pragma foreign_keys = on");
-    await db.insert(schema.user).values({
-      id: actorId,
-      level: UserLevel.ADMIN,
-      status: UserStatus.ENABLE,
-    });
-    await db
-      .insert(schema.category)
-      .values({ id: "category", path: "category" });
-    await db
-      .insert(schema.tag)
-      .values([
-        { id: "507f1f77bcf86cd799439021" },
-        { id: "507f1f77bcf86cd799439022" },
-      ]);
   });
+  aroundEach((runTest) =>
+    withTestDatabase(async (client) => {
+      await client.execute("pragma foreign_keys = on");
+      statements = [];
+      db = drizzle(client, {
+        schema,
+        logger: { logQuery: (query) => statements.push(query) },
+      });
+      await runTest();
+    }, snapshot),
+  );
   async function row(id: string) {
     const [result] = await db
       .select()
@@ -135,6 +140,16 @@ describe("atomic post writes", () => {
       });
       expect(await db.select().from(schema.postTranslation)).toHaveLength(1);
       expect(await db.select().from(schema.postTag)).toHaveLength(2);
+      expect(
+        statements.filter((query) =>
+          query.startsWith('delete from "post_tag"'),
+        ),
+      ).toHaveLength(1);
+      expect(
+        statements.filter((query) =>
+          query.startsWith('insert into "post_tag"'),
+        ),
+      ).toHaveLength(1);
       expect(invalidator.invalidate).toHaveBeenCalledExactlyOnceWith(
         targets([result.id]),
       );
@@ -190,16 +205,20 @@ describe("atomic post writes", () => {
         id: created.id,
         expectedVersion: 0,
         title: { en: "changed" },
-        movieDirectorIds: ["507f1f77bcf86cd799439022"],
+        movieDirectorIds: [
+          "507f1f77bcf86cd799439021",
+          "507f1f77bcf86cd799439021",
+        ],
       },
       actorId,
       cache(),
     );
+    expect(await db.select().from(schema.postTag)).toHaveLength(2);
     expect(await getPost(db, created.id, "ALL")).toMatchObject({
       version: 1,
       title: { en: "changed", zh: "原文" },
       movieActors: [{ id: "507f1f77bcf86cd799439021" }],
-      movieDirectors: [{ id: "507f1f77bcf86cd799439022" }],
+      movieDirectors: [{ id: "507f1f77bcf86cd799439021" }],
     });
     await updatePost(
       db,
@@ -211,8 +230,74 @@ describe("atomic post writes", () => {
       version: 2,
       title: null,
       movieActors: [],
-      movieDirectors: [{ id: "507f1f77bcf86cd799439022" }],
+      movieDirectors: [{ id: "507f1f77bcf86cd799439021" }],
     });
+  });
+  it("batches all tag roles within the SQL binding budget and rolls back a later failed chunk", async () => {
+    const created = await create();
+    const ids = Array.from({ length: MAX_BATCH_SIZE }, (_, index) =>
+      index.toString(16).padStart(24, "0"),
+    );
+    for (let offset = 0; offset < ids.length; offset += 25) {
+      await db
+        .insert(schema.tag)
+        .values(ids.slice(offset, offset + 25).map((id) => ({ id })));
+    }
+    const relations = {
+      movieActorIds: ids,
+      movieDirectorIds: ids,
+      movieStyleIds: ids,
+      galleryStyleIds: ids,
+    };
+    statements.length = 0;
+    await updatePost(
+      db,
+      { id: created.id, expectedVersion: 0, ...relations },
+      actorId,
+      cache(),
+    );
+    expect(
+      statements.filter((query) => query.startsWith('delete from "post_tag"')),
+    ).toHaveLength(1);
+    const inserts = statements.filter((query) =>
+      query.startsWith('insert into "post_tag"'),
+    );
+    expect(inserts).toHaveLength(3);
+    for (const query of inserts) {
+      expect(query.match(/\?/g)?.length).toBeLessThanOrEqual(SQL_ID_CHUNK_SIZE);
+    }
+    const persisted = await db.select().from(schema.postTag);
+    expect(persisted).toHaveLength(MAX_BATCH_SIZE * 4);
+    for (const type of Object.values(TagType)) {
+      expect(
+        new Set(
+          persisted.filter((row) => row.type === type).map((row) => row.tagId),
+        ),
+      ).toEqual(new Set(ids));
+    }
+    const invalidator = cache();
+    statements.length = 0;
+    await expect(
+      updatePost(
+        db,
+        {
+          id: created.id,
+          expectedVersion: 1,
+          ...relations,
+          galleryStyleIds: [...ids.slice(0, -1), "f".repeat(24)],
+        },
+        actorId,
+        invalidator,
+      ),
+    ).rejects.toThrow();
+    expect(
+      statements.filter((query) => query.startsWith('insert into "post_tag"')),
+    ).toHaveLength(3);
+    expect((await row(created.id)).version).toBe(1);
+    expect(new Set(await db.select().from(schema.postTag))).toEqual(
+      new Set(persisted),
+    );
+    expect(invalidator.invalidate).not.toHaveBeenCalled();
   });
   it("removes only the explicitly requested locale in one versioned save", async () => {
     const created = await create();

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { EnableStatus } from "@/lib/validation/enable-status";
 import { describe, expect, it } from "vitest";
 

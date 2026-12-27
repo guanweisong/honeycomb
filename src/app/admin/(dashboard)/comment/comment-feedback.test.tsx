@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   destroy: vi.fn(),
   refetch: vi.fn(),
+  invalidate: vi.fn(async () => undefined),
   selection: vi.fn(),
   success: vi.fn(),
   warning: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({ comment: { index: { invalidate: mocks.invalidate } } }),
     comment: {
       update: { useMutation: () => ({ mutateAsync: mocks.update }) },
       destroy: { useMutation: () => ({ mutateAsync: mocks.destroy }) },
@@ -82,18 +84,23 @@ describe("Comment public-sync feedback", () => {
 
         expect(state).toBe("success");
         expect(mocks[operation]).toHaveBeenCalledOnce();
+        expect(mocks.invalidate).toHaveBeenCalledExactlyOnceWith(undefined, {
+          refetchType: "none",
+        });
         expect(mocks.refetch).toHaveBeenCalledOnce();
         expect(mocks.error).not.toHaveBeenCalled();
+        expect(mocks.warning.mock.calls).toEqual([
+          ...(publicSync === "degraded"
+            ? [["已保存，公开内容同步未完成，请稍后检查公开页面"]]
+            : []),
+          ...(refreshFails ? [["操作已完成，列表待刷新，请勿重复提交"]] : []),
+        ]);
         if (publicSync === "degraded") {
-          expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-            "已保存，公开内容同步未完成，请稍后检查公开页面",
-          );
           expect(mocks.success).not.toHaveBeenCalled();
         } else {
           expect(mocks.success).toHaveBeenCalledExactlyOnceWith(
             operation === "update" ? "更新成功" : "删除成功",
           );
-          expect(mocks.warning).not.toHaveBeenCalled();
         }
       },
     );
@@ -123,7 +130,10 @@ describe("Comment public-sync feedback", () => {
         ),
       ).toBe("error");
       expect(mocks.refetch).not.toHaveBeenCalled();
-      expect(mocks.error).toHaveBeenCalledWith("更新失败");
+      expect(mocks.invalidate).not.toHaveBeenCalled();
+      expect(mocks.error).toHaveBeenCalledWith(
+        "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+      );
     });
     it("keeps delete success feedback and refresh behavior", async () => {
       mocks.destroy.mockResolvedValue(undefined);
@@ -140,7 +150,10 @@ describe("Comment public-sync feedback", () => {
         "error",
       );
       expect(mocks.refetch).not.toHaveBeenCalled();
-      expect(mocks.error).toHaveBeenCalledWith("删除失败");
+      expect(mocks.invalidate).not.toHaveBeenCalled();
+      expect(mocks.error).toHaveBeenCalledWith(
+        "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+      );
     });
   });
 });

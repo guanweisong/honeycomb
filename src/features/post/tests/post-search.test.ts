@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { createClient } from "@libsql/client/node";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { eq } from "drizzle-orm";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import { PostStatus } from "@/features/post/types/post.status";
@@ -15,8 +16,7 @@ import { createAdminUser, createMockContext } from "@tests/helpers/test-utils";
 import { postRouter } from "@/features/post/router";
 
 describe("public post search with real libSQL", () => {
-  let directory: string;
-  let client: ReturnType<typeof createClient>;
+  let snapshot: Uint8Array;
   let db: Database;
   const caller = (admin = false) =>
     postRouter.createCaller({
@@ -25,27 +25,25 @@ describe("public post search with real libSQL", () => {
       requestObservabilityEnabled: false,
     });
 
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-post-search-"));
-    client = createClient({ url: `file:${join(directory, "test.db")}` });
-    for (const file of readdirSync("drizzle")
-      .filter((file) => file.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(join("drizzle", file), "utf8"));
-    }
-    db = drizzle(client, { schema });
-    await db
-      .insert(schema.user)
-      .values({ id: "author", name: "Author", email: "author@example.test" });
-    await db
-      .insert(schema.category)
-      .values({ id: "category", path: "category" });
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await applyTestSqlMigrations(client);
+      const db = drizzle(client, { schema });
+      await db
+        .insert(schema.user)
+        .values({ id: "author", name: "Author", email: "author@example.test" });
+      await db
+        .insert(schema.category)
+        .values({ id: "category", path: "category" });
+    });
   });
 
-  afterEach(() => {
-    client.close();
-    rmSync(directory, { recursive: true });
-  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (client) => {
+      db = drizzle(client, { schema });
+      await runTest();
+    }, snapshot),
+  );
 
   async function seed(
     id: string,

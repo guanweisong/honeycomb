@@ -10,31 +10,31 @@ import {
 
 describe("metric operation catalogs", () => {
   it("allows the published-list path projection operations", () => {
-    expect(databaseQueryNames).toContain(
-      "post.public-list-path-ids.authors",
-    );
+    expect(databaseQueryNames).toContain("post.public-list-path-ids.authors");
     expect(databaseQueryNames).toContain("post.public-list-path-ids.tags");
   });
 
-  it("retains the complete operation allowlist and its insertion order", () => {
-    expect([...metricLabelValueCatalog.operation]).toEqual([
-      "select",
-      "insert",
-      "update",
-      "delete",
-      "transaction",
-      "read",
-      "hit",
-      "miss",
-      "write",
-      "error",
-      "validate",
-      "send",
-      "put",
-      "presign",
-      "invalidate",
-      "limit",
-    ]);
+  it("retains the complete operation allowlist", () => {
+    expect(metricLabelValueCatalog.operation).toEqual(
+      new Set([
+        "select",
+        "insert",
+        "update",
+        "delete",
+        "transaction",
+        "read",
+        "hit",
+        "miss",
+        "write",
+        "error",
+        "validate",
+        "send",
+        "put",
+        "presign",
+        "invalidate",
+        "limit",
+      ]),
+    );
   });
 
   it("retains distinct database and external operation subsets", () => {

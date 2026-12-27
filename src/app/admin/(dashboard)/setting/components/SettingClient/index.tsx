@@ -88,9 +88,9 @@ function SettingEditor() {
         refreshFailed = true;
       }
       if (!active()) return;
+      const publicSyncWarning = notifyPublicSyncWarning(saved, toast.warning);
       if (refreshFailed) toast.warning("已保存，设置待刷新，请勿重复提交");
-      else if (!notifyPublicSyncWarning(saved, toast.warning))
-        toast.success("更新成功");
+      else if (!publicSyncWarning) toast.success("更新成功");
     } finally {
       if (active()) {
         busy.current = false;

@@ -3,7 +3,7 @@ import type { AuditSeverity } from "../../scripts/audit-production-dependencies"
 import type { getPostTitle } from "@/app/(blog)/[locale]/archives/[id]/page.utils";
 import type { ServerClientOptions } from "@/app/trpc/server";
 import type { Select } from "@/components/Select";
-import type { Sheet } from "@/components/Sheet";
+import type { SheetContent } from "@/components/ui/sheet";
 import type { OAuthProviderConfig } from "@/env/schema";
 import type { AuthProviderConfig } from "@/lib/auth/providers";
 import type { DatabaseOperation } from "@/lib/observability/server/database-operation";
@@ -82,7 +82,7 @@ export type PlatformDerivedContracts = [
   >,
   Expect<
     Equal<
-      Pick<ComponentProps<typeof Sheet>, "side">,
+      Pick<ComponentProps<typeof SheetContent>, "side">,
       { side?: "top" | "right" | "bottom" | "left" }
     >
   >,

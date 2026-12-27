@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { createClient, type Client } from "@libsql/client/node";
+import type { Client } from "@libsql/client/node";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import {
@@ -27,49 +28,40 @@ vi.mock("@/lib/observability/server", () => ({
 }));
 
 const queries: Array<{ sql: string; params: unknown[] }> = [];
-let directory: string | undefined;
-let client: Client | undefined;
+let client: Client;
 let db: Database;
-const cleanup = () => {
-  client?.close();
-  client = undefined;
-  if (directory) {
-    rmSync(directory, { recursive: true, force: true });
-    expect(existsSync(directory)).toBe(false);
-    directory = undefined;
-  }
-};
-
-beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), "honeycomb-post-queries-"));
-  // The enclosing test command also installs EXIT/HUP/INT/TERM cleanup before running.
-  const stat = lstatSync(directory);
-  expect(stat.isSymbolicLink()).toBe(false);
-  expect(stat.uid).toBe(process.getuid?.());
-  const file = resolve(directory, "queries.db");
-  expect(dirname(file)).toBe(directory);
-  client = createClient({ url: `file:${file}` });
-  db = drizzle(client, {
-    schema,
-    logger: { logQuery: (sql, params) => queries.push({ sql, params }) },
-  });
-  await migrate(db, { migrationsFolder: "drizzle" });
-  await client.execute("pragma foreign_keys = on");
-  await db
-    .insert(schema.user)
-    .values([
-      { id: "author", name: "Author", level: UserLevel.ADMIN },
-      { id: "other-author" },
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
+    const db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await client.execute("pragma foreign_keys = on");
+    await db
+      .insert(schema.user)
+      .values([
+        { id: "author", name: "Author", level: UserLevel.ADMIN },
+        { id: "other-author" },
+      ]);
+    await db.insert(schema.category).values([
+      { id: "root", path: "root" },
+      { id: "child", path: "child", parent: "root" },
+      { id: "outside", path: "outside" },
     ]);
-  await db.insert(schema.category).values([
-    { id: "root", path: "root" },
-    { id: "child", path: "child", parent: "root" },
-    { id: "outside", path: "outside" },
-  ]);
-  await db.insert(schema.tag).values([{ id: "tag" }, { id: "empty-tag" }]);
-  queries.length = 0;
+    await db.insert(schema.tag).values([{ id: "tag" }, { id: "empty-tag" }]);
+  });
 });
-afterEach(cleanup);
+aroundEach((runTest) =>
+  withTestDatabase(async (localClient) => {
+    client = localClient;
+    await client.execute("pragma foreign_keys = on");
+    queries.length = 0;
+    db = drizzle(client, {
+      schema,
+      logger: { logQuery: (sql, params) => queries.push({ sql, params }) },
+    });
+    await runTest();
+  }, snapshot),
+);
 
 function postValues(
   id: string,
@@ -142,6 +134,96 @@ describe("post list SQL with isolated real SQLite", () => {
         "PUBLISHED_ONLY",
       ),
     ).toEqual({ list: [], total: 0 });
+  });
+
+  it("keeps category-descendant query bindings bounded for both public and admin pages", async () => {
+    await insertPost("post-a");
+    const input = { categoryId: "root", limit: 1 };
+    queries.length = 0;
+    expect((await listPublicPosts(db, input)).total).toBe(1);
+    const before = queries.filter(({ sql }) => !/pragma table_info/i.test(sql));
+    expect(before).toHaveLength(2);
+    expect(
+      before.every(({ sql }) => sql.includes("with recursive descendants")),
+    ).toBe(true);
+
+    await db
+      .insert(schema.category)
+      .values({ id: "grand", path: "grand", parent: "child" });
+    for (let offset = 0; offset < 600; offset += 100) {
+      await db.insert(schema.category).values(
+        Array.from({ length: 100 }, (_, index) => {
+          const id = `category-${offset + index}`;
+          return { id, path: id, parent: "grand" };
+        }),
+      );
+    }
+    await insertPost("post-b", { categoryId: "category-599" });
+    await insertPost("private", {
+      categoryId: "category-599",
+      status: PostStatus.DRAFT,
+    });
+    await insertPost("outside", { categoryId: "outside" });
+
+    queries.length = 0;
+    const first = await listPublicPosts(db, input);
+    expect(first.list.map(({ id }) => id)).toEqual(["post-a"]);
+    expect(first.total).toBe(2);
+    const after = queries.filter(({ sql }) => !/pragma table_info/i.test(sql));
+    expect(after).toHaveLength(2);
+    expect(after.map(({ params }) => params.length).sort()).toEqual(
+      before.map(({ params }) => params.length).sort(),
+    );
+    expect(
+      after.every(
+        ({ params }) =>
+          params.filter((parameter) => parameter === "root").length === 1,
+      ),
+    ).toBe(true);
+    expect(
+      (await listPublicPosts(db, { ...input, page: 2 })).list.map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["post-b"]);
+
+    queries.length = 0;
+    const admin = await listPosts(db, { ...input, limit: 10 }, "ALL");
+    expect(admin.total).toBe(3);
+    expect(admin.list.map(({ id }) => id)).toEqual([
+      "post-a",
+      "post-b",
+      "private",
+    ]);
+    expect(queries).toHaveLength(2);
+    expect(
+      queries.every(
+        ({ sql, params }) =>
+          sql.includes("with recursive descendants") &&
+          params.filter((parameter) => parameter === "root").length === 1 &&
+          !params.includes("category-599"),
+      ),
+    ).toBe(true);
+  });
+
+  it("retains category-cycle termination and missing-category semantics", async () => {
+    await client.execute(
+      "update category set parent = 'child' where id = 'root'",
+    );
+    await insertPost("root-post", { categoryId: "root" });
+    await insertPost("child-post", { categoryId: "child" });
+    await insertPost("unrelated", { categoryId: "outside" });
+    for (const categoryId of ["root", "child"]) {
+      const result = await listPublicPosts(db, { categoryId, limit: 20 });
+      expect(result.list.map(({ id }) => id)).toEqual([
+        "child-post",
+        "root-post",
+      ]);
+      expect(result.total).toBe(2);
+    }
+    expect(await listPublicPosts(db, { categoryId: "missing" })).toEqual({
+      list: [],
+      total: 0,
+    });
   });
 
   it("filters bilingual title and body inside ID selection while hydrating only table fields", async () => {

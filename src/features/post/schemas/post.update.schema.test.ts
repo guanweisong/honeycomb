@@ -1,6 +1,7 @@
 // @vitest-environment node
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { PostSearchInputSchema } from "@/features/post/schemas/post.search.schema";
 import { PostUpdateSchema } from "@/features/post/schemas/post.update.schema";
 
 describe("atomic post input", () => {
@@ -36,9 +37,14 @@ describe("explicit post translation patch", () => {
   const base = { id: "507f1f77bcf86cd799439011", expectedVersion: 0 };
 
   it("accepts explicit locale removal without requiring translated values", () => {
-    expect(
-      PostUpdateSchema.parse({ ...base, removeLocales: ["en"] }),
-    ).toHaveProperty("removeLocales", ["en"]);
+    const result = PostUpdateSchema.parse({ ...base, removeLocales: ["en"] });
+    expect(result).toHaveProperty("removeLocales", ["en"]);
+    expectTypeOf(result.removeLocales).toEqualTypeOf<
+      ("en" | "zh")[] | undefined
+    >();
+    expectTypeOf(
+      PostSearchInputSchema.parse({ query: "test", locale: "en" }).locale,
+    ).toEqualTypeOf<"en" | "zh">();
   });
 
   it.each([

@@ -1,15 +1,20 @@
+// @vitest-environment node
+
 import type { Client } from "@libsql/client/node";
-import { withTestDatabase } from "@tests/helpers/local-test-database";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { aroundEach, describe, expect, it } from "vitest";
+import { aroundEach, beforeAll, describe, expect, it } from "vitest";
 
 describe("persistence invariants from deployed migrations", () => {
   let client: Client;
 
-  aroundEach((runTest) =>
-    withTestDatabase(async (localClient) => {
-      client = localClient;
+  let snapshot: Uint8Array;
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
       await client.execute("pragma foreign_keys = on");
       await migrate(drizzle(client), { migrationsFolder: "drizzle" });
       await client.execute(
@@ -26,10 +31,16 @@ describe("persistence invariants from deployed migrations", () => {
       );
       await client.execute("insert into tag (id) values ('tag')");
       await client.execute("insert into setting (id) values ('setting')");
-      await runTest();
-    }),
-  );
+    });
+  });
 
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      client = localClient;
+      await client.execute("pragma foreign_keys = on");
+      await runTest();
+    }, snapshot),
+  );
   it.each([
     [
       "category.status",

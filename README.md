@@ -57,7 +57,7 @@
 - **Radix UI** - 无障碍 UI 组件
 - **Tailwind CSS** - 原子化 CSS 框架
 - **Lucide React** - 图标库
-- **Motion** - 动画库
+- **原生 CSS + tw-animate-css** - UI 动画；博客主题切换继续使用 react-toggle-dark-mode
 
 ### 富文本编辑
 
@@ -212,8 +212,8 @@ bun run start        # 启动生产服务器
 # 代码质量
 bun run lint             # Oxlint 类型感知检查（TSRS 后端）
 bun run lint:fix         # 自动修复可修复的 Oxlint 问题
-bun run format           # Oxfmt 格式化
-bun run check-types      # Next 路由类型生成 + TSRS 类型检查
+bun run format           # Bun 原生格式化
+bun run check-types      # Next 路由类型生成 + Bun 原生类型检查
 
 # 测试
 bun run test             # 运行测试（监听模式）
@@ -221,6 +221,8 @@ bun run test:unit        # 运行单元测试（监听模式）
 bun run test:unit:run    # 运行单元测试（单次）
 bun run test:unit:coverage # 生成单元测试覆盖率报告
 bun run test:e2e         # 运行 Playwright E2E 测试
+bun run test:e2e:production # 使用生产构建运行全部 Chromium 用例
+bun run test:e2e:development # 本地开发模式诊断（不含 @production 用例）
 bun run test:e2e:ui      # 打开 Playwright UI
 bun run test:e2e:smoke   # 运行 smoke E2E 用例
 bun run test:e2e:regression # 运行 regression E2E 用例
@@ -403,7 +405,7 @@ configureObservability({ logger, metrics });
 
 `configureObservability` 会对两个 adapter 自动应用脱敏、标签白名单和 fail-open 包装。adapter 内部不得反向调用 `getLogger()` 或 `getMetrics()` 报告自身错误，以免递归；其内部故障应由供应商 SDK 自身的诊断通道处理。若只替换其中一个 adapter，未提供的日志和指标仍使用结构化 console adapter。
 
-当前已接入 `@sentry/nextjs`：服务端现有 Logger 的事件同时写入本地 JSON console 和 Sentry Logs，`Logger.error` 不自动转为 Issues；浏览器将未处理错误、未处理 Promise rejection 及现有 React 错误边界捕获的错误发送到 Issues，并按白名单清洗事件。Metrics 和客户端 console 不转发到 Sentry，不启用 tracing、Replay 或用户信息自动采集。DSN 配置、服务端旧变量兼容及隐私限制见 [Sentry logging](docs/sentry-logging.md)。
+当前已接入 `@sentry/nextjs`（服务端）和 `@sentry/browser`（浏览器端）：服务端现有 Logger 的事件同时写入本地 JSON console 和 Sentry Logs，`Logger.error` 不自动转为 Issues；浏览器将未处理错误、未处理 Promise rejection 及现有 React 错误边界捕获的错误发送到 Issues，并按白名单清洗事件。Metrics 和客户端 console 不转发到 Sentry，不启用 tracing、Replay 或用户信息自动采集。DSN 配置、服务端旧变量兼容及隐私限制见 [Sentry logging](docs/sentry-logging.md)。
 
 未来若接入 OpenTelemetry，可将 `increment` 映射到 Counter、将 `recordDuration` 映射到 Histogram，并把 labels 作为低基数 attributes。其他 adapter 仍须保留现有名称、毫秒单位、标签白名单和 fail-open 语义，不得加入原始 SQL、参数、请求体、凭据或个人信息。
 
@@ -447,7 +449,7 @@ bun run test:unit:coverage
 ### 代码规范
 
 - 使用 TypeScript 严格模式
-- 遵循 Oxfmt 格式化
+- 遵循 Bun fmt 格式化
 - 编写单元测试
 - 添加 JSDoc 注释
 

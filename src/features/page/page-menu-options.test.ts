@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { beforeEach, expect, it, vi } from "vitest";
 import { UserLevel } from "@/features/user/types/user.level";
 import { createMockContext, createMockDb } from "@tests/helpers/test-utils";

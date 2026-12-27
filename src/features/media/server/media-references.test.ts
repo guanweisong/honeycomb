@@ -10,6 +10,14 @@ import {
 } from "@/features/media/server/media-references";
 import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";
 import * as schema from "@/lib/db/schema";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
+import { SQL_ID_CHUNK_SIZE } from "@/lib/db/query/parameter-limits";
+const dialect = new SQLiteSyncDialect();
+const contentFor = (keys: string[]) => ({
+  zh: keys
+    .map((key) => `<img src="https://assets.example.test/files/${key}">`)
+    .join(""),
+});
 it("recognizes only exact managed origin and path and ignores query/fragment", () => {
   expect(
     managedMediaKey("https://assets.example.test/files/a.png?width=2#x"),
@@ -50,6 +58,7 @@ it("rejects a missing cover using the caller's transaction", async () => {
     ),
   ).rejects.toMatchObject({ code: "CONFLICT" });
   expect(mock.transaction).toHaveBeenCalledOnce();
+  expect(mock.select).toHaveBeenCalledWith({ id: schema.media.id });
 });
 it("counts other ordinary rows sharing a storage key as a known reference", async () => {
   const mock = createMockDb();
@@ -97,4 +106,75 @@ it("indexes returned keys once when validating multiple content references", asy
     }),
   );
   expect(keyReads).toBe(32);
+  expect(mock.select).toHaveBeenCalledWith({ key: schema.media.key });
+});
+
+it("does not query unchanged historical references but still validates cover", async () => {
+  const mock = createMockDb();
+  mock.limit.mockResolvedValue([{ id: "cover" }]);
+  mock.where.mockReturnValueOnce(mock).mockResolvedValueOnce([]);
+  await asMockDatabase(mock).transaction((tx) =>
+    assertMediaReferencesExist(tx, {
+      coverId: "cover",
+      previousContent: contentFor(["missing.png"]),
+      content: contentFor(["missing.png", "missing.png"]),
+    }),
+  );
+  expect(mock.select).toHaveBeenCalledExactlyOnceWith({ id: schema.media.id });
+});
+it("validates every distinct new key within the SQL budget", async () => {
+  const mock = createMockDb();
+  const keys = Array.from(
+    { length: SQL_ID_CHUNK_SIZE * 2 + 1 },
+    (_, i) => `${i}.png`,
+  );
+  mock.where.mockImplementation((where) =>
+    Promise.resolve(dialect.sqlToQuery(where).params.map((key) => ({ key }))),
+  );
+  await asMockDatabase(mock).transaction((tx) =>
+    assertMediaReferencesExist(tx, {
+      previousContent: contentFor(["historical.png"]),
+      content: {
+        ...contentFor(["historical.png", ...keys]),
+        en: contentFor([keys[0]!]).zh,
+      },
+    }),
+  );
+  const batches = mock.where.mock.calls.map(
+    ([where]) => dialect.sqlToQuery(where).params,
+  );
+  expect(batches.map((batch) => batch.length)).toEqual([
+    SQL_ID_CHUNK_SIZE,
+    SQL_ID_CHUNK_SIZE,
+    1,
+  ]);
+  expect(batches.flat()).toEqual(keys);
+});
+it("rejects missing new keys even in the final batch", async () => {
+  const mock = createMockDb();
+  const keys = Array.from(
+    { length: SQL_ID_CHUNK_SIZE + 1 },
+    (_, i) => `${i}.png`,
+  );
+  mock.where.mockImplementation((where) =>
+    Promise.resolve(
+      dialect
+        .sqlToQuery(where)
+        .params.filter((key) => key !== keys.at(-1))
+        .map((key) => ({ key })),
+    ),
+  );
+  await expect(
+    asMockDatabase(mock).transaction((tx) =>
+      assertMediaReferencesExist(tx, {
+        previousContent: contentFor(["historical.png"]),
+        content: contentFor(["historical.png", ...keys]),
+      }),
+    ),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(
+    mock.where.mock.calls.map(
+      ([where]) => dialect.sqlToQuery(where).params.length,
+    ),
+  ).toEqual([SQL_ID_CHUNK_SIZE, 1]);
 });

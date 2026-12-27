@@ -1,4 +1,6 @@
 import "server-only";
+import { MediaRecordSchema } from "@/features/media/schemas/media.record.schema";
+import type { MediaRecord } from "@/features/media/types/media.record";
 import { inArray } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
@@ -13,7 +15,7 @@ export async function readMediaByUrls(
   urls: string[],
   operation: DatabaseQueryName,
 ) {
-  if (!urls.length) return [];
+  if (!urls.length) return new Map<string, MediaRecord>();
   await assertOrdinaryMediaSchema(db);
   const images: (typeof schema.media.$inferSelect)[] = [];
   for (let offset = 0; offset < urls.length; offset += SQL_ID_CHUNK_SIZE) {
@@ -31,5 +33,11 @@ export async function readMediaByUrls(
       )),
     );
   }
-  return images;
+  const uniqueImages = new Map(images.map((image) => [image.url, image]));
+  return new Map(
+    [...uniqueImages].map(([url, image]) => [
+      url,
+      MediaRecordSchema.parse(image),
+    ]),
+  );
 }

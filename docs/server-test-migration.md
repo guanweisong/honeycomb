@@ -54,7 +54,7 @@
 
 ### dashboard/server.integration.test.ts
 
-- aggregates actual SQLite rows in five queries with enum ordering and missing counts → [dashboard-queries.integration.test.ts](../src/features/dashboard/server/dashboard-queries.integration.test.ts)
+- aggregates actual SQLite rows in four queries with enum ordering and missing counts → [dashboard-queries.integration.test.ts](../src/features/dashboard/server/dashboard-queries.integration.test.ts)
 
 ### dashboard/server.test.ts
 

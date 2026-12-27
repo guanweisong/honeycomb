@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { asMockDatabase, createMockDb } from "@tests/helpers/test-utils";
 import { describe, expect, it } from "vitest";
 import { MenuWriteSchema as MenuUpdateSchema } from "@/features/menu/schemas/menu.write.schema";

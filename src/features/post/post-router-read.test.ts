@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { PostType } from "@/features/post/types/post.type";
 import { createPostFixture } from "@tests/helpers/post-fixtures";
 import { PostWithRelationsSchema } from "@/features/post/schemas/post.read-model.schema";

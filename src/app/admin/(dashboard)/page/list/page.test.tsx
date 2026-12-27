@@ -115,24 +115,33 @@ describe("page deletion public sync feedback", () => {
     },
   );
 
-  it.each(["completed", "degraded"])(
-    "reports committed %s deletion even if refreshing fails",
-    async (publicSync) => {
+  it.each([
+    { publicSync: "completed", reject: true },
+    { publicSync: "degraded", reject: true },
+    { publicSync: "completed", reject: false },
+    { publicSync: "degraded", reject: false },
+  ])(
+    "reports committed $publicSync deletion even if refreshing fails (reject: $reject)",
+    async ({ publicSync, reject }) => {
       mocks.destroy.mockResolvedValue({ success: true, publicSync });
-      mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+      if (reject) mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+      else mocks.refetch.mockResolvedValue({ isSuccess: false });
       await deletePage();
       expect(mocks.destroy).toHaveBeenCalledExactlyOnceWith({
         items: [{ id: "page-1", expectedVersion: 4 }],
       });
       expect(mocks.error).not.toHaveBeenCalled();
+      expect(mocks.refetch).toHaveBeenCalledOnce();
+      expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
       if (publicSync === "degraded") {
-        expect(mocks.warning).toHaveBeenCalledWith(
-          "已保存，公开内容同步未完成，请稍后检查公开页面",
-        );
+        expect(mocks.warning.mock.calls).toEqual([
+          ["已保存，公开内容同步未完成，请稍后检查公开页面"],
+          ["已删除，列表待刷新，请勿重复删除"],
+        ]);
         expect(mocks.success).not.toHaveBeenCalled();
       } else {
         expect(mocks.success).toHaveBeenCalledExactlyOnceWith("删除成功");
-        expect(mocks.warning).toHaveBeenCalledWith(
+        expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
           "已删除，列表待刷新，请勿重复删除",
         );
       }
@@ -142,7 +151,9 @@ describe("page deletion public sync feedback", () => {
   it("reports rejected deletion without success or synchronization warning", async () => {
     mocks.destroy.mockRejectedValue(new Error("write failed"));
     await deletePage();
-    expect(mocks.error).toHaveBeenCalledExactlyOnceWith("删除失败");
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith(
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    );
     expect(mocks.success).not.toHaveBeenCalled();
     expect(mocks.warning).not.toHaveBeenCalled();
     expect(mocks.refetch).not.toHaveBeenCalled();

@@ -4,9 +4,8 @@ import { guest, turnstile } from "../fixtures/auth.json";
 /** 建立真实服务端会话，让后台 E2E 能越过 Server Component 鉴权。 */
 export async function signInAsDashboardTestUser(page: Page) {
   await page.clock.install();
-  const response = await page
-    .context()
-    .request.post("/api/auth/sign-in/username", {
+  const signIn = () =>
+    page.context().request.post("/api/auth/sign-in/username", {
       data: {
         username: process.env.E2E_ADMIN_USERNAME ?? guest.username,
         password: process.env.E2E_ADMIN_PASSWORD ?? guest.password,
@@ -16,6 +15,18 @@ export async function signInAsDashboardTestUser(page: Page) {
       },
     });
 
+  let response = await signIn();
+  // Production enables Better Auth's login limiter. Only fixture setup may
+  // retry once, after the server's actual bounded wait; no limiter bypass.
+  if (response.status() === 429) {
+    const retryAfter = Number(response.headers()["x-retry-after"]);
+    if (Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 10) {
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, (retryAfter + 1) * 1000),
+      );
+      response = await signIn();
+    }
+  }
   await expect(response).toBeOK();
 }
 

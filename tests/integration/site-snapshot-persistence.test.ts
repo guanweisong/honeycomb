@@ -1,12 +1,13 @@
 // @vitest-environment node
-import { createClient } from "@libsql/client/node";
+import type { Client } from "@libsql/client/node";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { eq } from "drizzle-orm";
-import { existsSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
+import { aroundEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { UserLevel } from "@/features/user/types/user.level";
 import { UserStatus } from "@/features/user/types/user.status";
 import * as schema from "@/lib/db/schema";
@@ -33,45 +34,40 @@ const cache = () => ({
 });
 
 describe("site snapshot transactions on isolated SQLite", () => {
-  let directory: string | undefined;
-  let client: ReturnType<typeof createClient> | undefined;
+  let snapshot: Uint8Array;
+  let client: Client;
   let db: Database;
-  beforeEach(async () => {
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-site-snapshot-"));
-    const info = lstatSync(directory);
-    expect(info.isSymbolicLink()).toBe(false);
-    if (process.getuid) expect(info.uid).toBe(process.getuid());
-    client = createClient({ url: `file:${join(directory, "site.db")}` });
-    db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: "drizzle" });
-    await db.insert(schema.user).values({
-      id: actor,
-      name: "Admin",
-      email: "site-admin@example.test",
-      emailVerified: true,
-      level: UserLevel.ADMIN,
-      status: UserStatus.ENABLE,
-    });
-    await db.insert(schema.setting).values({ id: setting });
-    await db
-      .insert(schema.category)
-      .values({ id: category, path: "hidden", status: "DISABLE" });
-    await db.insert(schema.page).values({
-      id: page,
-      authorId: actor,
-      status: "DRAFT",
-      template: "default",
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      const db = drizzle(client, { schema });
+      await migrate(db, { migrationsFolder: "drizzle" });
+      await db.insert(schema.user).values({
+        id: actor,
+        name: "Admin",
+        email: "site-admin@example.test",
+        emailVerified: true,
+        level: UserLevel.ADMIN,
+        status: UserStatus.ENABLE,
+      });
+      await db.insert(schema.setting).values({ id: setting });
+      await db
+        .insert(schema.category)
+        .values({ id: category, path: "hidden", status: "DISABLE" });
+      await db.insert(schema.page).values({
+        id: page,
+        authorId: actor,
+        status: "DRAFT",
+        template: "default",
+      });
     });
   });
-  afterEach(() => {
-    client?.close();
-    client = undefined;
-    if (directory) {
-      rmSync(directory, { recursive: true, force: true });
-      expect(existsSync(directory)).toBe(false);
-      directory = undefined;
-    }
-  });
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      client = localClient;
+      db = drizzle(client, { schema });
+      await runTest();
+    }, snapshot),
+  );
   it("migrates and seeds the empty menu revision then keeps hidden targets out of public reads", async () => {
     expect(await getMenuSnapshot(db)).toEqual({
       list: [],
@@ -117,7 +113,6 @@ describe("site snapshot transactions on isolated SQLite", () => {
         cache(),
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    if (!client) throw new Error("missing client");
     await client.execute(
       "CREATE TRIGGER fail_menu_insert BEFORE INSERT ON menu BEGIN SELECT RAISE(ABORT, 'injected'); END",
     );
@@ -151,7 +146,6 @@ describe("site snapshot transactions on isolated SQLite", () => {
         cache(),
       ),
     ).rejects.toMatchObject({ code: "CONFLICT" });
-    if (!client) throw new Error("missing client");
     await client.execute(
       "CREATE TRIGGER fail_setting_translation BEFORE INSERT ON setting_translation BEGIN SELECT RAISE(ABORT, 'injected'); END",
     );
@@ -253,7 +247,6 @@ describe("site snapshot transactions on isolated SQLite", () => {
       actor,
       cache(),
     );
-    if (!client) throw new Error("missing client");
     await client.execute(
       "CREATE TRIGGER fail_category_delete BEFORE DELETE ON category BEGIN SELECT RAISE(ABORT, 'injected'); END",
     );

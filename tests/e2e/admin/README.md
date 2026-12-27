@@ -10,8 +10,9 @@
   and forbidden pages.
 
 Run with the existing local migration/seed and Playwright setup. These tests
-are included automatically in `test:e2e:development` and `test:e2e:smoke`.
-No CI gates, workers, retries, or existing tests are removed or changed.
+are included automatically in the complete `test:e2e:production` CI gate,
+and in local `test:e2e:development` and `test:e2e:smoke` selections.
+The production CI gate runs the complete inventory without filtering.
 
 The seed's existing `E2E_SEED=1` and local `file:` database guard protects a
 separate `page-smoke-admin` account. The existing guest is unchanged. Never
@@ -38,8 +39,9 @@ This is render coverage, not CRUD, production data, real CAPTCHA challenges,
 email delivery, external OAuth, Passkey registration, or storage integration
 coverage. Login UI rendering and real password API sign-in are covered, not
 an interactive CAPTCHA/login submission flow. Media assertions require the seeded cover; links may legitimately be empty.
-Narrow/short login viewports, reduced-motion behavior, and a narrow media picker
-with keyboard selection and cancellation have explicit regressions. Modal dialogs and every post type/locale are not separate
+Narrow/short login viewports, reduced-motion behavior, a narrow media picker
+with keyboard selection and cancellation, and physical fixed selection/action
+column geometry during horizontal scrolling have explicit regressions. Modal dialogs and every post type/locale are not separate
 routes and are not exhaustively exercised here.
 
 ## Local draft recovery regression

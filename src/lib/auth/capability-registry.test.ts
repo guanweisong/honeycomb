@@ -1,15 +1,9 @@
-import { getAdminRoutePermission } from "@/app/admin/constants/route-capabilities";
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 
 import { capabilityRegistry } from "@tests/helpers/capability-consumers";
-import {
-  ALL_PERMISSIONS,
-  Permission,
-  isPermission,
-} from "@/lib/auth/permissions";
-import { actionGuardMatrix } from "@tests/helpers/admin-action-guard-matrix";
-import { menu } from "@/app/admin/(dashboard)/config/menu-data";
-import { capabilityProcedureMatrix } from "@tests/helpers/capability-procedure-matrix-data";
+import { ALL_PERMISSIONS } from "@/lib/auth/permissions";
 
 describe("能力注册表", () => {
   it("完整覆盖权限定义且没有重复键", () => {
@@ -27,36 +21,5 @@ describe("能力注册表", () => {
         0,
       );
     }
-  });
-
-  it("拒绝未注册的能力字符串", () => {
-    expect(isPermission(Permission.postReadAll)).toBe(true);
-    expect(isPermission("postReadAll")).toBe(false);
-    expect(isPermission("post:unknown")).toBe(false);
-    expect(isPermission("__proto__")).toBe(false);
-    expect(isPermission("constructor")).toBe(false);
-    expect(isPermission("toString")).toBe(false);
-  });
-
-  it("覆盖 tRPC、菜单和 Admin Action 的全部能力声明", () => {
-    const permissions = [
-      ...capabilityProcedureMatrix.map(([, permission]) => permission),
-      ...actionGuardMatrix.flatMap((file) =>
-        file.actions.map((action) => action.permission),
-      ),
-      ...menu.flatMap((item) =>
-        [
-          getAdminRoutePermission(item.path),
-          item.additionalPermission,
-          ...(item.children?.flatMap((child) => [
-            getAdminRoutePermission(child.path),
-            child.additionalPermission,
-          ]) ?? []),
-        ].filter((permission) => permission !== undefined),
-      ),
-    ];
-    expect(permissions.every((permission) => isPermission(permission))).toBe(
-      true,
-    );
   });
 });

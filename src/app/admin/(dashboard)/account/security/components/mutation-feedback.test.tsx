@@ -7,7 +7,10 @@ import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "user-1" },
-  fetch: vi.fn(),
+  changePassword: vi.fn(),
+  listSessions: vi.fn(),
+  revokeOtherSessions: vi.fn(),
+  deletePasskey: vi.fn(),
   refetch: vi.fn(),
   passkeyState: vi.fn(),
   add: vi.fn(),
@@ -52,9 +55,11 @@ vi.mock("@/components/Dialog", () => ({
 }));
 vi.mock("@/lib/auth/client", () => ({
   authClient: {
-    $fetch: mocks.fetch,
+    changePassword: mocks.changePassword,
+    listSessions: mocks.listSessions,
+    revokeOtherSessions: mocks.revokeOtherSessions,
     $store: { atoms: { listPasskeys: { get: mocks.passkeyState } } },
-    passkey: { addPasskey: mocks.add },
+    passkey: { addPasskey: mocks.add, deletePasskey: mocks.deletePasskey },
     useListPasskeys: () => ({
       data: [{ id: "p1", name: "Laptop" }],
       isPending: false,
@@ -83,17 +88,16 @@ describe("account mutation feedback", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.user = { id: "user-1" };
-    mocks.fetch.mockImplementation(async (path: string) =>
-      path === "/list-sessions"
-        ? {
-            data: [
-              { id: "s1", createdAt: "2026-01-01", expiresAt: "2027-01-01" },
-              { id: "s2", createdAt: "2026-01-01", expiresAt: "2027-01-01" },
-            ],
-            error: null,
-          }
-        : { error: null },
-    );
+    mocks.listSessions.mockResolvedValue({
+      data: [
+        { id: "s1", createdAt: "2026-01-01", expiresAt: "2027-01-01" },
+        { id: "s2", createdAt: "2026-01-01", expiresAt: "2027-01-01" },
+      ],
+      error: null,
+    });
+    mocks.revokeOtherSessions.mockResolvedValue({ error: null });
+    mocks.changePassword.mockResolvedValue({ error: null });
+    mocks.deletePasskey.mockResolvedValue({ error: null });
     mocks.unlink.mockResolvedValue({ error: null });
     mocks.add.mockResolvedValue({ error: null });
     mocks.refetch.mockResolvedValue(undefined);
@@ -163,20 +167,21 @@ describe("account mutation feedback", () => {
     expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining("刷新"));
     expect(mocks.error).not.toHaveBeenCalled();
     expect(container.querySelector('[data-testid="confirm"]')).toBeNull();
-    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.deletePasskey).toHaveBeenCalledTimes(1);
   });
   it("reports rejected password requests as unknown without inviting retry", async () => {
-    mocks.fetch.mockRejectedValue(new Error("offline"));
+    mocks.changePassword.mockRejectedValue(new Error("offline"));
     await render(<PasswordSettings />);
     await passwordSubmit();
     expect(mocks.error).toHaveBeenCalledWith(
       expect.stringContaining("无法确认"),
     );
     expect(mocks.error.mock.calls.flat().join()).not.toContain("重试");
+    expect(mocks.changePassword).toHaveBeenCalledOnce();
   });
   it("ignores old password completion after account replacement", async () => {
     const d = Promise.withResolvers<{ error: null }>();
-    mocks.fetch.mockReturnValue(d.promise);
+    mocks.changePassword.mockReturnValue(d.promise);
     await render(<PasswordSettings />);
     await passwordSubmit();
     mocks.user = { id: "user-2" };
@@ -203,7 +208,7 @@ describe("account mutation feedback", () => {
   });
   it("does not toast or refresh after unmount", async () => {
     const d = Promise.withResolvers<{ error: null }>();
-    mocks.fetch.mockReturnValue(d.promise);
+    mocks.deletePasskey.mockReturnValue(d.promise);
     await render(<PasskeySettings />);
     await click("删除");
     await confirm();
@@ -246,17 +251,9 @@ describe("account mutation feedback", () => {
     expect(container.querySelector('[data-testid="confirm"]')).toBeNull();
   });
   it("keeps a rejected session mutation open and does not invalidate", async () => {
-    mocks.fetch.mockImplementation(async (path: string) =>
-      path === "/list-sessions"
-        ? {
-            data: [
-              { id: "s1", createdAt: "2026-01-01", expiresAt: "2027-01-01" },
-              { id: "s2", createdAt: "2026-01-01", expiresAt: "2027-01-01" },
-            ],
-            error: null,
-          }
-        : { error: { message: "denied" } },
-    );
+    mocks.revokeOtherSessions.mockResolvedValue({
+      error: { message: "denied" },
+    });
     const invalidate = vi.spyOn(client, "invalidateQueries");
     await render(<SessionSettings />);
     await click("退出其他设备");
@@ -267,7 +264,7 @@ describe("account mutation feedback", () => {
   });
   it("suppresses completion after a passkey dialog is dismissed", async () => {
     const d = Promise.withResolvers<{ error: null }>();
-    mocks.fetch.mockReturnValue(d.promise);
+    mocks.deletePasskey.mockReturnValue(d.promise);
     await render(<PasskeySettings />);
     await click("删除");
     await confirm();

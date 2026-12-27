@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { pageListTableColumns } from "@/app/admin/(dashboard)/page/list/components/constants/page-list-table-columns";
 import { Pencil, Plus } from "lucide-react";
 import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
-import { DynamicForm } from "@/components/DynamicForm";
+import { AdminListSearchForm } from "@/app/admin/(dashboard)/components/AdminListSearchForm";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import { toast } from "sonner";
@@ -70,20 +70,13 @@ const Page = () => {
         })),
       },
       mutate: destroyPage.mutateAsync,
-      refetch: async () => {
-        try {
-          const result = await refetch();
-          if (!result.isSuccess)
-            toast.warning("已删除，列表待刷新，请勿重复删除");
-        } catch {
-          toast.warning("已删除，列表待刷新，请勿重复删除");
-        }
-      },
+      refetch,
       notifySuccess: toast.success,
       notifyWarning: toast.warning,
       notifyError: toast.error,
       successMessage: "删除成功",
       errorMessage: "删除失败",
+      refreshWarningMessage: "已删除，列表待刷新，请勿重复删除",
     });
   };
 
@@ -134,23 +127,14 @@ const Page = () => {
               )}
             </div>
             <div className="flex gap-1">
-              <DynamicForm
+              <AdminListSearchForm
                 schema={PageListQuerySchema}
-                fields={[
-                  {
-                    name: "title",
-                    type: "text",
-                    placeholder: "搜索页面名称",
-                  },
-                ]}
-                onSubmit={({ title }) =>
-                  table.getColumn("title")?.setFilterValue(title)
+                name="title"
+                label="搜索页面"
+                placeholder="搜索页面名称"
+                onSearch={(value) =>
+                  table.getColumn("title")?.setFilterValue(value)
                 }
-                inline={true}
-                submitProps={{
-                  children: "查询",
-                  variant: "outline",
-                }}
               />
             </div>
           </div>

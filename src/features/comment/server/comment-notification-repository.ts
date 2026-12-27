@@ -3,76 +3,39 @@ import type {
   NotificationSetting,
 } from "@/features/comment/types/comment.notification";
 import "server-only";
-import { toCommentRecord } from "@/features/comment/server/comment-dto";
+import {
+  toCommentRecord,
+  toCommentRelatedRecord,
+} from "@/features/comment/server/comment-dto";
 
-import { eq, getTableColumns } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Database } from "@/lib/db/db";
 import * as schema from "@/lib/db/schema";
 import { observeDbOperation } from "@/lib/observability/server";
-import { assembleLocalizedField } from "@/lib/db/translation-values";
 import { getSetting } from "@/features/setting/server/setting-queries";
 
-const selection = {
-  ...getTableColumns(schema.comment),
-  post: { id: schema.post.id },
-  page: { id: schema.page.id },
-};
+const relatedTitle = {
+  columns: { id: true },
+  with: { translations: { columns: { locale: true, title: true } } },
+} as const;
 
 export function createCommentNotificationRepository(db: Database) {
   return {
     async getComment(id: string): Promise<NotificationComment | undefined> {
-      const [comment] = await observeDbOperation(
+      const comment = await observeDbOperation(
         "comment.notification.detail",
         "select",
         () =>
-          db
-            .select(selection)
-            .from(schema.comment)
-            .leftJoin(schema.post, eq(schema.comment.postId, schema.post.id))
-            .leftJoin(schema.page, eq(schema.comment.pageId, schema.page.id))
-            .where(eq(schema.comment.id, id)),
+          db.query.comment.findFirst({
+            where: eq(schema.comment.id, id),
+            with: { post: relatedTitle, page: relatedTitle },
+          }),
       );
       if (!comment) return undefined;
-      const [postTranslations, pageTranslations] = await Promise.all([
-        comment.post
-          ? db
-              .select({
-                locale: schema.postTranslation.locale,
-                title: schema.postTranslation.title,
-              })
-              .from(schema.postTranslation)
-              .where(eq(schema.postTranslation.postId, comment.post.id))
-          : Promise.resolve([]),
-        comment.page
-          ? db
-              .select({
-                locale: schema.pageTranslation.locale,
-                title: schema.pageTranslation.title,
-              })
-              .from(schema.pageTranslation)
-              .where(eq(schema.pageTranslation.pageId, comment.page.id))
-          : Promise.resolve([]),
-      ]);
       return {
         ...toCommentRecord(comment),
-        post: comment.post
-          ? {
-              id: comment.post.id,
-              title: assembleLocalizedField(
-                postTranslations,
-                (row) => row.title,
-              ),
-            }
-          : null,
-        page: comment.page
-          ? {
-              id: comment.page.id,
-              title: assembleLocalizedField(
-                pageTranslations,
-                (row) => row.title,
-              ),
-            }
-          : null,
+        post: toCommentRelatedRecord(comment.post),
+        page: toCommentRelatedRecord(comment.page),
       };
     },
     async getSetting(): Promise<NotificationSetting | undefined> {

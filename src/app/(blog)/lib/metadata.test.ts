@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 import { createLocalizedAlternates } from "@/app/(blog)/lib/metadata";
 import { MultiLangEnum } from "@/lib/i18n/multi-lang";

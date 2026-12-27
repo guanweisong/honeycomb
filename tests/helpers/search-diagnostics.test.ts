@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { EventEmitter } from "node:events";
 import type { Page } from "@playwright/test";
 import { expect, it } from "vitest";

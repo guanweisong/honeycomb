@@ -4,7 +4,15 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { categoryRouter } from "@/features/category/router";
 import { menuRouter } from "@/features/menu/router";
 import {
@@ -22,7 +30,10 @@ import * as schema from "@/lib/db/schema";
 import { MultiLangEnum } from "@/lib/i18n/i18n";
 import { configureObservability } from "@/lib/observability/server/registry";
 import { createTRPCRouter } from "@/lib/trpc/core";
-import { withTestDatabase } from "@tests/helpers/local-test-database";
+import {
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+} from "@tests/helpers/local-test-database";
 import { createMemoryObservability } from "@tests/helpers/memory-observability";
 
 const actor = "111111111111111111111111";
@@ -37,10 +48,9 @@ const router = createTRPCRouter({
   menu: menuRouter,
 });
 
-async function withSnapshots(
-  run: (db: Database, client: Client) => Promise<void>,
-) {
-  await withTestDatabase(async (client) => {
+let snapshot: Uint8Array;
+beforeAll(async () => {
+  snapshot = await createTestDatabaseSnapshot(async (client) => {
     const db = drizzle(client, { schema });
     await migrate(db, { migrationsFolder: "drizzle" });
     await db.insert(schema.user).values({
@@ -109,8 +119,15 @@ async function withSnapshots(
       ].map((row) => ({ ...row, createdAt: stamp, updatedAt: stamp })),
     );
     await db.update(schema.menuRevision).set({ version: 7 });
-    await run(db, client);
   });
+});
+
+async function withSnapshots(
+  run: (db: Database, client: Client) => Promise<void>,
+) {
+  await withTestDatabase(async (client) => {
+    await run(drizzle(client, { schema }), client);
+  }, snapshot);
 }
 
 function menuRequest(db: Database) {

@@ -7,41 +7,16 @@ import { DataTableBody } from "@/components/DataTable/Body";
 import { DataTableHeader } from "@/components/DataTable/Header";
 import { DataTablePagination } from "@/components/DataTable/Pagination";
 import { PinnedColumnShadow } from "@/components/DataTable/PinnedColumnShadow";
-import { useDataTableState } from "@/components/DataTable/useDataTableState";
-import { usePinnedColumnOffsets } from "@/components/DataTable/usePinnedColumnOffsets";
+import { usePinnedColumnShadows } from "@/components/DataTable/usePinnedColumnShadows";
 import { useRowSelection } from "@/components/DataTable/useRowSelection";
 import LoadingState from "@/components/LoadingState";
-import type {
-  DataTableProps,
-  UseDataTableStateResult,
-} from "@/components/DataTable/types";
+import type { DataTableProps } from "@/components/DataTable/types";
 
 export type { DataTableProps } from "@/components/DataTable/types";
 
+const emptySelection: readonly string[] = [];
+
 export function DataTable<TData>(props: DataTableProps<TData>) {
-  return props.requestState ? (
-    <DataTableContent {...props} requestState={props.requestState} />
-  ) : (
-    <UncontrolledDataTable {...props} />
-  );
-}
-
-function UncontrolledDataTable<TData>(props: DataTableProps<TData>) {
-  const requestState = useDataTableState<TData>({
-    pagination: props.pagination ?? true,
-    onChange: props.onChange,
-    onSelectionChange:
-      props.selectedRowIds === undefined
-        ? props.onSelectionChange
-        : () => props.onSelectedRowIdsChange?.([]),
-  });
-
-  return <DataTableContent {...props} requestState={requestState} />;
-}
-
-function DataTableContent<TData>(
-  props: DataTableProps<TData> & { requestState: UseDataTableStateResult },
-) {
   const {
     columns,
     getRowId,
@@ -52,15 +27,12 @@ function DataTableContent<TData>(
     onRetry,
     selectableRows = false,
     disabledRowSelectable,
-    onSelectionChange,
-    selectedRows = [],
-    selectedRowIds,
+    selectedRowIds = emptySelection,
     onSelectedRowIdsChange,
     rowActions,
     toolBar,
     className,
     maxHeightRem = 15,
-    stickyHeader = true,
     requestState,
   } = props;
 
@@ -93,6 +65,15 @@ function DataTableContent<TData>(
     handlePaginationChange,
   ]);
 
+  const { rowSelection, onRowSelectionChange } = useRowSelection({
+    rows: data.list,
+    isFetching,
+    getRowId,
+    selectedRowIds,
+    onSelectedRowIdsChange,
+    disabledRowSelectable,
+  });
+
   // oxlint-disable-next-line react/incompatible-library -- TanStack Table 使用可变辅助对象，此处仅隔离 React Compiler 抑制范围。
   const table = useReactTable({
     data: data.list,
@@ -102,6 +83,7 @@ function DataTableContent<TData>(
       enableSorting: false,
     },
     state: {
+      rowSelection,
       sorting,
       columnFilters,
       pagination: pagination
@@ -112,6 +94,8 @@ function DataTableContent<TData>(
         : undefined,
     },
     pageCount: pagination ? Math.ceil(data.total / paginationState.limit) : 1,
+    enableRowSelection: (row) => !disabledRowSelectable?.(row.original),
+    onRowSelectionChange,
     manualPagination: true,
     manualSorting: true,
     manualFiltering: true,
@@ -120,62 +104,28 @@ function DataTableContent<TData>(
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const pinnedColumnOffsets = usePinnedColumnOffsets({
-    table,
+  const { wrapperRef, shadowOverlays } = usePinnedColumnShadows(
     selectableRows,
-    hasRowActions: Boolean(rowActions),
-  });
-
-  const {
-    isAllSelectedOnCurrentPage,
-    isRowSelected,
-    handleSelectAll,
-    handleSelectRow,
-  } = useRowSelection({
-    rows: data.list,
-    isFetching,
-    getRowId,
-    selectedRows,
-    selectedRowIds,
-    onSelectedRowIdsChange,
-    disabledRowSelectable,
-    onSelectionChange,
-  });
-
-  const tableWrapperClassName = cn(
-    "relative flex min-h-0 flex-col overflow-hidden rounded-md border",
-    stickyHeader && "overflow-hidden",
+    Boolean(rowActions),
   );
 
   return (
     <div className={cn("flex min-h-0 flex-col gap-2", className)}>
       {typeof toolBar === "function" ? toolBar(table) : toolBar}
       <div
-        className={tableWrapperClassName}
-        style={
-          stickyHeader
-            ? { maxHeight: `calc(100dvh - ${maxHeightRem}rem)` }
-            : undefined
-        }
+        ref={wrapperRef}
+        className="relative flex min-h-0 flex-col overflow-hidden rounded-md border"
+        style={{ maxHeight: `calc(100dvh - ${maxHeightRem}rem)` }}
       >
         <Table
-          containerClassName={
-            stickyHeader ? "min-h-0 overflow-auto" : "overflow-x-auto"
-          }
-          className={cn(
-            "w-full",
-            stickyHeader &&
-              "[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-background",
-          )}
+          containerClassName="min-h-0 overflow-auto"
+          className="w-full [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-background"
         >
           <DataTableHeader
             table={table}
             isFetching={isFetching}
             selectableRows={selectableRows}
-            isAllSelectedOnCurrentPage={isAllSelectedOnCurrentPage}
-            onSelectAll={handleSelectAll}
             hasRowActions={Boolean(rowActions)}
-            pinnedColumnOffsets={pinnedColumnOffsets}
           />
           <DataTableBody
             getRowLabel={getRowLabel}
@@ -184,15 +134,11 @@ function DataTableContent<TData>(
             error={error}
             isFetching={isFetching}
             selectableRows={selectableRows}
-            isRowSelected={isRowSelected}
-            disabledRowSelectable={disabledRowSelectable}
-            onSelectRow={handleSelectRow}
             rowActions={rowActions}
             onRetry={onRetry}
-            pinnedColumnOffsets={pinnedColumnOffsets}
           />
         </Table>
-        {pinnedColumnOffsets.shadowOverlays.map((overlay) => (
+        {shadowOverlays.map((overlay) => (
           <PinnedColumnShadow
             key={overlay.edge}
             edge={overlay.edge}

@@ -96,18 +96,24 @@ describe("Menu public-sync feedback", () => {
   });
 
   it.each([
-    { publicSync: "completed", refreshFails: false },
-    { publicSync: "degraded", refreshFails: false },
-    { publicSync: "completed", refreshFails: true },
-    { publicSync: "degraded", refreshFails: true },
+    { publicSync: "completed", refresh: "success" },
+    { publicSync: "degraded", refresh: "success" },
+    { publicSync: "completed", refresh: "resolved error" },
+    { publicSync: "degraded", refresh: "resolved error" },
+    { publicSync: "completed", refresh: "rejection" },
+    { publicSync: "degraded", refresh: "rejection" },
   ])(
-    "keeps committed $publicSync writes successful (refresh rejects: $refreshFails)",
-    async ({ publicSync, refreshFails }) => {
+    "keeps committed $publicSync writes successful (refresh: $refresh)",
+    async ({ publicSync, refresh }) => {
       mocks.saveAll.mockResolvedValue({ count: 1, version: 1, publicSync });
-      if (refreshFails)
+      if (refresh === "rejection")
         mocks.refetch.mockRejectedValue(new Error("refresh failed"));
+      else
+        mocks.refetch.mockResolvedValue({ isSuccess: refresh === "success" });
 
-      await expect(requireDefined(submit)()).resolves.toBeUndefined();
+      await act(async () => {
+        await expect(requireDefined(submit)()).resolves.toBeUndefined();
+      });
 
       expect(mocks.saveAll).toHaveBeenCalledExactlyOnceWith({
         expectedVersion: 0,
@@ -117,19 +123,17 @@ describe("Menu public-sync feedback", () => {
       });
       expect(mocks.refetch).toHaveBeenCalledOnce();
       expect(mocks.error).not.toHaveBeenCalled();
-      if (refreshFails) {
-        expect(mocks.warning).toHaveBeenCalledWith(
-          "已保存，菜单待刷新，请勿重复提交",
-        );
-      } else if (publicSync === "degraded") {
-        expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
-          "已保存，公开内容同步未完成，请稍后检查公开页面",
-        );
-        expect(mocks.success).not.toHaveBeenCalled();
-      } else {
-        expect(mocks.success).toHaveBeenCalledExactlyOnceWith("更新成功");
-        expect(mocks.warning).not.toHaveBeenCalled();
-      }
+      const warnings = [
+        ...(refresh !== "success" ? ["已保存，菜单待刷新，请勿重复提交"] : []),
+        ...(publicSync === "degraded"
+          ? ["已保存，公开内容同步未完成，请稍后检查公开页面"]
+          : []),
+      ];
+      expect(mocks.warning).toHaveBeenCalledTimes(warnings.length);
+      for (const warning of warnings)
+        expect(mocks.warning).toHaveBeenCalledWith(warning);
+      if (warnings.length) expect(mocks.success).not.toHaveBeenCalled();
+      else expect(mocks.success).toHaveBeenCalledExactlyOnceWith("更新成功");
     },
   );
 });

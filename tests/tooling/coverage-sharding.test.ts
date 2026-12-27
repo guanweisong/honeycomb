@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parse } from "yaml";
+import { parse } from "@tests/helpers/parse-yaml";
 
 import baseConfig from "../../vitest.config.mts";
 import shardConfig from "../../vitest.shard.config.mts";

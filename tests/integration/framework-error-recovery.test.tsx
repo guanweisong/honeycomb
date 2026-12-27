@@ -10,7 +10,7 @@ import BlogError from "@/app/(blog)/error";
 import AdminError from "@/app/admin/error";
 import GlobalError from "@/app/global-error";
 
-vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
+vi.mock("@sentry/browser", () => ({ captureException: vi.fn() }));
 
 afterEach(() => vi.restoreAllMocks());
 

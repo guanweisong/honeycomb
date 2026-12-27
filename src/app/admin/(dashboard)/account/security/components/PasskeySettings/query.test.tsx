@@ -158,6 +158,52 @@ describe("PasskeySettings with the Better Auth query lifecycle", () => {
     }
   });
 
+  it("sends one native deletion request and only the explicit post-commit refresh", async () => {
+    await renderSettled();
+    expect(mocks.http).toHaveBeenCalledTimes(1);
+    const remove = container.querySelector<HTMLButtonElement>(
+      '[data-testid="passkey-delete-button"]',
+    );
+    if (!remove) throw new Error("Deletion must be available");
+    await act(async () => remove.click());
+    expect(document.body.textContent).toContain("删除 Passkey");
+    expect(document.body.textContent).toContain(
+      "删除后将无法使用此 Passkey 登录。",
+    );
+    expect(mocks.http).toHaveBeenCalledTimes(1);
+    const confirm = document.querySelector<HTMLButtonElement>(
+      "#passkey-delete-confirm-button",
+    );
+    if (!confirm) throw new Error("Deletion confirmation must be available");
+    mocks.http
+      .mockResolvedValueOnce(jsonResponse({ status: true }))
+      .mockResolvedValueOnce(jsonResponse([]));
+    vi.useFakeTimers();
+    try {
+      await act(async () => confirm.click());
+      // Native Better Auth mutation signals fire after 10 ms. If the explicit
+      // refresh is accidentally combined with that signal, another GET follows.
+      await act(async () => vi.advanceTimersByTimeAsync(20));
+      expect(
+        mocks.http.mock.calls.map(([url, options]) => [
+          new URL(String(url)).pathname,
+          options?.method,
+        ]),
+      ).toEqual([
+        ["/api/auth/passkey/list-user-passkeys", "GET"],
+        ["/api/auth/passkey/delete-passkey", "POST"],
+        ["/api/auth/passkey/list-user-passkeys", "GET"],
+      ]);
+      expect(mocks.http.mock.calls[1]?.[1]?.body).toBe(
+        JSON.stringify({ id: "passkey-1" }),
+      );
+      expect(atom.get().data).toEqual([]);
+      expect(container.textContent).toContain("暂无 Passkey");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("retains valid records through a failed background refresh and successful retry", async () => {
     await renderSettled();
     const nameInput = container.querySelector<HTMLInputElement>(

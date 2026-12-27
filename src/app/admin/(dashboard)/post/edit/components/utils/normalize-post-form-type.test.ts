@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { expect, expectTypeOf, it } from "vitest";
 import { PostStatus } from "@/features/post/types/post.status";
 import { normalizePostForm } from "@/app/admin/(dashboard)/post/edit/components/utils/normalize-post-form";

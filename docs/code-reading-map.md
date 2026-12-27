@@ -69,6 +69,8 @@ server 函数直接访问数据库，不额外创建只转发参数的工厂或�
 
 `useCan` 只控制界面呈现。认证技术实现可引用 feature 纯角色目录，但不能反向加载用户业务写入。
 
+后台文章、页面、标签、评论、用户和友情链接列表共用 `AdminListSearchForm`，每个页面仍提供自己的 query schema 和筛选列。标签、用户及友情链接的记录操作共用 `useAdminRecordActions`，各 feature 保留自身更新目标和字段语义。
+
 ### 后台统计与路由
 
 1. 统计页面组合：`src/app/admin/(dashboard)/dashboard/page.tsx`；统计 UI 在 `src/app/admin/(dashboard)/dashboard/components/DashboardPageClient/index.tsx`。

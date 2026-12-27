@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockContext, createMockDb } from "@tests/helpers/test-utils";
 import { createTRPCRouter } from "@/lib/trpc/core";

@@ -1,8 +1,13 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 
 import { StatusBadgeTone } from "@/components/StatusBadge";
 
-import { getLinkStatusPresentation, linkTableColumns } from "@/app/admin/(dashboard)/link/components/link-columns";
+import {
+  getLinkStatusPresentation,
+  linkTableColumns,
+} from "@/app/admin/(dashboard)/link/components/link-columns";
 
 describe("link columns", () => {
   it("keeps the visible column order and labels", () => {

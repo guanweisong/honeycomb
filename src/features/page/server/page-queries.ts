@@ -3,9 +3,17 @@ import { readMediaByUrls } from "@/features/media/server/read-media-by-urls";
 import { repositoryPaginationDefaults } from "@/lib/validation/pagination";
 import { parseEnumValue } from "@/lib/db/value-validation";
 import { PageTemplate } from "@/features/page/types/page.template";
-import { MediaRecordSchema } from "@/features/media/schemas/media.record.schema";
 
-import { and, asc, desc, eq, getTableName, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableName,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import type { Database } from "@/lib/db/db";
 import {
@@ -25,25 +33,16 @@ import type {
   PageListItem,
   PageMenuOption,
 } from "@/features/page/types/page.read-model";
-import {
-  groupPageTranslations,
-  type PageTranslationRow,
-} from "@/features/page/server/page-translations";
+import type { PageTranslationRow } from "@/features/page/server/page-translations";
 
 type PageRow = typeof schema.page.$inferSelect;
 const pageRelations = {
   author: { columns: { id: true, name: true } },
   translations: true,
 } as const;
-type PageTranslations =
-  ReturnType<typeof groupPageTranslations> extends Map<string, infer Value>
-    ? Value
-    : never;
-
 /** 显式白名单投影，避免创建令牌与原始意图哈希经详情或列表泄漏。 */
 function toPageRecord(
-  page: PageRow,
-  translations: PageTranslations | undefined,
+  page: PageRow & { translations: readonly PageTranslationRow[] },
 ) {
   return {
     id: page.id,
@@ -52,8 +51,14 @@ function toPageRecord(
     views: page.views,
     createdAt: page.createdAt,
     updatedAt: page.updatedAt,
-    title: translations?.title ?? null,
-    content: translations?.content ?? null,
+    title: assembleRequiredLocalizedField(
+      page.translations,
+      (row) => row.title,
+    ),
+    content: assembleRequiredLocalizedField(
+      page.translations,
+      (row) => row.content,
+    ),
     status: parseEnumValue(
       page.status,
       Object.values(PageStatus),
@@ -75,26 +80,19 @@ async function mapRelations(
   })[],
 ): Promise<PageWithRelations[]> {
   const localizedPages = rows.map((row) => {
-    const page = toPageRecord(
-      row,
-      groupPageTranslations(row.translations).get(row.id),
-    );
+    const page = toPageRecord(row);
     return {
       page: { ...page, author: row.author ?? null },
       urls: getLocalizedImageLinks(page.content),
     };
   });
   const urlList = [...new Set(localizedPages.flatMap(({ urls }) => urls))];
-  const medias = await readMediaByUrls(db, urlList, "page.service.images");
-  const imageMap = new Map(medias.map((media) => [media.url, media]));
+  const imageMap = await readMediaByUrls(db, urlList, "page.service.images");
   return localizedPages.map(({ page, urls }) => ({
     ...page,
     imagesInContent: urls
       .map((url) => imageMap.get(url))
-      .filter((image): image is typeof schema.media.$inferSelect =>
-        Boolean(image),
-      )
-      .map((image) => MediaRecordSchema.parse(image)),
+      .filter((image) => image !== undefined),
   }));
 }
 
@@ -124,11 +122,11 @@ function pageListQuery(input: PageInput, visibility: PageVisibility) {
       where ${translationTable}.${sql.identifier(schema.pageTranslation.pageId.name)} = ${schema.page.id}
         and ${translationTable}.${sql.identifier(column.name)} like ${`%${value}%`}
     )`;
-    where = where ? and(where, match) : match;
+    where = and(where, match);
   }
   if (visibility === "PUBLISHED_ONLY") {
     const published = eq(schema.page.status, PageStatus.PUBLISHED);
-    where = where ? and(where, published) : published;
+    where = and(where, published);
   }
   const order = buildDrizzleOrderBy(
     schema.page,
@@ -142,11 +140,11 @@ function pageListQuery(input: PageInput, visibility: PageVisibility) {
 async function countPages(db: Database, where: SQL | undefined) {
   const rows = await observeDbOperation("page.service.count", "select", () =>
     db
-      .select({ count: sql<number>`count(*)`.as("count") })
+      .select({ count: count().as("count") })
       .from(schema.page)
       .where(where),
   );
-  return Number(rows[0]?.count) || 0;
+  return rows[0]?.count ?? 0;
 }
 
 export async function listPages(
@@ -278,8 +276,7 @@ export async function getPage(
     }),
   );
   if (!page) return null;
-  const translations = groupPageTranslations(page.translations);
-  const localized = toPageRecord(page, translations.get(page.id));
+  const localized = toPageRecord(page);
   const urls = getLocalizedImageLinks(localized.content);
   const imagesInContent = await readMediaByUrls(
     db,
@@ -289,9 +286,7 @@ export async function getPage(
   return {
     ...localized,
     author: page.author ?? null,
-    imagesInContent: [
-      ...new Map(imagesInContent.map((image) => [image.url, image])).values(),
-    ].map((image) => MediaRecordSchema.parse(image)),
+    imagesInContent: [...imagesInContent.values()],
   };
 }
 

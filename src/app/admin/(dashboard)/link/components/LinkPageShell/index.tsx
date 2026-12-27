@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
-import { DynamicForm } from "@/components/DynamicForm";
+import { AdminListSearchForm } from "@/app/admin/(dashboard)/components/AdminListSearchForm";
 import { LinkFormDialog } from "@/app/admin/(dashboard)/link/components/LinkFormDialog";
 import { useLinkActions } from "@/app/admin/(dashboard)/link/link-actions";
 import { linkTableColumns } from "@/app/admin/(dashboard)/link/components/link-columns";
@@ -82,22 +82,14 @@ export function LinkPageShell() {
               )}
             </div>
             <div className="flex gap-1">
-              <DynamicForm
+              <AdminListSearchForm
                 schema={LinkListQuerySchema}
-                fields={[
-                  {
-                    name: "name",
-                    type: "text",
-                    label: "搜索链接",
-                    labelHidden: true,
-                    placeholder: "请输入链接名称进行搜索",
-                  },
-                ]}
-                onSubmit={({ name }) =>
-                  table.getColumn("name")?.setFilterValue(name)
+                name="name"
+                label="搜索链接"
+                placeholder="请输入链接名称进行搜索"
+                onSearch={(value) =>
+                  table.getColumn("name")?.setFilterValue(value)
                 }
-                inline={true}
-                submitProps={{ children: "查询", variant: "outline" }}
               />
             </div>
           </div>

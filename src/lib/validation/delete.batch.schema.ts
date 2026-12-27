@@ -1,6 +1,7 @@
 import { IdSchema } from "@/lib/validation/id.schema";
 import { z } from "zod";
 import { MAX_BATCH_SIZE } from "@/lib/validation/resource-limits";
+import { VersionSchema } from "@/lib/validation/version.schema";
 
 /**
  * 批量删除操作的数据验证 schema。
@@ -12,3 +13,17 @@ import { MAX_BATCH_SIZE } from "@/lib/validation/resource-limits";
 export const DeleteBatchSchema = z.object({
   ids: IdSchema.array().min(1).max(MAX_BATCH_SIZE),
 });
+
+/** 版本化内容删除共享请求结构；各资源保留自己的重复项提示。 */
+export function createVersionedDeleteSchema(duplicateMessage: string) {
+  return z.strictObject({
+    items: z
+      .array(z.strictObject({ id: IdSchema, expectedVersion: VersionSchema }))
+      .min(1)
+      .max(MAX_BATCH_SIZE)
+      .refine(
+        (items) => new Set(items.map(({ id }) => id)).size === items.length,
+        duplicateMessage,
+      ),
+  });
+}

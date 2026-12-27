@@ -179,3 +179,56 @@ describe("compiled UI animation contract", () => {
     ).toBe("none");
   });
 });
+
+describe("route styles compile without a Sass preprocessor", () => {
+  async function compile(path: string) {
+    const result = await postcss([
+      tailwindcss({ optimize: { minify: false } }),
+    ]).process(readFileSync(path, "utf8"), { from: path });
+    return result.root;
+  }
+
+  function declarations(root: postcss.Root, selector: string) {
+    const values: Record<string, string> = {};
+    root.walkRules((rule) => {
+      if (rule.selectors.includes(selector))
+        rule.walkDecls((decl) => {
+          values[decl.prop] = decl.value;
+        });
+    });
+    return values;
+  }
+
+  it("keeps public nested link styles, theme colors and PhotoSwipe CSS", async () => {
+    const root = await compile("src/app/(blog)/app.css");
+    expect(declarations(root, "a.link-primary:link").color).toBe(
+      "var(--color-teal-500)",
+    );
+    expect(declarations(root, "a.link-primary:visited").color).toBe(
+      "var(--color-teal-500)",
+    );
+    expect(
+      declarations(root, "a.link-primary:hover")["text-decoration-line"],
+    ).toBe("underline");
+    expect(
+      declarations(root, "a.link-light:hover")["text-decoration-line"],
+    ).toBe("underline");
+    expect(declarations(root, ".dark")["--auto-back-gray"]).toBe("#111827");
+    expect(declarations(root, ".pswp").position).toBe("fixed");
+  });
+
+  it("keeps the menu tree stylesheet and nested admin overrides", async () => {
+    const root = await compile("src/app/admin/globals.css");
+    expect(declarations(root, ".menu-tree")["--rst-row-height"]).toBe("50px");
+    expect(declarations(root, ".menu-tree .rst__rowWrapper").padding).toBe(
+      "5px 10px 5px 0",
+    );
+    expect(
+      declarations(root, ".menu-tree .rst__moveHandle")["box-shadow"],
+    ).toBe("none");
+    expect(declarations(root, ".menu-tree .rst__collapseButton").display).toBe(
+      "none",
+    );
+    expect(declarations(root, ".rst__rowWrapper").display).toBe("flex");
+  });
+});

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it, vi } from "vitest";
 
 import { UserLevel } from "@/features/user/types/user.level";
@@ -106,7 +108,9 @@ describe("user action state", () => {
         notifyError,
       }),
     ).resolves.toBe("error");
-    expect(notifyError).toHaveBeenCalledWith("更新失败");
+    expect(notifyError).toHaveBeenCalledWith(
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
+    );
     expect(refetch).not.toHaveBeenCalled();
     expect(notifySuccess).not.toHaveBeenCalled();
   });

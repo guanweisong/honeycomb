@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   withTestDatabase,
+  createTestDatabaseSnapshot,
   prepareMigrationFolder,
 } from "@tests/helpers/local-test-database";
 
@@ -27,6 +28,46 @@ describe("owned local test database", () => {
     expect(new Set(directories).size).toBe(2);
     for (const directory of directories)
       expect(existsSync(directory)).toBe(false);
+  });
+
+  it("clones a prepared database into independently writable and cleaned copies", async () => {
+    let preparedDirectory = "";
+    const snapshot = await createTestDatabaseSnapshot(
+      async (client, directory) => {
+        preparedDirectory = directory;
+        await client.executeMultiple(
+          "PRAGMA foreign_keys = ON; CREATE TABLE parent(id INTEGER PRIMARY KEY); CREATE TABLE child(id INTEGER REFERENCES parent(id)); INSERT INTO parent VALUES (1);",
+        );
+      },
+    );
+    expect(existsSync(preparedDirectory)).toBe(false);
+
+    const directories = await Promise.all(
+      [2, 3].map((value) =>
+        withTestDatabase(async (client, directory) => {
+          await client.execute("PRAGMA foreign_keys = ON");
+          await client.execute({
+            sql: "INSERT INTO parent VALUES (?)",
+            args: [value],
+          });
+          expect(
+            (await client.execute("SELECT id FROM parent ORDER BY id")).rows,
+          ).toEqual([{ id: 1 }, { id: value }]);
+          await expect(
+            client.execute("INSERT INTO child VALUES (42)"),
+          ).rejects.toThrow(/foreign key/i);
+          return directory;
+        }, snapshot),
+      ),
+    );
+    expect(new Set(directories).size).toBe(2);
+    for (const directory of directories)
+      expect(existsSync(directory)).toBe(false);
+    await withTestDatabase(async (client) => {
+      expect((await client.execute("SELECT id FROM parent")).rows).toEqual([
+        { id: 1 },
+      ]);
+    }, snapshot);
   });
 
   it("cleans up and restores signal handlers after a failed callback", async () => {

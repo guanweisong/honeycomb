@@ -1,47 +1,44 @@
+// @vitest-environment node
+
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { UserLevel } from "@/features/user/types/user.level";
+import { PostType } from "@/features/post/types/post.type";
+import { getStatistics } from "@/features/dashboard/server/dashboard-queries";
 import { statisticRouter } from "@/features/dashboard/router";
 import { createMockContext, createMockDb } from "@tests/helpers/test-utils";
 
-// 模拟数据库及相关模块。
+// SQL behavior is covered by the dashboard repository tests.
+vi.mock("@/features/dashboard/server/dashboard-queries", () => ({
+  getStatistics: vi.fn(),
+}));
+
 vi.mock("@/lib/db/db", () => ({
   getDb: vi.fn(() => mockDb),
 }));
 
 const mockDb = createMockDb();
+const statistics = {
+  postType: [{ item: PostType.ARTICLE, count: 2 }],
+  userType: [],
+  commentStatus: [],
+  userPost: [],
+} satisfies Awaited<ReturnType<typeof getStatistics>>;
 
 describe("Statistic Router", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getStatistics).mockResolvedValue(statistics);
   });
 
   describe("index procedure", () => {
     it.each([UserLevel.ADMIN, UserLevel.EDITOR, UserLevel.GUEST])(
       "should preserve statistics permission for %s",
       async (level) => {
-        // 使用简化模拟，为所有查询返回空数组。
-        mockDb.select.mockReturnValue(mockDb);
-        mockDb.select.mockImplementation((selection) => {
-          if (selection?.id && selection?.name) {
-            return { from: vi.fn().mockResolvedValue([]) };
-          }
-          return mockDb;
-        });
-        mockDb.from.mockReturnValue(mockDb);
-        mockDb.where.mockReturnValue(mockDb);
-        mockDb.where.mockResolvedValue([{ count: "0" }]);
-        mockDb.groupBy.mockResolvedValue([]);
+        const ctx = createMockContext({ id: "1", level }, mockDb);
+        const caller = statisticRouter.createCaller(ctx);
 
-        const caller = statisticRouter.createCaller(
-          createMockContext({ id: "1", level }, mockDb),
-        );
-
-        const result = await caller.index();
-
-        expect(result).toHaveProperty("postType");
-        expect(result).toHaveProperty("userType");
-        expect(result).toHaveProperty("commentStatus");
-        expect(result).toHaveProperty("userPost");
+        await expect(caller.index()).resolves.toEqual(statistics);
+        expect(getStatistics).toHaveBeenCalledExactlyOnceWith(ctx.db);
       },
     );
 
@@ -53,7 +50,7 @@ describe("Statistic Router", () => {
       await expect(caller.index()).rejects.toMatchObject({
         code: "UNAUTHORIZED",
       });
-      expect(mockDb.select).not.toHaveBeenCalled();
+      expect(getStatistics).not.toHaveBeenCalled();
     });
   });
 });

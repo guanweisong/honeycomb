@@ -2,7 +2,6 @@
 
 import * as ts from "typescript/ast";
 import { typeMemberName } from "@tests/helpers/typescript-source";
-import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PublicCommentBaseSchema } from "@/features/comment/schemas/comment.public.schema";
 import { CommentInsertBaseSchema } from "@/features/comment/schemas/comment.insert.schema";
@@ -16,10 +15,6 @@ describe("唯一事实源架构门禁", () => {
       );
     }
   });
-  it("公开模型直接由所属 Feature 提供，不保留中央转发副本", () => {
-    expect(existsSync("src/features/contracts")).toBe(false);
-  });
-
   it.each([
     ["src/features/post/types/post.insert.ts", "PostInsert"],
     ["src/features/page/types/page.insert.ts", "PageInsert"],

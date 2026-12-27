@@ -1,9 +1,14 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 
 import { UserStatus } from "@/features/user/types/user.status";
 import { StatusBadgeTone } from "@/components/StatusBadge";
 
-import { getUserStatusPresentation, userTableColumns } from "@/app/admin/(dashboard)/user/components/columns/user-columns";
+import {
+  getUserStatusPresentation,
+  userTableColumns,
+} from "@/app/admin/(dashboard)/user/components/columns/user-columns";
 
 describe("user columns", () => {
   it("keeps the visible column order, labels, and sortable timestamps", () => {

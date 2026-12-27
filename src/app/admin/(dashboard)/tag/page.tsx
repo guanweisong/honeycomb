@@ -2,14 +2,12 @@
 
 import { focusDialogOpener } from "@/lib/hooks/use-dialog-return-focus";
 import type { TagRecord as TagEntity } from "@/features/tag/types/tag.record";
-import { useState } from "react";
 import { tagTableColumns } from "@/app/admin/(dashboard)/tag/components/tag-table-columns";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
-import { DynamicForm } from "@/components/DynamicForm";
+import { AdminListSearchForm } from "@/app/admin/(dashboard)/components/AdminListSearchForm";
 import { Pencil, Plus } from "lucide-react";
 import { TagListQuerySchema } from "@/features/tag/schemas/tag.list.schema";
 import TagFormDialog from "@/app/admin/(dashboard)/tag/components/TagFormDialog";
@@ -17,15 +15,7 @@ import { trpc } from "@/lib/trpc/client/trpc";
 import { adminListQueryOptions } from "@/app/admin/(dashboard)/config/query-options";
 import { Permission } from "@/lib/auth/permissions";
 import { useCan } from "@/app/admin/(dashboard)/providers/use-current-user";
-import {
-  closeAdminDialog,
-  createInitialAdminDialogState,
-  openAddAdminDialog,
-  openEditAdminDialog,
-  runAdminMutation,
-  submitAdminBatchDelete,
-  type AdminDialogState,
-} from "@/app/admin/(dashboard)/lib/action-state";
+import { useTagActions } from "@/app/admin/(dashboard)/tag/tag-actions";
 
 /**
  * 标签管理页面。
@@ -37,13 +27,6 @@ const Tag = () => {
   const canDeleteTag = useCan(Permission.tagDelete);
   const tableState = useAdminTableState();
   /**
-   * 控制模态框的显示状态、类型（新增/编辑）以及当前编辑的标签记录。
-   */
-  const [modalProps, setModalProps] = useState<AdminDialogState<TagEntity>>(
-    createInitialAdminDialogState,
-  );
-
-  /**
    * 获取标签列表数据的 tRPC 查询。
    * `data` 包含列表数据和总数，`isFetching` 表示加载状态，`isError` 表示错误状态，`refetch` 用于手动重新获取数据。
    */
@@ -52,50 +35,20 @@ const Tag = () => {
     adminListQueryOptions,
   );
   const selectedRows = tableState.getSelectedRows(data?.list);
-  /**
-   * 删除标签的 tRPC mutation。
-   * 用于执行删除操作。
-   */
-  const destroyTag = trpc.tag.destroy.useMutation();
-
-  /**
-   * 新增按钮事件
-   */
-  const handleAddNew = () => setModalProps(openAddAdminDialog());
-
-  /**
-   * 删除按钮事件
-   * @param ids
-   */
-  const handleDeleteItem = async (ids: string[]) => {
-    return runAdminMutation({
-      input: { ids },
-      mutate: destroyTag.mutateAsync,
-      isSuccess: (result) => result.success,
-      refetch,
-      notifySuccess: toast.success,
-      notifyWarning: toast.warning,
-      notifyError: toast.error,
-      successMessage: "删除成功",
-      errorMessage: "删除失败",
-    });
-  };
-
-  /**
-   * 批量删除
-   */
-  const handleDeleteBatch = () =>
-    submitAdminBatchDelete({
-      selectedRows,
-      deleteItems: handleDeleteItem,
-      onSelectionChange: tableState.clearSelection,
-    });
-
-  /**
-   * 编辑按钮事件
-   */
-  const handleEditItem = (record: TagEntity) =>
-    setModalProps(openEditAdminDialog(record));
+  const {
+    dialogState,
+    handleAddNew,
+    handleEditItem,
+    handleDeleteItem,
+    handleDeleteBatch,
+    handleCreate,
+    handleUpdate,
+    handleDialogOpenChange,
+  } = useTagActions({
+    selectedRows,
+    onSelectionChange: tableState.clearSelection,
+    refetch,
+  });
 
   return (
     <>
@@ -137,25 +90,14 @@ const Tag = () => {
                 )}
               </div>
               <div className="flex gap-1">
-                <DynamicForm
+                <AdminListSearchForm
                   schema={TagListQuerySchema}
-                  fields={[
-                    {
-                      name: "name",
-                      type: "text",
-                      label: "搜索标签",
-                      labelHidden: true,
-                      placeholder: "请输入标签名进行搜索",
-                    },
-                  ]}
-                  onSubmit={({ name }) =>
-                    table.getColumn("name")?.setFilterValue(name)
+                  name="name"
+                  label="搜索标签"
+                  placeholder="请输入标签名进行搜索"
+                  onSearch={(value) =>
+                    table.getColumn("name")?.setFilterValue(value)
                   }
-                  inline
-                  submitProps={{
-                    children: "查询",
-                    variant: "outline",
-                  }}
                 />
               </div>
             </div>
@@ -187,9 +129,10 @@ const Tag = () => {
       </div>
 
       <TagFormDialog
-        {...modalProps}
-        onClose={() => setModalProps(closeAdminDialog())}
-        onSuccess={() => refetch()}
+        state={dialogState}
+        onOpenChange={handleDialogOpenChange}
+        onCreate={handleCreate}
+        onUpdate={handleUpdate}
       />
     </>
   );

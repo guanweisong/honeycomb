@@ -39,7 +39,7 @@ const SessionPanel = ({ userId }: { userId?: string }) => {
   const sessionsQuery = useQuery({
     queryKey: ["account-security", "sessions", userId],
     queryFn: async () => {
-      const result = await authClient.$fetch("/list-sessions");
+      const result = await authClient.listSessions();
       if (result.error)
         throw new Error(result.error.message || "登录会话加载失败");
       return parseSessionList(result.data ?? []);
@@ -55,11 +55,8 @@ const SessionPanel = ({ userId }: { userId?: string }) => {
 
   const revokeOtherSessions = () =>
     mutation.run({
-      mutate: () =>
-        authClient.$fetch("/revoke-other-sessions", {
-          method: "POST",
-          body: {},
-        }),
+      // Keep the explicit refresh below as the sole post-commit refresh.
+      mutate: () => authClient.revokeOtherSessions({}, { disableSignal: true }),
       failure: "退出其他设备失败",
       success: "其他设备已退出登录",
       committed: () => setIsRevokeDialogOpen(false),

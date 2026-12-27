@@ -1,6 +1,9 @@
 "use client";
 
-import { LoadingButton } from "@/components/LoadingButton";
+import {
+  EditorRecoveryNotice,
+  RecoveryAction,
+} from "@/app/admin/(dashboard)/components/EditorRecoveryNotices";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -381,30 +384,23 @@ export function PageEditorPage() {
       {header}
       <div inert={isLoadingDetail} aria-busy={isLoadingDetail}>
         {problem && (
-          <div role="status">
-            <p>
-              {problem === "conflict"
+          <EditorRecoveryNotice
+            message={
+              problem === "conflict"
                 ? "服务器版本已改变，本地编辑仍保留。"
-                : "保存结果暂时无法确认，本地编辑仍保留。内容一致也不能证明历史请求已执行。"}
-            </p>
+                : "保存结果暂时无法确认，本地编辑仍保留。内容一致也不能证明历史请求已执行。"
+            }
+          >
             {id && (
-              <LoadingButton
-                variant="link"
-                size="xs"
-                type="button"
-                disabled={loading}
-                onClick={() => loadLatest()}
-              >
+              <RecoveryAction disabled={loading} onClick={loadLatest}>
                 保留本地内容并加载最新版本
-              </LoadingButton>
+              </RecoveryAction>
             )}
-          </div>
+          </EditorRecoveryNotice>
         )}
         {preserved && (
-          <div role="status">
-            已保留加载前的本地内容。
-            <button
-              type="button"
+          <EditorRecoveryNotice message="已保留加载前的本地内容。">
+            <RecoveryAction
               disabled={loading}
               onClick={() => {
                 applyDraft(preserved);
@@ -412,40 +408,36 @@ export function PageEditorPage() {
               }}
             >
               恢复本地内容以核对
-            </button>
-          </div>
+            </RecoveryAction>
+          </EditorRecoveryNotice>
         )}
         {attempt && (
-          <div role="status">
-            <p>
-              存在尚未确认的创建请求。重试只使用原始内容，不包含之后的编辑。查无结果不代表从未创建，已删除的页面可能被重新创建；时间较久或有删除迹象时请先人工核对列表，不要重试。
-            </p>
-            <a href="/admin/page" target="_blank" rel="noreferrer">
+          <EditorRecoveryNotice message="存在尚未确认的创建请求。重试只使用原始内容，不包含之后的编辑。查无结果不代表从未创建，已删除的页面可能被重新创建；时间较久或有删除迹象时请先人工核对列表，不要重试。">
+            <a
+              href="/admin/page"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
               核对页面列表
             </a>
-            <LoadingButton
-              variant="link"
-              size="xs"
-              type="button"
+            <RecoveryAction
               disabled={loading}
               onClick={() => recoverCreation(false)}
             >
               核对上次结果并打开
-            </LoadingButton>
-            <LoadingButton
-              variant="link"
-              size="xs"
-              type="button"
+            </RecoveryAction>
+            <RecoveryAction
               disabled={loading}
               onClick={() => recoverCreation(true)}
             >
               已核对，重试原始创建
-            </LoadingButton>
+            </RecoveryAction>
             <Dialog
               trigger={
-                <button type="button" disabled={loading}>
+                <RecoveryAction disabled={loading}>
                   已核对列表，开始新的创建
-                </button>
+                </RecoveryAction>
               }
               type="warning"
               title="确认开始新的创建？"
@@ -464,7 +456,7 @@ export function PageEditorPage() {
                 return true;
               }}
             />
-          </div>
+          </EditorRecoveryNotice>
         )}
         <LocalDraftPrompt {...draft} />
         <PageEditorForm form={form} />

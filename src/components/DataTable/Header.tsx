@@ -1,35 +1,20 @@
 import { flexRender, type Table as TanStackTable } from "@tanstack/react-table";
-import type { CheckedState } from "radix-ui/checkbox";
 import { ArrowDown, ArrowUp, ArrowUpDown, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { MultiSelect } from "@/components/MultiSelect";
-import type { PinnedColumnOffsets } from "@/components/DataTable/usePinnedColumnOffsets";
 
 interface DataTableHeaderProps<TData> {
   table: TanStackTable<TData>;
   selectableRows: boolean;
   isFetching?: boolean;
-  isAllSelectedOnCurrentPage: boolean;
-  onSelectAll: (checked: CheckedState) => void;
   hasRowActions: boolean;
-  pinnedColumnOffsets: PinnedColumnOffsets;
 }
 
 export function DataTableHeader<TData>(props: DataTableHeaderProps<TData>) {
-  const {
-    table,
-    selectableRows,
-    isFetching,
-    isAllSelectedOnCurrentPage,
-    onSelectAll,
-    hasRowActions,
-    pinnedColumnOffsets,
-  } = props;
-  const selectionStyle = pinnedColumnOffsets.getSelectionStyle("header");
-  const actionStyle = pinnedColumnOffsets.getActionStyle("header");
+  const { table, selectableRows, isFetching, hasRowActions } = props;
 
   return (
     <TableHeader className="[&_tr]:border-b">
@@ -37,23 +22,16 @@ export function DataTableHeader<TData>(props: DataTableHeaderProps<TData>) {
         <TableRow key={headerGroup.id}>
           {selectableRows && (
             <TableHead
-              ref={
-                selectionStyle
-                  ? (element) =>
-                      pinnedColumnOffsets.registerSelectionHeader(element)
-                  : undefined
-              }
-              style={selectionStyle}
-              className={cn(
-                selectionStyle && "bg-background",
-                "[&:has([role=checkbox])]:pr-2",
-              )}
+              data-pinned-side="left"
+              className="sticky left-0 z-[2] bg-background [&:has([role=checkbox])]:pr-2"
             >
               <Checkbox
                 aria-label="选择当前页全部可选行"
                 disabled={isFetching}
-                checked={isAllSelectedOnCurrentPage}
-                onCheckedChange={onSelectAll}
+                checked={table.getIsAllPageRowsSelected()}
+                onCheckedChange={(checked) =>
+                  table.toggleAllPageRowsSelected(checked === true)
+                }
               />
             </TableHead>
           )}
@@ -68,25 +46,10 @@ export function DataTableHeader<TData>(props: DataTableHeaderProps<TData>) {
                 )
               : [];
             const isFiltered = filterValue.length;
-            const stickyStyle = pinnedColumnOffsets.getColumnStyle(
-              column.id,
-              "header",
-            );
             return (
               <TableHead
                 key={header.id}
-                ref={
-                  stickyStyle
-                    ? (element) =>
-                        pinnedColumnOffsets.registerColumnHeader(
-                          column.id,
-                          element,
-                        )
-                    : undefined
-                }
                 colSpan={header.colSpan}
-                style={stickyStyle}
-                className={cn(stickyStyle && "bg-background")}
                 aria-sort={
                   column.getCanSort()
                     ? isSorted === "asc"
@@ -142,9 +105,10 @@ export function DataTableHeader<TData>(props: DataTableHeaderProps<TData>) {
                         </Button>
                       }
                       options={filterOptions}
+                      disabled={isFetching}
                       value={filterValue}
                       onChange={(value) => {
-                        if (!isFetching) column.setFilterValue(value || []);
+                        if (!isFetching) column.setFilterValue(value);
                       }}
                     />
                   )}
@@ -154,14 +118,8 @@ export function DataTableHeader<TData>(props: DataTableHeaderProps<TData>) {
           })}
           {hasRowActions && (
             <TableHead
-              ref={
-                hasRowActions
-                  ? (element) =>
-                      pinnedColumnOffsets.registerActionHeader(element)
-                  : undefined
-              }
-              style={actionStyle}
-              className={cn(actionStyle && "bg-background")}
+              data-pinned-side="right"
+              className="sticky right-0 z-[2] bg-background"
             >
               操作
             </TableHead>

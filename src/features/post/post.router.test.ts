@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { createPostFixture } from "@tests/helpers/post-fixtures";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { postRouter } from "@/features/post/router";
@@ -77,7 +79,7 @@ describe("Post Router", () => {
           createdAt: new Date().toISOString(),
         }),
       ];
-      const mockCount = [{ count: "2" }];
+      const mockCount = [{ count: 2 }];
 
       mockDb.query.post.findMany.mockResolvedValueOnce(
         mockPosts.map((post) => ({
@@ -120,25 +122,26 @@ describe("Post Router", () => {
       });
     });
 
-    it("should handle empty post list", async () => {
-      const mockCount = [{ count: "0" }];
+    it.each([{ rows: [{ count: 0 }] }, { rows: [] }])(
+      "should handle empty post list ($rows)",
+      async ({ rows: mockCount }) => {
+        mockDb.query.post.findMany.mockResolvedValueOnce([]);
+        mockDb.where.mockResolvedValueOnce(mockCount);
 
-      mockDb.query.post.findMany.mockResolvedValueOnce([]);
-      mockDb.where.mockResolvedValueOnce(mockCount);
+        const caller = postRouter.createCaller(createMockContext(null, mockDb));
 
-      const caller = postRouter.createCaller(createMockContext(null, mockDb));
+        const result = await caller.index({ page: 1, limit: 10 });
 
-      const result = await caller.index({ page: 1, limit: 10 });
-
-      expect(result).toEqual({
-        list: [],
-        total: 0,
-      });
-    });
+        expect(result).toEqual({
+          list: [],
+          total: 0,
+        });
+      },
+    );
 
     it("should return empty list when tagId has no posts", async () => {
       mockDb.query.post.findMany.mockResolvedValueOnce([]);
-      mockDb.where.mockResolvedValueOnce([{ count: "0" }]);
+      mockDb.where.mockResolvedValueOnce([{ count: 0 }]);
 
       const caller = postRouter.createCaller(createMockContext(null, mockDb));
 
@@ -153,7 +156,7 @@ describe("Post Router", () => {
 
     it("should return empty list when authorId has no posts", async () => {
       mockDb.query.post.findMany.mockResolvedValueOnce([]);
-      mockDb.where.mockResolvedValueOnce([{ count: "0" }]);
+      mockDb.where.mockResolvedValueOnce([{ count: 0 }]);
 
       const caller = postRouter.createCaller(createMockContext(null, mockDb));
 

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { destroyMedia } from "@/features/media/server/media-delete";
 import { prepareMediaUpload } from "@/features/media/server/media-upload";
 import { describe, expect, it, vi } from "vitest";

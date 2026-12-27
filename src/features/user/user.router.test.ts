@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import type { UserRecord } from "@/features/user/types/user.record";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { SQL } from "drizzle-orm";

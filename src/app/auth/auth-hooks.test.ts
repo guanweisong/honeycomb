@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import type { Session, User } from "better-auth";
 import { assert, describe, expect, it, vi } from "vitest";
 

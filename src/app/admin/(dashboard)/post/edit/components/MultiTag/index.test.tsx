@@ -1,3 +1,4 @@
+import { requireDefined } from "@tests/helpers/require-defined";
 import React, { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
@@ -16,6 +17,7 @@ const queryInputs: Array<{ name?: string }> = [];
 const createInputs: unknown[] = [];
 const loggedErrors: unknown[] = [];
 const retrySearch = vi.fn();
+const invalidateTags = vi.fn(async () => undefined);
 
 let queryState: {
   data?: { list: Array<{ id: string; name: { en: string; zh: string } }> };
@@ -38,6 +40,7 @@ vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
 
 vi.mock("@/lib/trpc/client/trpc", () => ({
   trpc: {
+    useUtils: () => ({ tag: { index: { invalidate: invalidateTags } } }),
     tag: {
       create: { useMutation: () => createState },
       index: {
@@ -117,7 +120,9 @@ vi.mock("@/components/ui/command", () => ({
     React.createElement("div", null, children),
 }));
 
-import MultiTag, { type MultiTagProps } from "@/app/admin/(dashboard)/post/edit/components/MultiTag/index";
+import MultiTag, {
+  type MultiTagProps,
+} from "@/app/admin/(dashboard)/post/edit/components/MultiTag/index";
 
 describe("MultiTag", () => {
   let container: HTMLDivElement;
@@ -137,6 +142,7 @@ describe("MultiTag", () => {
     createInputs.length = 0;
     loggedErrors.length = 0;
     retrySearch.mockReset();
+    invalidateTags.mockClear();
     queryState = { isFetching: false };
     createState = {
       isPending: false,
@@ -290,7 +296,8 @@ describe("MultiTag", () => {
       const onChange = vi.fn();
       await renderMultiTag({ postId: "a", onChange });
       await setSearch("New");
-      await act(async () => findButton("新建")?.click());
+      await act(async () => requireDefined(findButton("新建")).click());
+      expect(resolve).toBeDefined();
       if (mode === "unmount") await act(async () => root.render(<div />));
       else if (mode === "account" || mode === "account-return") {
         accountId = "account-b";
@@ -306,9 +313,15 @@ describe("MultiTag", () => {
         if (mode === "return") await renderMultiTag({ postId: "a", onChange });
       }
       await act(async () =>
-        resolve?.({ id: "created", name: { en: "New", zh: "New" } }),
+        requireDefined(resolve)({
+          id: "created",
+          name: { en: "New", zh: "New" },
+        }),
       );
       expect(onChange).not.toHaveBeenCalled();
+      expect(invalidateTags).toHaveBeenCalledExactlyOnceWith(undefined, {
+        refetchType: "none",
+      });
     },
   );
 
@@ -479,6 +492,9 @@ describe("MultiTag", () => {
     });
 
     expect(createInputs).toEqual([{ name: { en: "React", zh: "React" } }]);
+    expect(invalidateTags).toHaveBeenCalledExactlyOnceWith(undefined, {
+      refetchType: "none",
+    });
     expect(changes).toEqual([
       [{ id: "created-tag", name: { en: "React", zh: "React" } }],
     ]);
@@ -505,9 +521,10 @@ describe("MultiTag", () => {
     });
 
     expect(changes).toEqual([]);
+    expect(invalidateTags).not.toHaveBeenCalled();
     expect(container.querySelector("input")?.value).toBe("Broken");
     expect(toastMocks.error).toHaveBeenCalledExactlyOnceWith(
-      "标签创建失败，请重试",
+      "操作结果暂时无法确认，请先核对列表，不要直接重复提交",
     );
     expect(loggedErrors).toEqual([
       ["client.error", { operation: "tag.create", outcome: "error" }],

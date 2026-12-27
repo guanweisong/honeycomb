@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { FieldControl } from "@/components/DynamicForm/FieldControl";

@@ -1,15 +1,24 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { Client, InArgs, InStatement } from "@libsql/client/node";
 import {
-  createClient,
-  type InArgs,
-  type InStatement,
-} from "@libsql/client/node";
+  createTestDatabaseSnapshot,
+  withTestDatabase,
+  applyTestSqlMigrations,
+} from "@tests/helpers/local-test-database";
 import { drizzle } from "drizzle-orm/libsql";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  aroundEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { linkRouter } from "@/features/link/router";
+import { userRouter } from "@/features/user/router";
+import { EnableStatus } from "@/lib/validation/enable-status";
 import { commentRouter } from "@/features/comment/router";
 import { pageRouter } from "@/features/page/router";
 import { postRouter } from "@/features/post/router";
@@ -37,8 +46,8 @@ const privateCommentFields = [
 ];
 
 describe("admin read boundaries with real role permissions and SQLite", () => {
-  let directory: string;
-  let client: ReturnType<typeof createClient>;
+  let client: Client;
+  let snapshot: Uint8Array;
   let db: ReturnType<typeof drizzle<typeof schema>>;
 
   function context(level: UserLevel | null): Context {
@@ -98,88 +107,90 @@ describe("admin read boundaries with real role permissions and SQLite", () => {
     });
   }
 
-  beforeEach(async () => {
-    configureObservability(createMemoryObservability());
-    directory = mkdtempSync(join(tmpdir(), "honeycomb-guest-read-"));
-    client = createClient({ url: `file:${join(directory, "test.db")}` });
-    db = drizzle(client, { schema });
-    for (const file of readdirSync("drizzle")
-      .filter((file) => file.endsWith(".sql"))
-      .sort()) {
-      await client.executeMultiple(readFileSync(`drizzle/${file}`, "utf8"));
-    }
-    await db.insert(schema.user).values({
-      id: id("author"),
-      name: "Author",
-      email: "author@example.test",
-    });
-    await db
-      .insert(schema.category)
-      .values({ id: id("category"), path: "category" });
-    await db.insert(schema.categoryTranslation).values(
-      [MultiLangEnum.En, MultiLangEnum.Zh].map((locale) => ({
-        categoryId: id("category"),
-        locale,
-        title: "Category",
-        description: "Category",
-      })),
-    );
-    for (const status of statuses) {
-      const postId = id(`post-${status}`);
-      const pageId = id(`page-${status}`);
-      await db.insert(schema.post).values({
-        id: postId,
-        authorId: id("author"),
-        categoryId: id("category"),
-        status,
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
+      await applyTestSqlMigrations(client);
+      const db = drizzle(client, { schema });
+      await db.insert(schema.user).values({
+        id: id("author"),
+        name: "Author",
+        email: "author@example.test",
       });
       await db
-        .insert(schema.page)
-        .values({ id: pageId, authorId: id("author"), status });
-      for (const locale of [MultiLangEnum.En, MultiLangEnum.Zh]) {
-        await db.insert(schema.postTranslation).values({
-          postId,
+        .insert(schema.category)
+        .values({ id: id("category"), path: "category" });
+      await db.insert(schema.categoryTranslation).values(
+        [MultiLangEnum.En, MultiLangEnum.Zh].map((locale) => ({
+          categoryId: id("category"),
           locale,
-          title: `post-${status}`,
-          content: `post-content-${status}`,
+          title: "Category",
+          description: "Category",
+        })),
+      );
+      for (const status of statuses) {
+        const postId = id(`post-${status}`);
+        const pageId = id(`page-${status}`);
+        await db.insert(schema.post).values({
+          id: postId,
+          authorId: id("author"),
+          categoryId: id("category"),
+          status,
         });
-        await db.insert(schema.pageTranslation).values({
-          pageId,
-          locale,
-          title: `page-${status}`,
-          content: `page-content-${status}`,
-        });
+        await db
+          .insert(schema.page)
+          .values({ id: pageId, authorId: id("author"), status });
+        for (const locale of [MultiLangEnum.En, MultiLangEnum.Zh]) {
+          await db.insert(schema.postTranslation).values({
+            postId,
+            locale,
+            title: `post-${status}`,
+            content: `post-content-${status}`,
+          });
+          await db.insert(schema.pageTranslation).values({
+            pageId,
+            locale,
+            title: `page-${status}`,
+            content: `page-content-${status}`,
+          });
+        }
+        for (const [kind, target] of [
+          ["post", { postId }],
+          ["page", { pageId }],
+          ["custom", { customId: postId }],
+        ] as const) {
+          await db.insert(schema.comment).values({
+            id: id(`${kind}-${status}`),
+            author: "Visitor",
+            content: `${kind}-comment-${status}`,
+            email: "private@example.test",
+            ip: "203.0.113.42",
+            userAgent: "Private Browser",
+            site: "https://example.test",
+            ...target,
+          });
+        }
       }
-      for (const [kind, target] of [
-        ["post", { postId }],
-        ["page", { pageId }],
-        ["custom", { customId: postId }],
-      ] as const) {
-        await db.insert(schema.comment).values({
-          id: id(`${kind}-${status}`),
-          author: "Visitor",
-          content: `${kind}-comment-${status}`,
-          email: "private@example.test",
-          ip: "203.0.113.42",
-          userAgent: "Private Browser",
-          site: "https://example.test",
-          ...target,
-        });
-      }
-    }
-    await db.insert(schema.comment).values({
-      id: id("orphan-custom"),
-      customId: id("missing-post"),
-      author: "Visitor",
-      content: "orphan comment",
-      email: "orphan@example.test",
+      await db.insert(schema.comment).values({
+        id: id("orphan-custom"),
+        customId: id("missing-post"),
+        author: "Visitor",
+        content: "orphan comment",
+        email: "orphan@example.test",
+      });
     });
   });
 
+  aroundEach((runTest) =>
+    withTestDatabase(async (localClient) => {
+      configureObservability(createMemoryObservability());
+      client = localClient;
+      db = drizzle(client, { schema });
+      await runTest();
+    }, snapshot),
+  );
+
   afterEach(() => {
     vi.restoreAllMocks();
-    client.close();
-    rmSync(directory, { recursive: true, force: true });
     configureObservability();
   });
 
@@ -194,6 +205,68 @@ describe("admin read boundaries with real role permissions and SQLite", () => {
     expect(posts.total).toBe(1);
     expect(pages.list.map((page) => page.id)).toEqual([id("page-PUBLISHED")]);
     expect(pages.total).toBe(1);
+  });
+
+  it("counts only visible links, independently of the requested page size", async () => {
+    await db.insert(schema.link).values([
+      {
+        id: id("visible-1"),
+        name: "Visible one",
+        url: "https://one.example.test",
+        logo: "https://one.example.test/logo.png",
+        status: EnableStatus.ENABLE,
+      },
+      {
+        id: id("visible-2"),
+        name: "Visible two",
+        url: "https://two.example.test",
+        logo: "https://two.example.test/logo.png",
+        status: EnableStatus.ENABLE,
+      },
+      {
+        id: id("hidden"),
+        name: "Hidden",
+        url: "https://hidden.example.test",
+        logo: "https://hidden.example.test/logo.png",
+        status: EnableStatus.DISABLE,
+      },
+    ]);
+    const links = linkRouter.createCaller(context(null));
+    const publicPage = await links.index({ limit: 1 });
+    expect(publicPage.list).toHaveLength(1);
+    expect(publicPage.list[0]?.status).toBe(EnableStatus.ENABLE);
+    expect(publicPage.total).toBe(2);
+    expect(await links.index({ name: "Hidden" })).toEqual({
+      list: [],
+      total: 0,
+    });
+    const adminLinks = linkRouter.createCaller(context(UserLevel.ADMIN));
+    expect((await adminLinks.adminIndex({ limit: 1 })).total).toBe(3);
+  });
+
+  it("counts matching admin users across pages with the existing safe projection", async () => {
+    await db.insert(schema.user).values({
+      id: id("reader"),
+      name: "Reader",
+      email: "reader@example.test",
+    });
+    const users = userRouter.createCaller(context(UserLevel.ADMIN));
+    const result = await users.index({ limit: 1 });
+    expect(result.list).toHaveLength(1);
+    expect(result.total).toBe(2);
+    expect(await users.index({ name: "missing" })).toEqual({
+      list: [],
+      total: 0,
+    });
+    expect(Object.keys(result.list[0] ?? {}).sort()).toEqual([
+      "createdAt",
+      "email",
+      "id",
+      "level",
+      "name",
+      "status",
+      "updatedAt",
+    ]);
   });
 
   it.each([PostStatus.DRAFT, PostStatus.TO_AUDIT])(

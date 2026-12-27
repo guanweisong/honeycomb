@@ -124,17 +124,29 @@ const dialogs: Array<{
     inputName: "name.zh",
     renderEdit: (id, title, open = true) => (
       <TagFormDialog
-        type={ModalType.EDIT}
-        open={open}
-        record={{
-          id,
-          name: { zh: title, en: "English" },
-          createdAt: null,
-          updatedAt: null,
+        state={{
+          type: ModalType.EDIT,
+          open,
+          record: {
+            id,
+            name: { zh: title, en: "English" },
+            createdAt: null,
+            updatedAt: null,
+          },
         }}
+        onOpenChange={vi.fn()}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
       />
     ),
-    renderCreate: () => <TagFormDialog type={ModalType.ADD} open />,
+    renderCreate: () => (
+      <TagFormDialog
+        state={{ type: ModalType.ADD, open: true }}
+        onOpenChange={vi.fn()}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+      />
+    ),
   },
   {
     name: "category",

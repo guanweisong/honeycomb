@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/DataTable";
 import { useAdminTableState } from "@/app/admin/(dashboard)/lib/use-admin-table-state";
 import { DeleteConfirmation } from "@/components/Dialog/DeleteConfirmation";
-import { DynamicForm } from "@/components/DynamicForm";
+import { AdminListSearchForm } from "@/app/admin/(dashboard)/components/AdminListSearchForm";
 import { UserFormDialog } from "@/app/admin/(dashboard)/user/components/UserFormDialog";
 import { useUserActions } from "@/app/admin/(dashboard)/user/user-actions";
 import { userTableColumns } from "@/app/admin/(dashboard)/user/components/columns/user-columns";
@@ -86,22 +86,14 @@ export function UserPageShell() {
               </div>
             )}
             <div className="flex gap-1">
-              <DynamicForm
+              <AdminListSearchForm
                 schema={UserListQuerySchema}
-                fields={[
-                  {
-                    name: "name",
-                    type: "text",
-                    label: "搜索用户",
-                    labelHidden: true,
-                    placeholder: "请输入用户名进行搜索",
-                  },
-                ]}
-                onSubmit={({ name }) =>
-                  table.getColumn("name")?.setFilterValue(name)
+                name="name"
+                label="搜索用户"
+                placeholder="请输入用户名进行搜索"
+                onSearch={(value) =>
+                  table.getColumn("name")?.setFilterValue(value)
                 }
-                inline={true}
-                submitProps={{ children: "查询", variant: "outline" }}
               />
             </div>
           </div>
