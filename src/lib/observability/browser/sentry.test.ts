@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { sanitizeBrowserError } from "@/lib/observability/browser/sentry";
 
@@ -87,6 +88,62 @@ describe("browser error privacy", () => {
       sanitizeBrowserError(event, { originalException: new Error("ordinary") }),
     ).not.toBeNull();
   });
+  it("ignores cross-realm redirects without suppressing ordinary errors or plain objects", () => {
+    const event = {
+      type: undefined,
+      exception: { values: [{ type: "Error" }] },
+    };
+    const redirect: unknown = runInNewContext(
+      'Object.assign(new Error("navigation"), { digest: "NEXT_REDIRECT;replace;/zh;307;" })',
+    );
+    const ordinary: unknown = runInNewContext('new Error("ordinary")');
+    const wrongDigest: unknown = runInNewContext(
+      'Object.assign(new Error("ordinary"), { digest: "NEXT_REDIRECT_OTHER" })',
+    );
+
+    expect(redirect).not.toBeInstanceOf(Error);
+    expect(Object.prototype.toString.call(redirect)).toBe("[object Error]");
+    expect(ordinary).not.toBeInstanceOf(Error);
+    expect(Object.prototype.toString.call(ordinary)).toBe("[object Error]");
+    expect(
+      sanitizeBrowserError(event, { originalException: redirect }),
+    ).toBeNull();
+    expect(
+      sanitizeBrowserError(event, {
+        originalException: new Error("wrapped", { cause: redirect }),
+      }),
+    ).toBeNull();
+    for (const originalException of [
+      ordinary,
+      wrongDigest,
+      { digest: "NEXT_REDIRECT;replace;/zh;307;" },
+    ]) {
+      expect(sanitizeBrowserError(event, { originalException })).not.toBeNull();
+    }
+  });
+
+  it("searches only through five nested error causes for a redirect", () => {
+    const event = {
+      type: undefined,
+      exception: { values: [{ type: "Error" }] },
+    };
+    let cause: Error = Object.assign(new Error("navigation"), {
+      digest: "NEXT_REDIRECT;replace;/zh;307;",
+    });
+    for (let depth = 0; depth < 5; depth++) {
+      cause = new Error("wrapped", { cause });
+    }
+
+    expect(
+      sanitizeBrowserError(event, { originalException: cause }),
+    ).toBeNull();
+    expect(
+      sanitizeBrowserError(event, {
+        originalException: new Error("too deep", { cause }),
+      }),
+    ).not.toBeNull();
+  });
+
   it("drops non-exception messages and redacts custom error names", () => {
     expect(
       sanitizeBrowserError({ type: undefined, message: "private" }),

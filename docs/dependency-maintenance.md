@@ -5,7 +5,7 @@
 - 管理员评论通知由模板直接生成转义后的 HTML，通过现有 Resend HTML transport 发送。保留转义、正文/链接、内联样式、请求中止与失败传播；不再安装 React Email、其可选渲染 peer 或 Prettier。
 - 编辑器只注册一次 StarterKit 自带 Link，将原配置放在 `StarterKit.configure({ link: ... })`。Color 使用 text-style 导出，任务列表使用 extension-list；不改变持久化 HTML 和编辑命令。
 - 生产直接导入的 `@tiptap/core` 显式声明。测试实际调用的 `@better-fetch/fetch`、`nanostores`、`esbuild` 放在 devDependencies，不依赖偶然提升的传递依赖。
-- 路由公共样式直接使用原生 CSS 与 Tailwind CSS 的嵌套处理，不再安装 Sass；排序树的 DnD 运行时由 react-sortable-tree 自身依赖提供，不重复声明。已无消费者的 engine.io、socket.io-adapter override 已移除。`src/` 下的 CSS 单独变更时复用现有全量单元与开发 E2E 检查，确保真实编译样式回归测试不会因文件选择而遗漏。
+- 路由公共样式直接使用原生 CSS 与 Tailwind CSS 的嵌套处理，不再安装 Sass；排序树的 DnD 运行时由 react-sortable-tree 自身依赖提供，不重复声明。已无消费者的 engine.io、socket.io-adapter override 已移除。`src/` 下的 CSS 或 PostCSS 配置单独变更时复用现有全量单元与生产 E2E 检查，确保真实编译样式回归测试不会因文件选择而遗漏。
 - 统一使用 `tw-animate-css`；Sheet 保留固定 2.5rem 滑动距离，动画时长兼容旧级联值，不复制 enter/exit keyframes。减少动态效果与过渡时长由编译契约和浏览器回归验证。
 - Cravatar 邮箱标识由服务端 `node:crypto` 生成 MD5；保留 trim/lowercase、UTF-8 和 hex 输出，不把该标识哈希描述为密码安全机制。
 - Better Auth 使用独立 Drizzle adapter 和外部迁移，因此采用 `better-auth/minimal`，不引入内置数据库连接或迁移。包体积探针不等于线上性能收益；认证、passkey、权限及实际构建仍须验证。

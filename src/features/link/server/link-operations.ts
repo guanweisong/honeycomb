@@ -133,6 +133,6 @@ export async function listLinks(
   ]);
   return {
     list: list.map(toLinkRecord),
-    total: Number(countRows[0]?.count) || 0,
+    total: countRows[0]?.count ?? 0,
   };
 }

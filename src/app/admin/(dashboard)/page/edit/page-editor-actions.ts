@@ -68,9 +68,9 @@ export function usePageEditorActions(
         // A failed refresh does not undo a confirmed write.
       }
       if (!active()) return;
+      const publicSyncWarning = notifyPublicSyncWarning(result, toast.warning);
       if (!refreshed) toast.warning("已保存，列表待刷新，请勿重复提交");
-      else if (!notifyPublicSyncWarning(result, toast.warning))
-        toast.success("更新成功");
+      else if (!publicSyncWarning) toast.success("更新成功");
     } else if (result.state === "created") {
       if (!notifyPublicSyncWarning(result, toast.warning))
         toast.success("添加成功");

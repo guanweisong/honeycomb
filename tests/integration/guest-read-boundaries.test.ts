@@ -16,6 +16,9 @@ import {
   it,
   vi,
 } from "vitest";
+import { linkRouter } from "@/features/link/router";
+import { userRouter } from "@/features/user/router";
+import { EnableStatus } from "@/lib/validation/enable-status";
 import { commentRouter } from "@/features/comment/router";
 import { pageRouter } from "@/features/page/router";
 import { postRouter } from "@/features/post/router";
@@ -202,6 +205,68 @@ describe("admin read boundaries with real role permissions and SQLite", () => {
     expect(posts.total).toBe(1);
     expect(pages.list.map((page) => page.id)).toEqual([id("page-PUBLISHED")]);
     expect(pages.total).toBe(1);
+  });
+
+  it("counts only visible links, independently of the requested page size", async () => {
+    await db.insert(schema.link).values([
+      {
+        id: id("visible-1"),
+        name: "Visible one",
+        url: "https://one.example.test",
+        logo: "https://one.example.test/logo.png",
+        status: EnableStatus.ENABLE,
+      },
+      {
+        id: id("visible-2"),
+        name: "Visible two",
+        url: "https://two.example.test",
+        logo: "https://two.example.test/logo.png",
+        status: EnableStatus.ENABLE,
+      },
+      {
+        id: id("hidden"),
+        name: "Hidden",
+        url: "https://hidden.example.test",
+        logo: "https://hidden.example.test/logo.png",
+        status: EnableStatus.DISABLE,
+      },
+    ]);
+    const links = linkRouter.createCaller(context(null));
+    const publicPage = await links.index({ limit: 1 });
+    expect(publicPage.list).toHaveLength(1);
+    expect(publicPage.list[0]?.status).toBe(EnableStatus.ENABLE);
+    expect(publicPage.total).toBe(2);
+    expect(await links.index({ name: "Hidden" })).toEqual({
+      list: [],
+      total: 0,
+    });
+    const adminLinks = linkRouter.createCaller(context(UserLevel.ADMIN));
+    expect((await adminLinks.adminIndex({ limit: 1 })).total).toBe(3);
+  });
+
+  it("counts matching admin users across pages with the existing safe projection", async () => {
+    await db.insert(schema.user).values({
+      id: id("reader"),
+      name: "Reader",
+      email: "reader@example.test",
+    });
+    const users = userRouter.createCaller(context(UserLevel.ADMIN));
+    const result = await users.index({ limit: 1 });
+    expect(result.list).toHaveLength(1);
+    expect(result.total).toBe(2);
+    expect(await users.index({ name: "missing" })).toEqual({
+      list: [],
+      total: 0,
+    });
+    expect(Object.keys(result.list[0] ?? {}).sort()).toEqual([
+      "createdAt",
+      "email",
+      "id",
+      "level",
+      "name",
+      "status",
+      "updatedAt",
+    ]);
   });
 
   it.each([PostStatus.DRAFT, PostStatus.TO_AUDIT])(

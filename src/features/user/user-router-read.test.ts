@@ -96,7 +96,7 @@ describe("User Router", () => {
           updatedAt: null,
         },
       ];
-      const mockCount = [{ count: "2" }];
+      const mockCount = [{ count: 2 }];
 
       // 设置用户列表查询的模拟调用链。
       mockDb.select.mockReturnValueOnce(mockDb);
@@ -137,31 +137,33 @@ describe("User Router", () => {
       });
     });
 
-    it("should handle empty user list", async () => {
-      const mockUsers: unknown[] = [];
-      const mockCount = [{ count: "0" }];
+    it.each([{ rows: [{ count: 0 }] }, { rows: [] }])(
+      "should handle empty user list ($rows)",
+      async ({ rows: mockCount }) => {
+        const mockUsers: unknown[] = [];
 
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockReturnValueOnce(mockDb);
-      mockDb.orderBy.mockReturnValueOnce(mockDb);
-      mockDb.limit.mockReturnValueOnce(mockDb);
-      mockDb.offset.mockResolvedValueOnce(mockUsers);
+        mockDb.select.mockReturnValueOnce(mockDb);
+        mockDb.from.mockReturnValueOnce(mockDb);
+        mockDb.where.mockReturnValueOnce(mockDb);
+        mockDb.orderBy.mockReturnValueOnce(mockDb);
+        mockDb.limit.mockReturnValueOnce(mockDb);
+        mockDb.offset.mockResolvedValueOnce(mockUsers);
 
-      mockDb.select.mockReturnValueOnce(mockDb);
-      mockDb.from.mockReturnValueOnce(mockDb);
-      mockDb.where.mockResolvedValueOnce(mockCount);
+        mockDb.select.mockReturnValueOnce(mockDb);
+        mockDb.from.mockReturnValueOnce(mockDb);
+        mockDb.where.mockResolvedValueOnce(mockCount);
 
-      const caller = userRouter.createCaller(
-        createMockContext(createAdminUser(TEST_IDS.ID_1), mockDb),
-      );
+        const caller = userRouter.createCaller(
+          createMockContext(createAdminUser(TEST_IDS.ID_1), mockDb),
+        );
 
-      const result = await caller.index({ page: 1, limit: 10 });
+        const result = await caller.index({ page: 1, limit: 10 });
 
-      expect(result).toEqual({
-        list: [],
-        total: 0,
-      });
-    });
+        expect(result).toEqual({
+          list: [],
+          total: 0,
+        });
+      },
+    );
   });
 });

@@ -24,9 +24,7 @@ export async function getStatistics(db: Database) {
         .from(table)
         .groupBy(column),
     );
-    const counts = new Map(
-      rows.map((row) => [row.item, Number(row.count) || 0]),
-    );
+    const counts = new Map(rows.map((row) => [row.item, row.count]));
     return values.map((item) => ({ item, count: counts.get(item) ?? 0 }));
   };
   const postCounts = db
@@ -73,7 +71,7 @@ export async function getStatistics(db: Database) {
     commentStatus,
     userPost: userList.map((user) => ({
       item: user.name ?? user.id,
-      count: Number(user.count) || 0,
+      count: user.count,
     })),
   };
 }

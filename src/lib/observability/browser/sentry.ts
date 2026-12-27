@@ -76,9 +76,17 @@ function safeAssetPath(filename: string | undefined): string {
   }
 }
 
+// An Error from another realm (e.g. an iframe) has a different prototype.
+function isError(error: unknown): error is Error {
+  return (
+    error instanceof Error ||
+    Object.prototype.toString.call(error) === "[object Error]"
+  );
+}
+
 function isNextRedirect(error: unknown, depth = 0): boolean {
   return (
-    error instanceof Error &&
+    isError(error) &&
     (("digest" in error &&
       typeof error.digest === "string" &&
       error.digest.startsWith("NEXT_REDIRECT;")) ||

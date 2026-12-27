@@ -144,7 +144,7 @@ async function countPages(db: Database, where: SQL | undefined) {
       .from(schema.page)
       .where(where),
   );
-  return Number(rows[0]?.count) || 0;
+  return rows[0]?.count ?? 0;
 }
 
 export async function listPages(

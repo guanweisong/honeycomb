@@ -115,23 +115,49 @@ describe("SettingClient", () => {
     await act(async () => submit(container));
     expect(mocks.update).not.toHaveBeenCalled();
   });
-  it.each(["completed", "degraded"])(
-    "keeps committed %s writes separate from refresh failure",
-    async (publicSync) => {
+  it.each([
+    { publicSync: "completed", refresh: "success" },
+    { publicSync: "degraded", refresh: "success" },
+    { publicSync: "completed", refresh: "missing" },
+    { publicSync: "degraded", refresh: "missing" },
+    { publicSync: "completed", refresh: "rejection" },
+    { publicSync: "degraded", refresh: "rejection" },
+  ])(
+    "keeps committed $publicSync writes separate from refresh: $refresh",
+    async ({ publicSync, refresh }) => {
       mocks.update.mockResolvedValue({ ...initial, version: 1, publicSync });
-      mocks.refetch.mockRejectedValue(new Error("refresh"));
+      if (refresh === "rejection")
+        mocks.refetch.mockRejectedValue(new Error("refresh"));
+      else
+        mocks.refetch.mockResolvedValue(
+          refresh === "success" ? { ...initial, version: 1 } : undefined,
+        );
       await act(async () => mocks.setTitle("本地"));
       await act(async () => submit(container));
-      expect(mocks.update).toHaveBeenCalledWith(
+      expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           expectedVersion: 0,
           siteName: { zh: "本地", en: "Honeycomb" },
         }),
       );
       expect(mocks.error).not.toHaveBeenCalled();
-      expect(mocks.warning).toHaveBeenCalledWith(
-        "已保存，设置待刷新，请勿重复提交",
-      );
+      const warnings = [
+        ...(refresh !== "success" ? ["已保存，设置待刷新，请勿重复提交"] : []),
+        ...(publicSync === "degraded"
+          ? ["已保存，公开内容同步未完成，请稍后检查公开页面"]
+          : []),
+      ];
+      expect(mocks.warning).toHaveBeenCalledTimes(warnings.length);
+      for (const warning of warnings)
+        expect(mocks.warning).toHaveBeenCalledWith(warning);
+      if (warnings.length) expect(mocks.success).not.toHaveBeenCalled();
+      else expect(mocks.success).toHaveBeenCalledExactlyOnceWith("更新成功");
+      expect(mocks.refetch).toHaveBeenCalledOnce();
+      expect(
+        requireDefined(
+          container.querySelector<HTMLButtonElement>('button[type="submit"]'),
+        ).disabled,
+      ).toBe(true);
     },
   );
   it.each([

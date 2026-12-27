@@ -22,9 +22,9 @@ describe("dashboard statistics", () => {
         return {
           from: () => ({
             leftJoin: async () => [
-              { id: "named", name: "Named user", count: "9" },
-              { id: "unnamed", name: null, count: "2" },
-              { id: "empty-name", name: "", count: "invalid" },
+              { id: "named", name: "Named user", count: 9 },
+              { id: "unnamed", name: null, count: 2 },
+              { id: "empty-name", name: "", count: 0 },
               { id: "no-posts", name: "No posts", count: 0 },
             ],
           }),
@@ -35,17 +35,16 @@ describe("dashboard statistics", () => {
           selection.item === schema.post.type
             ? [
                 { item: "MOVIE", count: 3 },
-                { item: "ARTICLE", count: "2" },
-                { item: "QUOTE", count: "invalid" },
+                { item: "ARTICLE", count: 2 },
               ]
             : selection.item === schema.user.level
               ? [
-                  { item: "EDITOR", count: "4" },
+                  { item: "EDITOR", count: 4 },
                   { item: "ADMIN", count: 1 },
                 ]
               : [
                   { item: "BAN", count: 5 },
-                  { item: "RUBBISH", count: "6" },
+                  { item: "RUBBISH", count: 6 },
                   { item: "PUBLISH", count: 7 },
                   { item: "TO_AUDIT", count: 8 },
                 ];

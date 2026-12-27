@@ -105,7 +105,7 @@ async function countPostIds(db: Database, where: SQL | undefined) {
       .from(schema.post)
       .where(where),
   );
-  return Number(rows[0]?.count) || 0;
+  return rows[0]?.count ?? 0;
 }
 
 function numberedPostSelection(

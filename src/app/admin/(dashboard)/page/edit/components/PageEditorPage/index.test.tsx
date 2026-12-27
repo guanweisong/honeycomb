@@ -531,20 +531,30 @@ describe("PageEditorPage", () => {
     expect(requireDefined(mocks.form).formState.isDirty).toBe(false);
   });
 
-  it.each(["cached error", "rejection"])(
-    "marks saved values pristine even when refetch ends in %s",
-    async (failure) => {
+  it.each([
+    { publicSync: "completed", refresh: "success" },
+    { publicSync: "degraded", refresh: "success" },
+    { publicSync: "completed", refresh: "cached error" },
+    { publicSync: "degraded", refresh: "cached error" },
+    { publicSync: "completed", refresh: "rejection" },
+    { publicSync: "degraded", refresh: "rejection" },
+  ])(
+    "marks committed $publicSync values pristine (refresh: $refresh)",
+    async ({ publicSync, refresh }) => {
       mocks.detail = originalDetail;
+      mocks.update.mockResolvedValue({ id: pageId, version: 1, publicSync });
       await render();
       await editTitle("保存标题");
-      if (failure === "rejection") {
+      if (refresh === "rejection") {
         mocks.refetch.mockRejectedValue(new Error("refetch unavailable"));
-      } else {
+      } else if (refresh === "cached error") {
         mocks.refetch.mockResolvedValue({
           data: originalDetail,
           isSuccess: false,
           isError: true,
         });
+      } else {
+        mocks.refetch.mockResolvedValue({ isSuccess: true });
       }
       await save();
       await render();
@@ -556,9 +566,19 @@ describe("PageEditorPage", () => {
       });
       expect(form.getValues("status")).toBe(PageStatus.PUBLISHED);
       expect(form.formState.isDirty).toBe(false);
-      expect(mocks.warning).toHaveBeenCalledWith(
-        "已保存，列表待刷新，请勿重复提交",
-      );
+      const warnings = [
+        ...(refresh !== "success" ? ["已保存，列表待刷新，请勿重复提交"] : []),
+        ...(publicSync === "degraded"
+          ? ["已保存，公开内容同步未完成，请稍后检查公开页面"]
+          : []),
+      ];
+      expect(mocks.warning).toHaveBeenCalledTimes(warnings.length);
+      for (const warning of warnings)
+        expect(mocks.warning).toHaveBeenCalledWith(warning);
+      if (warnings.length) expect(mocks.success).not.toHaveBeenCalled();
+      else expect(mocks.success).toHaveBeenCalledExactlyOnceWith("更新成功");
+      expect(mocks.update).toHaveBeenCalledOnce();
+      expect(mocks.refetch).toHaveBeenCalledOnce();
       expect(mocks.error).not.toHaveBeenCalled();
       expect(mocks.push).not.toHaveBeenCalled();
     },

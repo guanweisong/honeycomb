@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   findUserIdByIdentifier,
   listUserLoginHistory,
@@ -11,6 +11,7 @@ import { loginHistory } from "@/lib/db/schema/auth";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { asMockDatabase } from "@tests/helpers/test-utils";
 import {
+  createTestDatabaseSnapshot,
   prepareMigrationFolder,
   withTestDatabase,
 } from "@tests/helpers/local-test-database";
@@ -61,13 +62,16 @@ describe("login history repository", () => {
       createdAt: loginHistory.createdAt,
     });
     expect(limit).toHaveBeenCalledWith(50);
-    expect(result).toEqual([
-      expect.not.objectContaining({
-        userId: expect.anything(),
-        token: expect.anything(),
-      }),
+    expect(result).toStrictEqual([
+      {
+        id: "history-1",
+        event: "LOGIN_SUCCESS",
+        provider: "github",
+        ipAddress: "127.0.0.1",
+        userAgent: "Browser",
+        createdAt: new Date("2026-08-11T00:00:00.000Z"),
+      },
     ]);
-    expect(result[0]?.createdAt).toEqual(new Date("2026-08-11T00:00:00.000Z"));
   });
 
   it("resolves a failed login identifier without exposing it", async () => {
@@ -152,81 +156,91 @@ describe("login history repository", () => {
   });
 });
 
-it.each([
-  [
-    [{ id: "legacy", email: "Reader@Example.Test" }],
-    "READER@EXAMPLE.TEST",
-    "legacy",
-  ],
-  [
-    [
-      { id: "legacy", email: "Reader@Example.Test" },
-      { id: "other", email: "reader@example.test" },
-    ],
-    "reader@example.test",
-    null,
-  ],
-  [
-    [{ id: "unicode", email: "Üser@EXAMPLE.TEST" }],
-    "üser@example.test",
-    "unicode",
-  ],
-  [
-    [
-      { id: "legacy", email: "Üser@EXAMPLE.TEST" },
-      { id: "other", email: "üser@example.test" },
-    ],
-    "üser@example.test",
-    null,
-  ],
-  [
-    [
-      { id: "legacy", email: "Key@Example.Test" },
-      { id: "other", email: "key@example.test" },
-    ],
-    "key@example.test",
-    null,
-  ],
-  [
-    [
-      { id: "null", email: null },
-      { id: "other", email: "elsewhere@example.test" },
-    ],
-    "reader@example.test",
-    null,
-  ],
-  [
-    [
-      { id: "ordinary", email: "reader@example.test" },
-      { id: "spaced", email: " Reader@Example.Test " },
-      { id: "nul", email: "reader@example.test\0" },
-    ],
-    "reader@example.test",
-    "ordinary",
-  ],
-  [
-    [{ id: "spaced", email: " Reader@Example.Test " }],
-    " READER@EXAMPLE.TEST ",
-    "spaced",
-  ],
-] as const)(
-  "resolves email candidates only when normalization is unambiguous",
-  async (rows, identifier, expected) => {
-    await withTestDatabase(async (client) => {
+describe("email identifier normalization", () => {
+  let snapshot: Uint8Array;
+
+  beforeAll(async () => {
+    snapshot = await createTestDatabaseSnapshot(async (client) => {
       const db = drizzle(client, { schema });
       await migrate(db, { migrationsFolder: "drizzle" });
-      for (const row of rows) {
-        await client.execute({
-          sql: 'INSERT INTO "user" ("id", "email") VALUES (?, ?)',
-          args: [row.id, row.email],
-        });
-      }
-      await expect(
-        findUserIdByIdentifier(db, identifier, "email"),
-      ).resolves.toBe(expected);
     });
-  },
-);
+  });
+
+  it.each([
+    [
+      [{ id: "legacy", email: "Reader@Example.Test" }],
+      "READER@EXAMPLE.TEST",
+      "legacy",
+    ],
+    [
+      [
+        { id: "legacy", email: "Reader@Example.Test" },
+        { id: "other", email: "reader@example.test" },
+      ],
+      "reader@example.test",
+      null,
+    ],
+    [
+      [{ id: "unicode", email: "Üser@EXAMPLE.TEST" }],
+      "üser@example.test",
+      "unicode",
+    ],
+    [
+      [
+        { id: "legacy", email: "Üser@EXAMPLE.TEST" },
+        { id: "other", email: "üser@example.test" },
+      ],
+      "üser@example.test",
+      null,
+    ],
+    [
+      [
+        { id: "legacy", email: "Key@Example.Test" },
+        { id: "other", email: "key@example.test" },
+      ],
+      "key@example.test",
+      null,
+    ],
+    [
+      [
+        { id: "null", email: null },
+        { id: "other", email: "elsewhere@example.test" },
+      ],
+      "reader@example.test",
+      null,
+    ],
+    [
+      [
+        { id: "ordinary", email: "reader@example.test" },
+        { id: "spaced", email: " Reader@Example.Test " },
+        { id: "nul", email: "reader@example.test\0" },
+      ],
+      "reader@example.test",
+      "ordinary",
+    ],
+    [
+      [{ id: "spaced", email: " Reader@Example.Test " }],
+      " READER@EXAMPLE.TEST ",
+      "spaced",
+    ],
+  ] as const)(
+    "resolves email candidates only when normalization is unambiguous",
+    async (rows, identifier, expected) => {
+      await withTestDatabase(async (client) => {
+        const db = drizzle(client, { schema });
+        for (const row of rows) {
+          await client.execute({
+            sql: 'INSERT INTO "user" ("id", "email") VALUES (?, ?)',
+            args: [row.id, row.email],
+          });
+        }
+        await expect(
+          findUserIdByIdentifier(db, identifier, "email"),
+        ).resolves.toBe(expected);
+      }, snapshot);
+    },
+  );
+});
 
 it("uses the normalized index for the real failed-email lookup after upgrading a database", async () => {
   await withTestDatabase(async (client, directory) => {

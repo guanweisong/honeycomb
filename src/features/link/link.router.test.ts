@@ -67,7 +67,7 @@ describe("Link Router", () => {
           updatedAt: null,
         },
       ] satisfies (typeof schema.link.$inferSelect)[];
-      const mockCount = [{ count: "2" }];
+      const mockCount = [{ count: 2 }];
 
       mockDb.select.mockReturnValueOnce(mockDb);
       mockDb.from.mockReturnValueOnce(mockDb);

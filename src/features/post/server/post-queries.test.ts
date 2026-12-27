@@ -34,7 +34,7 @@ function relation(id: string) {
   };
 }
 function prepareList() {
-  mockDb.where.mockResolvedValueOnce([{ count: "2" }]);
+  mockDb.where.mockResolvedValueOnce([{ count: 2 }]);
   mockDb.query.post.findMany.mockResolvedValue([
     relation(second),
     relation(first),

@@ -143,7 +143,7 @@ export function createUserRepository(db: Database) {
       ]);
       return {
         list: list.map(validateUserState),
-        total: Number(counts[0]?.count) || 0,
+        total: counts[0]?.count ?? 0,
       };
     },
     async create(input: UserCommandInput) {

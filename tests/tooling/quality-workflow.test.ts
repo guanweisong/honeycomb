@@ -85,9 +85,10 @@ const commandsFor = (job: z.infer<typeof jobSchema>) =>
   );
 
 describe("quality workflow", () => {
-  it("classifies dependency, environment, stylesheet and worker build changes by actual Git path", () => {
+  it("classifies dependency, environment, stylesheet and test configuration changes by actual Git path", () => {
     const directory = mkdtempSync(join(tmpdir(), "honeycomb-risk-classifier-"));
     const classifier = resolve("scripts/classify-quality-changes.sh");
+    const output = join(directory, "classification");
     const git = (...args: string[]) =>
       execFileSync(
         "git",
@@ -97,42 +98,60 @@ describe("quality workflow", () => {
           encoding: "utf8",
         },
       ).trim();
+    const classify = (base: string) => {
+      writeFileSync(output, "");
+      execFileSync("bash", [classifier, base, "HEAD"], {
+        cwd: directory,
+        env: { ...process.env, GITHUB_OUTPUT: output },
+      });
+      return readFileSync(output, "utf8").trim();
+    };
     try {
       git("init", "-q");
+      git("config", "diff.renames", "true");
       git("commit", "-q", "--allow-empty", "-m", "baseline");
-      for (const file of [
-        "src/env/schema.ts",
-        "src/app/(blog)/app.css",
-        "src/app/styles/globals.css",
-        "src/app/admin/globals.css",
-        "src/lib/http/client-ip.server.ts",
-        "scripts/build-serwist.ts",
-        "package.json",
-        "bun.lock",
-        "bunfig.toml",
-      ] as const) {
+      const cases = [
+        ["src/env/schema.ts", true, true],
+        ["src/app/(blog)/app.css", true, true],
+        ["src/app/styles/globals.css", true, true],
+        ["src/app/admin/globals.css", true, true],
+        ["src/lib/http/client-ip.server.ts", true, true],
+        ["scripts/build-serwist.ts", true, true],
+        ["package.json", true, true],
+        ["bun.lock", true, true],
+        ["bunfig.toml", true, true],
+        ["postcss.config.js", true, true],
+        ["vitest-test-groups.mts", true, true],
+        ["tsconfig.json", true, true],
+        ["src/components/DataTable/index.tsx", false, true],
+        ["docs/example.md", false, false],
+        ["src/app/api/route.ts", true, true],
+      ] as const;
+      const actual = cases.map(([file]) => {
         const base = git("rev-parse", "HEAD");
         const target = join(directory, file);
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, "change");
+        writeFileSync(target, file);
         git("add", file);
         git("commit", "-q", "-m", file);
-        const output = join(directory, "classification");
-        writeFileSync(output, "");
-        execFileSync("bash", [classifier, base, "HEAD"], {
-          cwd: directory,
-          env: { ...process.env, GITHUB_OUTPUT: output },
-        });
-        expect(readFileSync(output, "utf8"), file).toContain("high_risk=true");
-        expect(readFileSync(output, "utf8"), file).toContain(
-          "has_test_targets=true",
-        );
-        expect(readFileSync(output, "utf8"), file).not.toContain(
-          "requires_production_e2e",
-        );
-      }
+        return [file, classify(base)];
+      });
+      const base = git("rev-parse", "HEAD");
+      git("mv", "src/app/api/route.ts", "docs/route.ts");
+      git("commit", "-q", "-m", "move high-risk file to documentation");
+      expect(git("diff", "--name-status", "-M", base, "HEAD")).toBe(
+        "R100\tsrc/app/api/route.ts\tdocs/route.ts",
+      );
+      actual.push(["rename to docs", classify(base)]);
+      expect(actual).toEqual([
+        ...cases.map(([file, highRisk, hasTestTargets]) => [
+          file,
+          `high_risk=${highRisk}\nhas_test_targets=${hasTestTargets}`,
+        ]),
+        ["rename to docs", "high_risk=true\nhas_test_targets=true"],
+      ]);
     } finally {
-      rmSync(directory, { recursive: true });
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 

@@ -53,7 +53,7 @@ describe.each([
     });
     it("counts published rows without loading an item or relations", async () => {
       const db = createMockDb();
-      db.where.mockResolvedValue([{ count: "201" }]);
+      db.where.mockResolvedValue([{ count: 201 }]);
       expect(await count(asMockDatabase(db))).toBe(201);
       expect(db.select).toHaveBeenCalledOnce();
       expect(Object.keys(db.select.mock.calls[0]?.[0])).toEqual(["count"]);

@@ -79,17 +79,10 @@ export async function submitMenuChanges(
     refreshFailed = true;
   }
   if (!active()) return { state: "stale" };
-  if (refreshFailed)
-    (options.notifyWarning ?? options.notifyError)(
-      "已保存，菜单待刷新，请勿重复提交",
-    );
-  else if (
-    !notifyPublicSyncWarning(
-      result,
-      options.notifyWarning ?? options.notifyError,
-    )
-  )
-    options.notifySuccess("更新成功");
+  const warn = options.notifyWarning ?? options.notifyError;
+  const publicSyncWarning = notifyPublicSyncWarning(result, warn);
+  if (refreshFailed) warn("已保存，菜单待刷新，请勿重复提交");
+  else if (!publicSyncWarning) options.notifySuccess("更新成功");
   return { state: "success", result, refreshFailed };
 }
 
