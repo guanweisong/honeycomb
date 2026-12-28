@@ -112,6 +112,47 @@ describe("Category update transaction result boundary", () => {
     }, snapshot),
   );
 
+  it("rejects creation and reparenting when the selected parent was deleted", async () => {
+    await db
+      .insert(schema.category)
+      .values({ id: "removed-parent", path: "removed" });
+    await client.execute({
+      sql: "delete from category where id = ?",
+      args: ["removed-parent"],
+    });
+    const invalidator = cache();
+    const error = { code: "BAD_REQUEST", message: "父级分类不存在" };
+    await expect(
+      createCategory(
+        db,
+        {
+          path: "new-path",
+          parent: "removed-parent",
+          title: changed,
+          description: changed,
+        },
+        invalidator,
+      ),
+    ).rejects.toMatchObject(error);
+    await expect(
+      updateCategory(
+        db,
+        {
+          id: "subject",
+          parent: "removed-parent",
+        },
+        invalidator,
+      ),
+    ).rejects.toMatchObject(error);
+    expect(
+      await db
+        .select({ id: schema.category.id, parent: schema.category.parent })
+        .from(schema.category),
+    ).toEqual([{ id: "subject", parent: null }]);
+    expect(invalidator.invalidate).not.toHaveBeenCalled();
+    expect(committed).toBe(false);
+  });
+
   async function seedDeleteBatch() {
     const ids = Array.from({ length: 1101 }, (_, index) =>
       (index + 1).toString(16).padStart(24, "0"),

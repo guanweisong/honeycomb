@@ -874,6 +874,147 @@ describe("PageEditorPage", () => {
       storage.mockRestore();
     }
   });
+  it.each(["unsuccessful", "rejected"] as const)(
+    "retains a conflicted page and its backup when latest-version read is %s",
+    async (failure) => {
+      mocks.detail = originalDetail;
+      mocks.update.mockRejectedValue({ data: { code: "CONFLICT" } });
+      await render();
+      await editTitle("local conflict");
+      await save();
+      if (failure === "unsuccessful")
+        mocks.refetch.mockResolvedValueOnce({
+          isSuccess: false,
+          data: { ...originalDetail, version: 7 },
+        });
+      else mocks.refetch.mockRejectedValueOnce(new Error("read unavailable"));
+      const reload = requireDefined(
+        Array.from(container.querySelectorAll("button")).find(
+          (button) => button.textContent === "保留本地内容并加载最新版本",
+        ),
+      );
+      await act(async () => reload.click());
+      expect(mocks.refetch).toHaveBeenCalledOnce();
+      expect(mocks.error).toHaveBeenCalledWith(
+        "加载最新版本失败，本地内容已保留",
+      );
+      expect(requireDefined(mocks.form).getValues("title.zh")).toBe(
+        "local conflict",
+      );
+      expect(container.textContent).toContain(
+        "服务器版本已改变，本地编辑仍保留",
+      );
+      expect(
+        JSON.parse(
+          localStorage.getItem(`honeycomb:draft:page:draft-user:${pageId}`) ??
+            "null",
+        )?.values.title.zh,
+      ).toBe("local conflict");
+      expect(mocks.update).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("does not apply the previous page's latest version after navigating to another page", async () => {
+    mocks.detail = originalDetail;
+    mocks.update.mockRejectedValue({ data: { code: "CONFLICT" } });
+    await render();
+    await editTitle("old local edit");
+    await save();
+    const pending = Promise.withResolvers<{
+      isSuccess: boolean;
+      data: EditorDetail;
+    }>();
+    mocks.refetch.mockReturnValueOnce(pending.promise);
+    const reload = requireDefined(
+      Array.from(container.querySelectorAll("button")).find(
+        (button) => button.textContent === "保留本地内容并加载最新版本",
+      ),
+    );
+    await act(async () => reload.click());
+    expect(mocks.refetch).toHaveBeenCalledOnce();
+    const nextId = "234567890123456789012345";
+    mocks.detail = { ...originalDetail, id: nextId };
+    await render(nextId);
+    await editTitle("next page local edit");
+    await act(async () =>
+      pending.resolve({
+        isSuccess: true,
+        data: { ...originalDetail, version: 7 },
+      }),
+    );
+    expect(requireDefined(mocks.form).getValues("title.zh")).toBe(
+      "next page local edit",
+    );
+    expect(requireDefined(mocks.form).formState.isDirty).toBe(true);
+    expect(
+      JSON.parse(
+        localStorage.getItem(`honeycomb:draft:page:draft-user:${pageId}`) ??
+          "null",
+      )?.values.title.zh,
+    ).toBe("old local edit");
+    expect(mocks.update).toHaveBeenCalledOnce();
+  });
+
+  it("does not recreate a known page when a later lookup cannot find it", async () => {
+    await render(null);
+    await act(async () => {
+      requireDefined(mocks.form).setValue("title", originalDetail.title);
+      requireDefined(mocks.form).setValue("content", originalDetail.content);
+    });
+    mocks.create.mockRejectedValueOnce(new Error("lost response"));
+    await save();
+    const frozen = requireDefined(readPageCreationAttempt(mocks.actorId));
+    await editTitle("later local edit");
+    mocks.creationCheck.mockResolvedValueOnce({
+      isSuccess: true,
+      data: { id: pageId, version: 3 },
+    });
+    const key = `honeycomb:draft:page:draft-user:${pageId}`;
+    const setItem = Storage.prototype.setItem;
+    const storage = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(function (this: Storage, k, v) {
+        if (k === key) throw new DOMException("quota", "QuotaExceededError");
+        setItem.call(this, k, v);
+      });
+    try {
+      const check = requireDefined(
+        Array.from(container.querySelectorAll("button")).find(
+          (button) => button.textContent === "核对上次结果并打开",
+        ),
+      );
+      await act(async () => check.click());
+      expect(mocks.creationCheck).toHaveBeenCalledOnce();
+      expect(mocks.warning).toHaveBeenCalledWith(
+        expect.stringContaining("后续编辑无法备份"),
+      );
+      expect(mocks.push).not.toHaveBeenCalled();
+      expect(readPageCreationAttempt(mocks.actorId)).toEqual(frozen);
+      mocks.creationCheck.mockResolvedValueOnce({
+        isSuccess: true,
+        data: null,
+      });
+      const retry = requireDefined(
+        Array.from(container.querySelectorAll("button")).find(
+          (button) => button.textContent === "已核对，重试原始创建",
+        ),
+      );
+      await act(async () => retry.click());
+      expect(mocks.creationCheck).toHaveBeenCalledTimes(2);
+      expect(mocks.error).toHaveBeenCalledWith(
+        "此前页面已无法确认，不能重试原始创建，请先核对页面列表",
+      );
+      expect(mocks.create).toHaveBeenCalledOnce();
+      expect(mocks.push).not.toHaveBeenCalled();
+      expect(readPageCreationAttempt(mocks.actorId)).toEqual(frozen);
+      expect(requireDefined(mocks.form).getValues("title.zh")).toBe(
+        "later local edit",
+      );
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
   it("keeps typing during explicit latest-version review instead of replacing it", async () => {
     mocks.detail = originalDetail;
     mocks.update.mockRejectedValue({ data: { code: "CONFLICT" } });

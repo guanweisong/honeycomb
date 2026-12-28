@@ -66,6 +66,26 @@ describe("validate-captcha", () => {
     ]);
   });
 
+  it("fails closed on a non-success HTTP status even if the response body claims success", async () => {
+    const response = Response.json({ success: true }, { status: 503 });
+    const readBody = vi.spyOn(response, "json");
+    fetchMock.mockResolvedValue(response);
+    await expect(validateCaptcha("token")).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "验证码服务出现问题。",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(readBody).not.toHaveBeenCalled();
+  });
+
+  it("rejects a failed verification without optional error details", async () => {
+    fetchMock.mockResolvedValue(Response.json({ success: false }));
+    await expect(validateCaptcha("token")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "验证码不正确 (errors: unknown)",
+    });
+  });
+
   it("rejects when the verification request fails", async () => {
     const memory = createMemoryObservability();
     configureObservability(memory);

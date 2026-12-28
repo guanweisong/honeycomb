@@ -476,6 +476,42 @@ describe("MediaPageShell", () => {
     expect(container.textContent).toContain("点击上传文件");
   });
 
+  it("does not register or select a media object when the real PUT returns an HTTP error", async () => {
+    allowedPermissions = new Set([Permission.mediaUpload]);
+    const onSelect = vi.fn();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("failed", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    trpcMocks.prepareUpload.mockResolvedValue({
+      uploadUrl: "https://upload.example.test/image.png",
+      intent: "media-2",
+      expiresAt: "later",
+    });
+    trpcMocks.registerUpload.mockResolvedValue(uploadedMedia);
+    await act(async () =>
+      root.render(<ObservedMediaShell onSelect={onSelect} />),
+    );
+    const input = requireDefined(
+      container.querySelector<HTMLInputElement>('input[type="file"]'),
+    );
+    const file = new File(["movie"], "image.png", { type: "image/png" });
+    await changeFile(input, file);
+    await vi.waitFor(() =>
+      expect(toastMocks.error).toHaveBeenCalledWith(
+        "image.png: 文件 image.png 上传到存储失败；请人工核对后重试",
+      ),
+    );
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      "https://upload.example.test/image.png",
+      { method: "PUT", body: file, headers: { "Content-Type": "image/png" } },
+    );
+    expect(trpcMocks.registerUpload).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(toastMocks.success).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("点击上传文件");
+  });
+
   it("restores loading and avoids selection when upload fails", async () => {
     allowedPermissions = new Set([Permission.mediaUpload]);
     const onSelect = vi.fn();

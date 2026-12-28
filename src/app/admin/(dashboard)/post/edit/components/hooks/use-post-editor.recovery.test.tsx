@@ -216,6 +216,83 @@ describe("usePostEditor draft recovery and version conflicts", () => {
     expect(mocks.create).toHaveBeenLastCalledWith(original);
   });
 
+  it.each(["unsuccessful", "rejected"] as const)(
+    "keeps the original creation credential and does not replay when lookup is %s",
+    async (failure) => {
+      mocks.create.mockRejectedValueOnce(new Error("lost response"));
+      await renderEditor();
+      await act(async () => requireDefined(editor).submit(PostStatus.DRAFT));
+      const frozen = requireDefined(readPostCreationAttempt(mocks.userId));
+      await act(async () =>
+        requireDefined(editor).form.setValue(
+          "title",
+          { zh: "new local input" },
+          { shouldDirty: true },
+        ),
+      );
+      if (failure === "unsuccessful")
+        mocks.creationResult.mockResolvedValueOnce({
+          isSuccess: false,
+          data: null,
+        });
+      else
+        mocks.creationResult.mockRejectedValueOnce(
+          new Error("lookup unavailable"),
+        );
+      await act(async () => requireDefined(editor).retryCreation());
+      expect(mocks.creationResult).toHaveBeenCalledOnce();
+      expect(mocks.create).toHaveBeenCalledOnce();
+      expect(mocks.push).not.toHaveBeenCalled();
+      expect(readPostCreationAttempt(mocks.userId)).toEqual(frozen);
+      expect(requireDefined(editor).form.getValues("title")).toEqual({
+        zh: "new local input",
+      });
+      expect(mocks.error).toHaveBeenCalledWith(
+        failure === "unsuccessful"
+          ? "无法核对上次创建，请稍后重试"
+          : "上次创建结果仍无法确认，原始内容和凭据已保留",
+      );
+      expect(requireDefined(editor).loading).toBe(false);
+    },
+  );
+
+  it("ignores a confirmed creation returned after switching accounts", async () => {
+    mocks.create.mockRejectedValueOnce(new Error("lost response"));
+    await renderEditor();
+    await act(async () => requireDefined(editor).submit(PostStatus.DRAFT));
+    const frozen = requireDefined(readPostCreationAttempt("draft-user"));
+    const pending = Promise.withResolvers<{
+      isSuccess: boolean;
+      data: { id: string; version: number };
+    }>();
+    mocks.creationResult.mockReturnValueOnce(pending.promise);
+    let recovery: Promise<void> | undefined;
+    await act(async () => {
+      recovery = requireDefined(editor).retryCreation();
+    });
+    expect(mocks.creationResult).toHaveBeenCalledOnce();
+    mocks.userId = "next-user";
+    await rerenderEditor();
+    await act(async () =>
+      requireDefined(editor).form.setValue(
+        "title",
+        { zh: "new account input" },
+        { shouldDirty: true },
+      ),
+    );
+    await act(async () => {
+      pending.resolve({ isSuccess: true, data: { id: postId, version: 7 } });
+      await recovery;
+    });
+    expect(requireDefined(editor).form.getValues("title")).toEqual({
+      zh: "new account input",
+    });
+    expect(mocks.create).toHaveBeenCalledOnce();
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(readPostCreationAttempt("draft-user")).toEqual(frozen);
+    expect(readPostCreationAttempt("next-user")).toBeNull();
+  });
+
   it("finds the original creation after another tab has saved its own receipt", async () => {
     mocks.create.mockRejectedValueOnce(new Error("lost response"));
     await renderEditor();

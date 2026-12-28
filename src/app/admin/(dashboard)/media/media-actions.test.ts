@@ -90,19 +90,48 @@ describe("media registration actions", () => {
     });
   });
 });
-it("does not register an upload after its account or component is obsolete", async () => {
-  const deps = dependencies();
-  let active = true;
-  deps.uploadToStorage.mockImplementation(async () => {
-    active = false;
-  });
-  await submitMediaUpload({
-    ...deps,
-    files: [file()],
-    isCurrent: () => active,
-  });
-  expect(deps.registerUpload).not.toHaveBeenCalled();
-});
+it.each(["before-read", "digest", "prepare", "put"] as const)(
+  "stops an obsolete media upload at %s without progressing to the next operation",
+  async (stage) => {
+    const deps = dependencies();
+    const input = file();
+    let active = stage !== "before-read";
+    const read = input.arrayBuffer.bind(input);
+    const readBytes = vi
+      .spyOn(input, "arrayBuffer")
+      .mockImplementation(async () => {
+        const bytes = await read();
+        if (stage === "digest") active = false;
+        return bytes;
+      });
+    const prepare = deps.prepareUpload.getMockImplementation()!;
+    deps.prepareUpload.mockImplementation(async (metadata) => {
+      const result = await prepare(metadata);
+      if (stage === "prepare") active = false;
+      return result;
+    });
+    deps.uploadToStorage.mockImplementation(async () => {
+      if (stage === "put") active = false;
+    });
+    const result = await submitMediaUpload({
+      ...deps,
+      files: [input],
+      isCurrent: () => active,
+    });
+    expect(result).toMatchObject({
+      state: "error",
+      failed: [
+        { name: input.name, message: expect.stringContaining("操作已过期") },
+      ],
+    });
+    expect(readBytes).toHaveBeenCalledTimes(stage === "before-read" ? 0 : 1);
+    expect(deps.prepareUpload).toHaveBeenCalledTimes(
+      stage === "prepare" || stage === "put" ? 1 : 0,
+    );
+    expect(deps.uploadToStorage).toHaveBeenCalledTimes(stage === "put" ? 1 : 0);
+    expect(deps.registerUpload).not.toHaveBeenCalled();
+  },
+);
 it("limits a batch to two concurrent uploads", async () => {
   const deps = dependencies();
   let active = 0;
