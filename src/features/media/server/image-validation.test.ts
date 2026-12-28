@@ -63,8 +63,53 @@ it("rejects truncated image data even if the declared byte count matches", async
     validateMediaImage(bytes, { type: "image/png", size: bytes.length }),
   ).rejects.toThrow();
 });
+it("accepts 100 tiny GIF frames but rejects 101 before decoding", async () => {
+  // A valid single-pixel GIF: header/color table, one complete frame, trailer.
+  const single = Buffer.from(
+    "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+    "base64",
+  );
+  const makeGif = (frames: number) =>
+    Buffer.concat([
+      single.subarray(0, 19),
+      ...Array.from({ length: frames }, () => single.subarray(19, -1)),
+      single.subarray(-1),
+    ]);
+  const allowed = makeGif(100);
+  const excessive = makeGif(101);
+  expect((await sharp(allowed, { animated: true }).metadata()).pages).toBe(100);
+  expect((await sharp(excessive, { animated: true }).metadata()).pages).toBe(
+    101,
+  );
+  await expect(
+    validateMediaImage(allowed, { type: "image/gif", size: allowed.length }),
+  ).resolves.toMatchObject({ width: 1, height: 1 });
+  await expect(
+    validateMediaImage(excessive, {
+      type: "image/gif",
+      size: excessive.length,
+    }),
+  ).rejects.toThrow("INVALID_DIMENSIONS");
+});
+
+it("rejects a genuine image above the decoded pixel budget", async () => {
+  const bytes = await sharp({
+    create: { width: 8000, height: 5001, channels: 3, background: "black" },
+  })
+    .png({ compressionLevel: 1 })
+    .toBuffer();
+  expect(await sharp(bytes).metadata()).toMatchObject({
+    width: 8000,
+    height: 5001,
+  });
+  await expect(
+    validateMediaImage(bytes, { type: "image/png", size: bytes.length }),
+  ).rejects.toThrow(/pixel limit|INVALID_DIMENSIONS/i);
+});
+
 it("admits at most two buffered validation attempts and releases slots", async () => {
-  const { tryAcquireMediaValidation } = await import("@/features/media/server/image-validation");
+  const { tryAcquireMediaValidation } =
+    await import("@/features/media/server/image-validation");
   const first = tryAcquireMediaValidation();
   const second = tryAcquireMediaValidation();
   expect(first).not.toBeNull();

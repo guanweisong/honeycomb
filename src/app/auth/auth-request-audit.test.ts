@@ -214,6 +214,79 @@ describe("createAuthRequestAuditHandler", () => {
     },
   );
 
+  it("associates an actual form-encoded username failure with the correct account", async () => {
+    const response = Response.json(
+      { code: "INVALID_USERNAME_OR_PASSWORD" },
+      { status: 401 },
+    );
+    const findUserIdByIdentifier = vi.fn().mockResolvedValue("matching-user");
+    const recordHistory = vi.fn();
+    const handle = vi.fn(async (request: Request) => {
+      const form = await request.formData();
+      expect(form.get("username")).toBe("reader+name");
+      expect(form.get("password")).toBe("synthetic-password");
+      return response;
+    });
+    const handler = createAuthRequestAuditHandler({
+      handle,
+      getSession: vi.fn(),
+      findUserIdByIdentifier,
+      recordHistory,
+    });
+    expect(
+      await handler(
+        new Request("https://example.test/api/auth/sign-in/username", {
+          method: "POST",
+          body: new URLSearchParams({
+            username: "reader+name",
+            email: "unrelated@example.test",
+            password: "synthetic-password",
+          }),
+        }),
+      ),
+    ).toBe(response);
+    expect(handle).toHaveBeenCalledOnce();
+    expect(findUserIdByIdentifier).toHaveBeenCalledExactlyOnceWith(
+      "reader+name",
+      "username",
+    );
+    expect(recordHistory).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        event: "LOGIN_FAILURE",
+        userId: "matching-user",
+        provider: "password",
+      }),
+    );
+    expect(JSON.stringify(recordHistory.mock.calls)).not.toContain(
+      "synthetic-password",
+    );
+  });
+
+  it.each(["not-json", JSON.stringify({ code: 401 }), JSON.stringify({})])(
+    "does not classify a malformed credential response as a failed login: %s",
+    async (body) => {
+      const response = new Response(body, { status: 401 });
+      const findUserIdByIdentifier = vi.fn();
+      const recordHistory = vi.fn();
+      const handler = createAuthRequestAuditHandler({
+        handle: async () => response,
+        getSession: vi.fn(),
+        findUserIdByIdentifier,
+        recordHistory,
+      });
+      const result = await handler(
+        new Request("https://example.test/api/auth/sign-in/username", {
+          method: "POST",
+          body: JSON.stringify({ username: "reader" }),
+        }),
+      );
+      expect(result).toBe(response);
+      expect(await result.text()).toBe(body);
+      expect(findUserIdByIdentifier).not.toHaveBeenCalled();
+      expect(recordHistory).not.toHaveBeenCalled();
+    },
+  );
+
   it("does not fall back to an email supplied to the username route", async () => {
     const findUserIdByIdentifier = vi.fn();
     const recordHistory = vi.fn();

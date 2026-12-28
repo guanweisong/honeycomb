@@ -125,6 +125,31 @@ describe("use-menu-tree-editor", () => {
     expect(editor.dirty).toBe(true);
   });
 
+  it("removes a reverse-ordered branch while keeping unrelated rows and selection protection", async () => {
+    const child = { ...categoryMenu, id: "child", parent: categoryMenu.id };
+    const grandchild = { ...categoryMenu, id: "grandchild", parent: child.id };
+    const unrelated = { ...categoryMenu, id: "unrelated" };
+    await act(async () =>
+      root.render(
+        React.createElement(Probe, {
+          checkedData: {
+            list: [grandchild, child, unrelated, categoryMenu],
+            version: 3,
+          },
+        }),
+      ),
+    );
+    expect(editor.getCheckedStatus(grandchild)).toBe(true);
+    expect(editor.getDisabledStatus(categoryMenu)).toBe(true);
+    expect(editor.getDisabledStatus(child)).toBe(true);
+    expect(editor.getDisabledStatus(grandchild)).toBe(false);
+    await act(async () => editor.removeBranch(categoryMenu.id));
+    expect(editor.checkedList).toEqual([unrelated]);
+    expect(editor.getCheckedStatus(grandchild)).toBe(false);
+    expect(editor.getDisabledStatus(categoryMenu)).toBe(false);
+    expect(editor.baseVersion).toBe(3);
+  });
+
   it("keeps local edits on background refresh and acknowledges only submitted rows", async () => {
     await act(async () =>
       root.render(

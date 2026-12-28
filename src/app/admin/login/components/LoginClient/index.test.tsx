@@ -518,63 +518,72 @@ describe("admin login page", () => {
     expect(submit?.disabled).toBe(true);
   });
 
-  it("keeps the real form disabled while a ready login request is pending", async () => {
-    mocks.siteKey = "1x00000000000000000000AA";
-    let finishLogin!: (result: { error: { message: string } }) => void;
-    mocks.username.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          finishLogin = resolve;
-        }),
-    );
-    await act(async () => {
-      root.render(
-        React.createElement(LoginClient, { setting: undefined, providers: [] }),
+  it.each([true, false])(
+    "keeps the real form disabled during login (captcha enabled=%s)",
+    async (captchaEnabled) => {
+      mocks.siteKey = captchaEnabled ? "1x00000000000000000000AA" : undefined;
+      let finishLogin!: (result: { error: { message: string } }) => void;
+      mocks.username.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishLogin = resolve;
+          }),
       );
-    });
-    await act(async () => {
-      mocks.captchaOnSuccess?.("XXXX.DUMMY.TOKEN.XXXX");
-    });
-
-    const setValue = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )?.set;
-    for (const [placeholder, value] of [
-      ["用户名", "  guest  "],
-      ["密码", " 123456 "],
-    ]) {
-      const input = container.querySelector<HTMLInputElement>(
-        `input[placeholder="${placeholder}"]`,
-      );
-      if (!input) throw new Error(`Missing ${placeholder} input`);
       await act(async () => {
-        setValue?.call(input, value);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+        root.render(
+          React.createElement(LoginClient, {
+            setting: undefined,
+            providers: [],
+          }),
+        );
       });
-    }
-    const submit = container.querySelector<HTMLButtonElement>(
-      'button[type="submit"]',
-    );
-    await act(async () => {
-      submit?.click();
-    });
-    expect(mocks.username).toHaveBeenCalledWith({
-      username: "guest",
-      password: " 123456 ",
-      fetchOptions: {
-        headers: { "x-captcha-response": "XXXX.DUMMY.TOKEN.XXXX" },
-      },
-    });
-    expect(submit?.disabled).toBe(true);
-    expect(submit?.textContent).toContain("处理中");
+      await act(async () => {
+        mocks.captchaOnSuccess?.("XXXX.DUMMY.TOKEN.XXXX");
+      });
 
-    await act(async () => {
-      finishLogin({ error: { message: "Invalid credentials" } });
-    });
-    // A completed attempt resets the captcha, so another token is required.
-    expect(submit?.disabled).toBe(true);
-  });
+      const setValue = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      for (const [placeholder, value] of [
+        ["用户名", "  guest  "],
+        ["密码", " 123456 "],
+      ]) {
+        const input = container.querySelector<HTMLInputElement>(
+          `input[placeholder="${placeholder}"]`,
+        );
+        if (!input) throw new Error(`Missing ${placeholder} input`);
+        await act(async () => {
+          setValue?.call(input, value);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
+      const submit = container.querySelector<HTMLButtonElement>(
+        'button[type="submit"]',
+      );
+      await act(async () => {
+        submit?.click();
+      });
+      expect(mocks.username).toHaveBeenCalledWith({
+        username: "guest",
+        password: " 123456 ",
+        fetchOptions: {
+          headers: captchaEnabled
+            ? { "x-captcha-response": "XXXX.DUMMY.TOKEN.XXXX" }
+            : undefined,
+        },
+      });
+      expect(submit?.disabled).toBe(true);
+      expect(submit?.textContent).toContain("处理中");
+
+      await act(async () => {
+        finishLogin({ error: { message: "Invalid credentials" } });
+      });
+      // A completed attempt resets any captcha; an unconfigured captcha must not obstruct login.
+      expect(submit?.disabled).toBe(captchaEnabled);
+      expect(toast.error).toHaveBeenCalledWith("用户名或密码不正确");
+    },
+  );
 
   it("does not require a captcha token when the integration is disabled", async () => {
     await act(async () => {

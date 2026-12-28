@@ -53,20 +53,18 @@ export async function assertMediaReferencesExist(
     if (!cover)
       throw new ApplicationError("CONFLICT", "封面媒体不可用，请重新选择");
   }
-  const keys = [
-    ...new Set(
-      getLocalizedImageLinks(input.content).flatMap((url) => {
-        const key = managedMediaKey(url);
-        return key ? [key] : [];
-      }),
-    ),
-  ];
-  if (!keys.length) return;
+  const keys = new Set(
+    getLocalizedImageLinks(input.content).flatMap((url) => {
+      const key = managedMediaKey(url);
+      return key ? [key] : [];
+    }),
+  );
+  if (!keys.size) return;
   const previous = new Set(
     getLocalizedImageLinks(input.previousContent).map(managedMediaKey),
   );
   // Unknown historical references may remain unchanged; only new keys need checking.
-  const newKeys = keys.filter((key) => !previous.has(key));
+  const newKeys = [...keys.difference(previous)];
   for (let offset = 0; offset < newKeys.length; offset += SQL_ID_CHUNK_SIZE) {
     const batch = newKeys.slice(offset, offset + SQL_ID_CHUNK_SIZE);
     const rows = await tx

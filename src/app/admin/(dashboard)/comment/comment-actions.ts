@@ -5,6 +5,7 @@ import type { AdminCommentViewModel } from "@/features/comment/presentation/comm
 import type { CommentStatus } from "@/features/comment/types/comment.status";
 import { trpc } from "@/lib/trpc/client/trpc";
 import {
+  createAdminListRefresh,
   runAdminMutation,
   submitAdminBatchDelete,
   type AdminListActionOptions,
@@ -16,12 +17,7 @@ export function useCommentActions({
   refetch: refetchCurrent,
 }: AdminListActionOptions<AdminCommentViewModel>) {
   const utils = trpc.useUtils();
-  const refetch = async () => {
-    await utils.comment.index
-      .invalidate(undefined, { refetchType: "none" })
-      .catch(() => {});
-    return refetchCurrent();
-  };
+  const refetch = createAdminListRefresh(utils.comment.index, refetchCurrent);
   const updateComment = trpc.comment.update.useMutation();
   const destroyComment = trpc.comment.destroy.useMutation();
 

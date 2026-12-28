@@ -94,15 +94,7 @@ export const AdminLayout = (props: AdminLayoutProps) => {
   }, []);
 
   useEffect(() => {
-    if (!isMobile) {
-      setMobileMenuOpen(false);
-    }
-  }, [isMobile]);
-
-  useEffect(() => {
-    if (isMobile) {
-      setMobileMenuOpen(false);
-    }
+    setMobileMenuOpen(false);
   }, [pathname, isMobile]);
 
   const resolvedPageTitle = pageTitle ?? findMenuTitle(menu, pathname) ?? title;

@@ -31,10 +31,7 @@ const PasskeySettingsPanel = () => {
   const passkeysQuery = authClient.useListPasskeys();
   const nameInput = useRef<HTMLInputElement>(null);
   const [isSupported, setIsSupported] = useState(false);
-  const [renameTarget, setRenameTarget] = useState<{
-    id: string;
-    name: string;
-  } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [renameName, setRenameName] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
@@ -75,7 +72,7 @@ const PasskeySettingsPanel = () => {
     return mutation.run({
       mutate: () =>
         authClient.passkey.updatePasskey(
-          { id: renameTarget.id, name: renameName.trim() },
+          { id: renameTarget, name: renameName.trim() },
           { disableSignal: true },
         ),
       failure: "Passkey 重命名失败",
@@ -201,7 +198,7 @@ const PasskeySettingsPanel = () => {
                     size="sm"
                     onClickCapture={focusDialogOpener}
                     onClick={() => {
-                      setRenameTarget({ id: passkey.id, name: label });
+                      setRenameTarget(passkey.id);
                       setRenameName(label);
                     }}
                   >
@@ -242,7 +239,7 @@ const PasskeySettingsPanel = () => {
         }}
       >
         <Input
-          key={renameTarget?.id ?? "rename-passkey"}
+          key={renameTarget ?? "rename-passkey"}
           data-testid="passkey-rename-input"
           aria-label="Passkey 名称"
           value={renameName}

@@ -15,10 +15,7 @@ export function renderCategoryTitleByDepth(
   text: React.ReactNode,
   record: DeepPathRecord,
 ): React.ReactNode {
-  let prefix = "";
-  for (let i = 0; i < record.deepPath; i++) {
-    prefix += "—— ";
-  }
+  const prefix = "—— ".repeat(record.deepPath);
   return (
     <span className="flex">
       {prefix} {text}

@@ -6,10 +6,6 @@ import { NextIntlClientProvider } from "next-intl";
 import enMessages from "@/app/(blog)/messages/en.json";
 import zhMessages from "@/app/(blog)/messages/zh.json";
 
-(
-  globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 const fetches: string[] = [];
 let prerendering = false;
 let queryHookCalls = 0;

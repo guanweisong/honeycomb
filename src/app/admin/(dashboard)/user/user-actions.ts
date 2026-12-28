@@ -6,6 +6,7 @@ import type { UserRecord as UserEntity } from "@/features/user/types/user.record
 import { useAdminRecordActions } from "@/app/admin/(dashboard)/lib/use-admin-record-actions";
 import { trpc } from "@/lib/trpc/client/trpc";
 import {
+  createAdminListRefresh,
   submitAdminRecordUpdate,
   type AdminDialogState,
   type AdminListActionOptions,
@@ -28,12 +29,7 @@ export function submitUserUpdate(options: SubmitUserUpdateOptions) {
 
 export function useUserActions(options: AdminListActionOptions<UserEntity>) {
   const utils = trpc.useUtils();
-  const refetch = async () => {
-    await utils.user.index
-      .invalidate(undefined, { refetchType: "none" })
-      .catch(() => {});
-    return options.refetch();
-  };
+  const refetch = createAdminListRefresh(utils.user.index, options.refetch);
   const create = trpc.user.create.useMutation();
   const update = trpc.user.update.useMutation();
   const destroy = trpc.user.destroy.useMutation();

@@ -6,6 +6,7 @@ import type { TagUpdate } from "@/features/tag/types/tag.update";
 import { trpc } from "@/lib/trpc/client/trpc";
 import { useAdminRecordActions } from "@/app/admin/(dashboard)/lib/use-admin-record-actions";
 import {
+  createAdminListRefresh,
   submitAdminRecordUpdate,
   type AdminListActionOptions,
   type AdminRecordUpdateOptions,
@@ -19,12 +20,7 @@ export function submitTagUpdate(options: SubmitTagUpdateOptions) {
 
 export function useTagActions(options: AdminListActionOptions<TagRecord>) {
   const utils = trpc.useUtils();
-  const refetch = async () => {
-    await utils.tag.index
-      .invalidate(undefined, { refetchType: "none" })
-      .catch(() => {});
-    return options.refetch();
-  };
+  const refetch = createAdminListRefresh(utils.tag.index, options.refetch);
   const create = trpc.tag.create.useMutation();
   const update = trpc.tag.update.useMutation();
   const destroy = trpc.tag.destroy.useMutation();

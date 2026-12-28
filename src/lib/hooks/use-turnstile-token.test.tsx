@@ -1,43 +1,18 @@
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useRef } from "react";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { useTurnstileToken } from "@/lib/hooks/use-turnstile-token";
 
-let container: HTMLDivElement;
-let root: Root;
+afterEach(cleanup);
 
-beforeEach(() => {
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
-
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
-
-it("stores successful tokens and resets both token and widget", async () => {
+it("stores successful tokens and resets both token and widget", () => {
   const reset = vi.fn();
-
-  function Harness() {
-    const ref = useRef({ reset });
-    const captcha = useTurnstileToken(ref);
-    return (
-      <>
-        <span>{captcha.token ?? "empty"}</span>
-        <button onClick={() => captcha.onSuccess("token")}>success</button>
-        <button onClick={captcha.reset}>reset</button>
-      </>
-    );
-  }
-
-  await act(async () => root.render(<Harness />));
-  await act(async () => container.querySelectorAll("button")[0]?.click());
-  expect(container.querySelector("span")?.textContent).toBe("token");
-
-  await act(async () => container.querySelectorAll("button")[1]?.click());
-  expect(container.querySelector("span")?.textContent).toBe("empty");
+  const { result } = renderHook(() =>
+    useTurnstileToken({ current: { reset } }),
+  );
+  expect(result.current.token).toBeNull();
+  act(() => result.current.onSuccess("token"));
+  expect(result.current.token).toBe("token");
+  act(() => result.current.reset());
+  expect(result.current.token).toBeNull();
   expect(reset).toHaveBeenCalledOnce();
 });

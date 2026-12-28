@@ -12,10 +12,7 @@ import type {
 export function normalizeFilters(
   filters: ColumnFiltersState,
 ): Record<string, unknown> {
-  return filters.reduce<Record<string, unknown>>((params, filter) => {
-    params[filter.id] = filter.value;
-    return params;
-  }, {});
+  return Object.fromEntries(filters.map(({ id, value }) => [id, value]));
 }
 
 export function normalizeDataTableParams(

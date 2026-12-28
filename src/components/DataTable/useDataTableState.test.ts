@@ -13,6 +13,13 @@ describe("DataTable state", () => {
     const columnFilters = [{ id: "status", value: ["published"] }];
     expect(normalizeFilters(columnFilters)).toEqual({ status: ["published"] });
     expect(
+      normalizeFilters([
+        { id: "status", value: "old" },
+        { id: "status", value: "new" },
+        { id: "__proto__", value: "literal" },
+      ]),
+    ).toEqual({ status: "new", ["__proto__"]: "literal" });
+    expect(
       normalizeDataTableParams({
         pagination: false,
         paginationState: { page: 3, limit: 20 },

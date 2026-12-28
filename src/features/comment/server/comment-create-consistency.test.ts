@@ -373,19 +373,60 @@ describe("public comment insertion consistency with real libSQL", () => {
     },
   );
 
+  it.each([
+    { target: { pageId: "page" }, other: { customId: "custom-post" } },
+    { target: { customId: "custom-post" }, other: { postId: "post" } },
+  ])(
+    "permits same-target replies but rejects cross-target and missing parents for $target",
+    async ({ target, other }) => {
+      await db
+        .insert(schema.comment)
+        .values({
+          ...comment,
+          ...target,
+          id: "typed-parent",
+          status: CommentStatus.PUBLISH,
+        });
+      const created = await createComment(dependencies(), metadata, {
+        ...comment,
+        ...target,
+        parentId: "typed-parent",
+      });
+      const [stored] = await db
+        .select()
+        .from(schema.comment)
+        .where(eq(schema.comment.id, created.id));
+      expect(stored).toMatchObject({ ...target, parentId: "typed-parent" });
+      await expect(
+        createComment(dependencies(), metadata, {
+          ...comment,
+          ...other,
+          parentId: "typed-parent",
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(
+        createComment(dependencies(), metadata, {
+          ...comment,
+          ...target,
+          parentId: "missing-parent",
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      const rows = await db.select().from(schema.comment);
+      expect(rows).toHaveLength(3);
+      expect(notifications).toBe(1);
+      expect(invalidations).toBe(1);
+    },
+  );
+
   it("rejects the second moderation write when both administrators read the old status", async () => {
     await db
       .update(schema.comment)
       .set({ status: CommentStatus.TO_AUDIT })
       .where(eq(schema.comment.id, "parent"));
-    let releaseReaders = () => {};
-    const bothRead = new Promise<void>((resolve) => {
-      releaseReaders = resolve;
-    });
-    let releaseSecondWrite = () => {};
-    const firstWrite = new Promise<void>((resolve) => {
-      releaseSecondWrite = resolve;
-    });
+    const { promise: bothRead, resolve: releaseReaders } =
+      Promise.withResolvers<void>();
+    const { promise: firstWrite, resolve: releaseSecondWrite } =
+      Promise.withResolvers<void>();
     let readers = 0;
     function racingRepository(database: typeof db) {
       const repository = createCommentCommandRepository(database);

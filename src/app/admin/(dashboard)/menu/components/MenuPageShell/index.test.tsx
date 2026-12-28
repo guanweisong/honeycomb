@@ -2,6 +2,7 @@ import { MenuType } from "@/features/menu/types/menu.type";
 import React, { act, type CSSProperties } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
+import { getByRole } from "@testing-library/dom";
 import type {
   MenuEntityTree,
   SortableMenuNode,
@@ -137,6 +138,7 @@ describe("MenuPageShell", () => {
     queryMocks.retryPage.mockReset();
     queryMocks.menuFetching = false;
     queryMocks.refetch.mockReset();
+    queryMocks.mutateAsync.mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -206,6 +208,38 @@ describe("MenuPageShell", () => {
         (button) => button.textContent?.trim() === "保存",
       )?.disabled,
     ).toBe(false);
+  });
+
+  it("keeps the native labelled checkbox interactive in both source tabs", async () => {
+    queryMocks.data = {
+      version: 0,
+      list: [
+        {
+          id: "choice",
+          type: MenuType.CATEGORY,
+          parent: null,
+          power: 0,
+          title: { zh: "可选项" },
+          createdAt: null,
+          updatedAt: null,
+        },
+      ],
+    };
+    await act(async () => root.render(<MenuPageShell />));
+    const category = getByRole(container, "checkbox", { name: "可选项" });
+    expect(category.getAttribute("aria-checked")).toBe("true");
+    await act(async () => category.closest("label")?.click());
+    expect(category.getAttribute("aria-checked")).toBe("false");
+    const tab = getByRole(container, "tab", { name: "页面" });
+    await act(async () =>
+      tab.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, button: 0 }),
+      ),
+    );
+    const page = getByRole(container, "checkbox", { name: "可选项" });
+    expect(page.getAttribute("aria-checked")).toBe("false");
+    await act(async () => page.closest("label")?.click());
+    expect(page.getAttribute("aria-checked")).toBe("true");
   });
 
   it("blocks initial edits and offers a retry until a menu version is loaded", async () => {
@@ -294,6 +328,95 @@ describe("MenuPageShell", () => {
     expect(save?.disabled).toBe(false);
     expect(container.textContent).not.toMatch(/已与服务器同步|有未保存的更改/);
   });
+
+  it.each(["keep", "discard"] as const)(
+    "requires a successful latest-menu read before the user can %s local edits",
+    async (choice) => {
+      canUpdateMenu = true;
+      const first = {
+        id: "111111111111111111111111",
+        type: MenuType.CATEGORY,
+        parent: null,
+        power: 0,
+        title: { zh: "分类一" },
+        createdAt: null,
+        updatedAt: null,
+      };
+      const second = {
+        ...first,
+        id: "222222222222222222222222",
+        power: 1,
+        title: { zh: "分类二" },
+      };
+      queryMocks.data = { version: 3, list: [first, second] };
+      queryMocks.mutateAsync.mockRejectedValueOnce({
+        data: { code: "CONFLICT" },
+      });
+      await act(async () => root.render(<MenuPageShell />));
+      const save = getByRole<HTMLButtonElement>(container, "button", {
+        name: "保存",
+      });
+      await act(async () =>
+        getByRole(container, "button", {
+          name: /移除此菜单及子项：分类二/,
+        }).click(),
+      );
+      expect(save.disabled).toBe(false);
+      await act(async () => save.click());
+      expect(queryMocks.mutateAsync).toHaveBeenCalledExactlyOnceWith({
+        expectedVersion: 3,
+        items: [{ id: first.id, type: first.type, power: 0 }],
+      });
+      expect(save.disabled).toBe(true);
+      const review = () =>
+        getByRole(container, "button", { name: "读取最新菜单供核对" });
+      queryMocks.refetch.mockResolvedValueOnce({ isSuccess: false });
+      await act(async () => review().click());
+      expect(container.textContent).not.toContain("服务器版本 4");
+      expect(save.disabled).toBe(true);
+      expect(
+        getByRole(container, "tree").querySelectorAll("button"),
+      ).toHaveLength(1);
+      const latest = { version: 4, list: [second] };
+      queryMocks.refetch.mockImplementationOnce(async () => {
+        queryMocks.data = latest;
+        return { isSuccess: true, data: latest };
+      });
+      await act(async () => review().click());
+      expect(container.textContent).toContain("服务器版本 4");
+      await act(async () =>
+        getByRole(container, "button", {
+          name:
+            choice === "keep"
+              ? "已核对，保留本地并使用此版本"
+              : "放弃本地，加载服务器菜单",
+        }).click(),
+      );
+      expect(container.textContent).not.toContain("服务器版本 4");
+      if (choice === "keep") {
+        expect(save.disabled).toBe(false);
+        expect(
+          getByRole(container, "button", { name: /移除此菜单及子项：分类一/ }),
+        ).toBeDefined();
+        queryMocks.mutateAsync.mockResolvedValueOnce({ count: 1, version: 5 });
+        queryMocks.refetch.mockResolvedValueOnce({
+          isSuccess: true,
+          data: { version: 5, list: [first] },
+        });
+        await act(async () => save.click());
+        expect(queryMocks.mutateAsync).toHaveBeenLastCalledWith({
+          expectedVersion: 4,
+          items: [{ id: first.id, type: first.type, power: 0 }],
+        });
+      } else {
+        expect(save.disabled).toBe(true);
+        expect(
+          getByRole(container, "button", { name: /移除此菜单及子项：分类二/ }),
+        ).toBeDefined();
+        expect(queryMocks.mutateAsync).toHaveBeenCalledOnce();
+      }
+    },
+  );
 
   it("offers explicit removal for a category whose target was deleted", async () => {
     canUpdateMenu = true;

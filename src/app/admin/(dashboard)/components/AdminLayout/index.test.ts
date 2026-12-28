@@ -158,6 +158,40 @@ describe("AdminLayout", () => {
     ).not.toBeNull();
   });
 
+  it("closes the mobile drawer on navigation and does not reopen on desktop round trips", async () => {
+    matchMediaMatches = true;
+    const media = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal("matchMedia", () => media);
+    await renderLayout();
+    const open = () =>
+      container.querySelector<HTMLButtonElement>(
+        'button[aria-label="打开侧边栏"]',
+      );
+    await act(async () => open()?.click());
+    expect(
+      document.querySelector('[data-testid="admin-sidebar-drawer"]'),
+    ).not.toBeNull();
+    mockUsePathname.mockReturnValue("/admin/page/list");
+    await renderLayout();
+    expect(
+      document.querySelector('[data-testid="admin-sidebar-drawer"]'),
+    ).toBeNull();
+    await act(async () => open()?.click());
+    expect(
+      document.querySelector('[data-testid="admin-sidebar-drawer"]'),
+    ).not.toBeNull();
+    for (const matches of [false, true]) {
+      media.matches = matches;
+      await act(async () =>
+        media.dispatchEvent(Object.assign(new Event("change"), { matches })),
+      );
+    }
+    expect(
+      document.querySelector('[data-testid="admin-sidebar-drawer"]'),
+    ).toBeNull();
+    expect(open()).not.toBeNull();
+  });
+
   it("makes a collapsed desktop sidebar inert and hidden from assistive technology", async () => {
     await renderLayout();
     await act(async () =>

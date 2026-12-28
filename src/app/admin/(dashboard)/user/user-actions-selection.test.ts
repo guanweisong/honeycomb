@@ -35,10 +35,6 @@ vi.mock("@/lib/trpc/client/trpc", () => ({
 
 import { useUserActions } from "@/app/admin/(dashboard)/user/user-actions";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 const users = [
   {
     id: "user-1",

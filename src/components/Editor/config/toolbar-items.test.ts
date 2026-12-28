@@ -8,10 +8,6 @@ import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 
-(
-  globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 vi.mock("@/components/Editor/components/ToolbarLinkItem", () => ({
   ToolbarLinkItem: () => React.createElement("span", null, "link-control"),
 }));

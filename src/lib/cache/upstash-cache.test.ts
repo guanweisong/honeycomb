@@ -120,6 +120,12 @@ describe("upstash cache", () => {
 
     const { cache } = await loadModule();
 
+    // A missing Redis version is the normal first-read state.
+    redisInstance.get.mockResolvedValueOnce(null);
+    await expect(
+      cache.getCacheVersion("post.index", "version:key"),
+    ).resolves.toBe(1);
+
     redisInstance.get.mockResolvedValueOnce("3");
     await expect(
       cache.getCacheVersion("post.index", "version:key"),

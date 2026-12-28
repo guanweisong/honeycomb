@@ -1,28 +1,15 @@
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import React from "react";
+import { cleanup, renderHook } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, expect, it } from "vitest";
 import { useMounted } from "@/lib/hooks/use-mounted";
 
-let container: HTMLDivElement;
-let root: Root;
+afterEach(cleanup);
 
-beforeEach(() => {
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
-
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
-
-it("reports mounted after the client effect runs", async () => {
+it("reports pending on the server and mounted after the client effect runs", () => {
   function Harness() {
     return <span>{useMounted() ? "mounted" : "pending"}</span>;
   }
-
-  await act(async () => root.render(<Harness />));
-
-  expect(container.textContent).toBe("mounted");
+  expect(renderToString(<Harness />)).toBe("<span>pending</span>");
+  expect(renderHook(useMounted).result.current).toBe(true);
 });

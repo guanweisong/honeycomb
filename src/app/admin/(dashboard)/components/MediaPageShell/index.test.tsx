@@ -15,10 +15,6 @@ type MediaIndexQuery = typeof trpcClient.media.index.query;
 import { Permission } from "@/lib/auth/permissions";
 import type { MediaRecord as MediaViewModel } from "@/features/media/types/media.record";
 
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
-
 let accountId: string | undefined = "user-1";
 let allowedPermissions = new Set<Permission>();
 const existingMedia: MediaViewModel = {
@@ -126,16 +122,6 @@ import { MediaPageShell } from "@/app/admin/(dashboard)/components/MediaPageShel
 import { useMediaActions } from "@/app/admin/(dashboard)/media/media-actions";
 import { requireDefined } from "@tests/helpers/require-defined";
 
-function createDeferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, reject, resolve };
-}
-
 async function changeFile(input: HTMLInputElement, file: File | File[]) {
   Object.defineProperty(input, "files", {
     configurable: true,
@@ -221,7 +207,7 @@ describe("MediaPageShell", () => {
   it("does not apply an old account upload or override a newer selection", async () => {
     allowedPermissions = new Set([Permission.mediaUpload]);
     const onSelect = vi.fn();
-    const pending = createDeferred<unknown>();
+    const pending = Promise.withResolvers<unknown>();
     trpcMocks.prepareUpload.mockReturnValue(pending.promise);
     await act(async () =>
       root.render(<ObservedMediaShell onSelect={onSelect} />),
@@ -244,7 +230,7 @@ describe("MediaPageShell", () => {
   it("blocks duplicate uploads and does not replace a newer user selection", async () => {
     allowedPermissions = new Set([Permission.mediaUpload]);
     const onSelect = vi.fn();
-    const pending = createDeferred<Response>();
+    const pending = Promise.withResolvers<Response>();
     trpcMocks.prepareUpload.mockResolvedValue({
       intent: "media-2",
       uploadUrl: "https://temp.test/x",
@@ -276,7 +262,7 @@ describe("MediaPageShell", () => {
   it("preserves selection until deletion succeeds", async () => {
     allowedPermissions = new Set([Permission.mediaDelete]);
     const onSelect = vi.fn();
-    const pending = createDeferred<{ success: true }>();
+    const pending = Promise.withResolvers<{ success: true }>();
     trpcMocks.destroy.mockReturnValue(pending.promise);
     await act(async () =>
       root.render(<ObservedMediaShell onSelect={onSelect} />),
@@ -305,7 +291,7 @@ describe("MediaPageShell", () => {
     expect(onSelect).toHaveBeenLastCalledWith(undefined);
   });
   it("blocks duplicate delete clicks while an operation is pending", async () => {
-    const pending = createDeferred<{ success: true }>();
+    const pending = Promise.withResolvers<{ success: true }>();
     trpcMocks.destroy.mockReturnValue(pending.promise);
     let actions: ReturnType<typeof useMediaActions> | undefined;
     function Harness() {
@@ -444,7 +430,7 @@ describe("MediaPageShell", () => {
   it("uploads through the file input with loading, storage, selection, and refresh behavior", async () => {
     allowedPermissions = new Set([Permission.mediaUpload]);
     const onSelect = vi.fn();
-    const storageResponse = createDeferred<Response>();
+    const storageResponse = Promise.withResolvers<Response>();
     const fetchMock = vi.fn().mockReturnValue(storageResponse.promise);
     vi.stubGlobal("fetch", fetchMock);
     trpcMocks.prepareUpload.mockResolvedValue({
@@ -490,10 +476,46 @@ describe("MediaPageShell", () => {
     expect(container.textContent).toContain("点击上传文件");
   });
 
+  it("does not register or select a media object when the real PUT returns an HTTP error", async () => {
+    allowedPermissions = new Set([Permission.mediaUpload]);
+    const onSelect = vi.fn();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("failed", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    trpcMocks.prepareUpload.mockResolvedValue({
+      uploadUrl: "https://upload.example.test/image.png",
+      intent: "media-2",
+      expiresAt: "later",
+    });
+    trpcMocks.registerUpload.mockResolvedValue(uploadedMedia);
+    await act(async () =>
+      root.render(<ObservedMediaShell onSelect={onSelect} />),
+    );
+    const input = requireDefined(
+      container.querySelector<HTMLInputElement>('input[type="file"]'),
+    );
+    const file = new File(["movie"], "image.png", { type: "image/png" });
+    await changeFile(input, file);
+    await vi.waitFor(() =>
+      expect(toastMocks.error).toHaveBeenCalledWith(
+        "image.png: 文件 image.png 上传到存储失败；请人工核对后重试",
+      ),
+    );
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      "https://upload.example.test/image.png",
+      { method: "PUT", body: file, headers: { "Content-Type": "image/png" } },
+    );
+    expect(trpcMocks.registerUpload).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(toastMocks.success).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("点击上传文件");
+  });
+
   it("restores loading and avoids selection when upload fails", async () => {
     allowedPermissions = new Set([Permission.mediaUpload]);
     const onSelect = vi.fn();
-    const presignedUrl = createDeferred<{ url: string; key: string }>();
+    const presignedUrl = Promise.withResolvers<{ url: string; key: string }>();
     trpcMocks.prepareUpload.mockReturnValue(presignedUrl.promise);
     await act(async () =>
       root.render(React.createElement(ObservedMediaShell, { onSelect })),
@@ -555,7 +577,7 @@ describe("MediaPageShell", () => {
   it.each(["scope", "unmount"] as const)(
     "ignores a late degraded deletion after %s changes",
     async (change) => {
-      const pending = createDeferred<{
+      const pending = Promise.withResolvers<{
         success: true;
         publicSync: "degraded";
       }>();

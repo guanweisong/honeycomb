@@ -16,17 +16,6 @@ vi.mock("@/features/comment/notifications/comment-email", () => ({
   sendCommentEmail: vi.fn(),
 }));
 
-function deferred<T>() {
-  let resolve!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return {
-    promise,
-    resolve,
-  };
-}
-
 const currentComment = {
   id: "comment-1",
   author: "Visitor",
@@ -101,8 +90,8 @@ describe("comment notification delivery logs", () => {
   });
 
   it("starts both independent initial reads before either result is available", async () => {
-    const commentRead = deferred<typeof currentComment>();
-    const settingRead = deferred<{ siteName: null }>();
+    const commentRead = Promise.withResolvers<typeof currentComment>();
+    const settingRead = Promise.withResolvers<{ siteName: null }>();
     const started: string[] = [];
     const repository = {
       getComment: () => {

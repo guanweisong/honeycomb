@@ -39,9 +39,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/admin/(dashboard)/page/edit/page-editor-actions", () => ({
   usePageEditorActions: () => vi.fn(),
 }));
-vi.mock("@/app/admin/(dashboard)/components/AdminLayout/layout-context", () => ({
-  AdminPageHeader: () => null,
-}));
+vi.mock(
+  "@/app/admin/(dashboard)/components/AdminLayout/layout-context",
+  () => ({
+    AdminPageHeader: () => null,
+  }),
+);
 vi.mock("@/app/admin/(dashboard)/providers/use-current-user", () => ({
   useCurrentUser: () => ({ user: null }),
 }));
@@ -61,10 +64,6 @@ vi.mock(
   }),
 );
 import { PageEditorPage } from "@/app/admin/(dashboard)/page/edit/components/PageEditorPage/index";
-
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("page editor query", () => {
   describe("component query", () => {
