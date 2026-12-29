@@ -1,6 +1,5 @@
 import { defineRouting } from "next-intl/routing";
-import { MultiLangEnum } from "@/lib/i18n/multi-lang";
-import { supportedLanguages } from "@/lib/i18n/i18n";
+import { MultiLangEnum, supportedLanguages } from "@/lib/i18n/languages";
 
 /**
  * 国际化路由配置。

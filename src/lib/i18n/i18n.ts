@@ -1,11 +1,7 @@
 import { z } from "zod";
 
-export enum MultiLangEnum {
-  Zh = "zh",
-  En = "en",
-}
-
-export const supportedLanguages = [MultiLangEnum.Zh, MultiLangEnum.En] as const;
+import { MultiLangEnum } from "@/lib/i18n/languages";
+export { MultiLangEnum, supportedLanguages } from "@/lib/i18n/languages";
 
 function localizedObject<T extends z.ZodType>(
   field: (language: MultiLangEnum) => T,

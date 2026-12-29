@@ -5,11 +5,7 @@ import { ViewTransition } from "react";
 import Image from "next/image";
 import { Link, usePathname } from "@/app/(blog)/lib/blog-navigation";
 import { useTheme } from "next-themes";
-import zhIcon from "@/app/(blog)/components/LanguageSwitcher/img/zh.svg";
-import enIcon from "@/app/(blog)/components/LanguageSwitcher/img/en.svg";
-import zhIconLight from "@/app/(blog)/components/LanguageSwitcher/img/zh.light.svg";
-import enIconLight from "@/app/(blog)/components/LanguageSwitcher/img/en.light.svg";
-import { parseStaticImage } from "@/lib/ui/static-image";
+import type { StaticImageData } from "next/image";
 import { Theme } from "@/app/(blog)/types/Theme";
 import { MultiLangEnum, normalizeMultiLangLocale } from "@/lib/i18n/multi-lang";
 import { useMounted } from "@/lib/hooks/use-mounted";
@@ -19,12 +15,19 @@ import { useMounted } from "@/lib/hooks/use-mounted";
  * 允许用户在不同的语言之间切换，并根据当前主题显示不同的语言图标。
  * @returns {JSX.Element | null} 语言切换按钮或 null。
  */
-const LanguageSwitcher = () => {
-  const mounted = useMounted();
-  return mounted ? <MountedLanguageSwitcher /> : null;
+type Props = {
+  icons: Record<
+    "light" | "dark",
+    Record<MultiLangEnum, string | StaticImageData>
+  >;
 };
 
-function MountedLanguageSwitcher() {
+const LanguageSwitcher = ({ icons }: Props) => {
+  const mounted = useMounted();
+  return mounted ? <MountedLanguageSwitcher icons={icons} /> : null;
+};
+
+function MountedLanguageSwitcher({ icons }: Props) {
   const locale = normalizeMultiLangLocale(useLocale());
   const pathname = usePathname();
   const { resolvedTheme } = useTheme();
@@ -38,10 +41,7 @@ function MountedLanguageSwitcher() {
   /**
    * 根据当前主题和语言环境选择对应的语言图标。
    */
-  const localeIcon = {
-    en: parseStaticImage(resolvedTheme === Theme.Dark ? enIconLight : enIcon),
-    zh: parseStaticImage(resolvedTheme === Theme.Dark ? zhIconLight : zhIcon),
-  };
+  const localeIcon = icons[resolvedTheme === Theme.Dark ? "dark" : "light"];
 
   return (
     <ViewTransition name="siteLanguageSwitcher">
@@ -60,6 +60,6 @@ function MountedLanguageSwitcher() {
       </Link>
     </ViewTransition>
   );
-};
+}
 
 export default LanguageSwitcher;

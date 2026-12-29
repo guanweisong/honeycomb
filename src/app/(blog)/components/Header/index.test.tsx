@@ -90,6 +90,7 @@ const clientProps = vi.hoisted(() => ({
   menu: [] as unknown[],
   display: [] as unknown[],
   breadcrumb: [] as unknown[],
+  languageIcons: undefined as unknown,
 }));
 
 vi.mock("@/app/(blog)/components/Menu", async (importOriginal) => {
@@ -116,7 +117,14 @@ vi.mock("@/app/(blog)/components/ThemeSwitcher", () => ({
 }));
 
 vi.mock("@/app/(blog)/components/LanguageSwitcher", () => ({
-  default: () => React.createElement("button", null, "语言"),
+  default: ({
+    icons,
+  }: React.ComponentProps<
+    typeof import("@/app/(blog)/components/LanguageSwitcher").default
+  >) => {
+    clientProps.languageIcons = icons;
+    return React.createElement("button", null, "语言");
+  },
 }));
 
 vi.mock(
@@ -127,6 +135,10 @@ vi.mock(
 );
 
 import Header from "@/app/(blog)/components/Header/index";
+import zhIcon from "@/app/(blog)/components/LanguageSwitcher/img/zh.svg";
+import enIcon from "@/app/(blog)/components/LanguageSwitcher/img/en.svg";
+import zhIconLight from "@/app/(blog)/components/LanguageSwitcher/img/zh.light.svg";
+import enIconLight from "@/app/(blog)/components/LanguageSwitcher/img/en.light.svg";
 
 describe("blog Header", () => {
   let container: HTMLDivElement;
@@ -136,11 +148,20 @@ describe("blog Header", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
+    clientProps.languageIcons = undefined;
   });
 
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+  });
+
+  it("sends the correct icons for both languages and themes to the client", async () => {
+    await act(async () => root.render(await Header({ locale: "zh" })));
+    expect(clientProps.languageIcons).toEqual({
+      light: { zh: zhIcon, en: enIcon },
+      dark: { zh: zhIconLight, en: enIconLight },
+    });
   });
 
   it("uses a single stable segment for a legacy category path", async () => {
