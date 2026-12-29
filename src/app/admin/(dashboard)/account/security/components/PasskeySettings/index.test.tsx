@@ -25,7 +25,10 @@ vi.mock("@/lib/auth/client", () => ({
   },
 }));
 
+import { commonAuthenticatorNames } from "@better-auth/passkey";
 import PasskeySettings from "@/app/admin/(dashboard)/account/security/components/PasskeySettings/index";
+
+const authenticatorNames = new Map(Object.entries(commonAuthenticatorNames));
 
 describe("PasskeySettings", () => {
   let container: HTMLDivElement;
@@ -64,8 +67,53 @@ describe("PasskeySettings", () => {
     vi.clearAllMocks();
   });
 
+  it("uses server-supplied authenticator names and preserves explicit names and generic fallbacks", async () => {
+    const names = new Map([
+      ["ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4", "Server supplied name"],
+    ]);
+    mocks.listPasskeys.mockReturnValue({
+      data: [
+        {
+          id: "known",
+          aaguid: " EA9B8D66-4D01-1D21-3CE4-B6B48CB575D4 ",
+          deviceType: "singleDevice",
+        },
+        {
+          id: "custom",
+          name: "My explicit name",
+          aaguid: "ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4",
+          deviceType: "singleDevice",
+        },
+        {
+          id: "anonymous",
+          aaguid: "00000000-0000-0000-0000-000000000000",
+          deviceType: "singleDevice",
+        },
+        { id: "unknown", aaguid: "constructor", deviceType: "singleDevice" },
+        { id: "missing", deviceType: "singleDevice" },
+      ],
+      isPending: false,
+      refetch: mocks.refetch,
+    });
+    await act(async () =>
+      root.render(<PasskeySettings authenticatorNames={names} />),
+    );
+    const labels = [
+      ...container.querySelectorAll('li [data-slot="item-title"]'),
+    ].map((node) => node.textContent);
+    expect(labels).toEqual([
+      "Server supplied name",
+      "My explicit name",
+      "Passkey",
+      "Passkey",
+      "Passkey",
+    ]);
+  });
+
   it("names registration and rename inputs independently of their dialog", async () => {
-    await act(async () => root.render(<PasskeySettings />));
+    await act(async () =>
+      root.render(<PasskeySettings authenticatorNames={authenticatorNames} />),
+    );
     expect(
       container.querySelector('input[aria-label="Passkey 名称（可选）"]'),
     ).not.toBeNull();
@@ -84,7 +132,9 @@ describe("PasskeySettings", () => {
   });
 
   it("lists passkeys and registers a named passkey", async () => {
-    await act(async () => root.render(React.createElement(PasskeySettings)));
+    await act(async () =>
+      root.render(React.createElement(PasskeySettings, { authenticatorNames })),
+    );
 
     expect(container.querySelector("section")?.className).toContain("pb-6");
     expect(container.querySelector("section")?.className).not.toContain("pt-6");
@@ -114,7 +164,9 @@ describe("PasskeySettings", () => {
   it("hides passkey controls when WebAuthn is unavailable", async () => {
     vi.stubGlobal("PublicKeyCredential", undefined);
 
-    await act(async () => root.render(React.createElement(PasskeySettings)));
+    await act(async () =>
+      root.render(React.createElement(PasskeySettings, { authenticatorNames })),
+    );
 
     expect(
       container.querySelector('[data-testid="passkey-add-button"]'),
@@ -125,7 +177,9 @@ describe("PasskeySettings", () => {
   it("shows shadcn skeletons while passkeys are loading", async () => {
     mocks.listPasskeys.mockReturnValue({ data: null, isPending: true });
 
-    await act(async () => root.render(React.createElement(PasskeySettings)));
+    await act(async () =>
+      root.render(React.createElement(PasskeySettings, { authenticatorNames })),
+    );
 
     expect(
       container.querySelectorAll('[data-slot="skeleton"]').length,
@@ -134,7 +188,9 @@ describe("PasskeySettings", () => {
   });
 
   it("renames a passkey through the dialog and refreshes the list", async () => {
-    await act(async () => root.render(React.createElement(PasskeySettings)));
+    await act(async () =>
+      root.render(React.createElement(PasskeySettings, { authenticatorNames })),
+    );
 
     await act(async () => {
       container
@@ -176,7 +232,9 @@ describe("PasskeySettings", () => {
       data: null,
       error: { message: "删除失败" },
     });
-    await act(async () => root.render(React.createElement(PasskeySettings)));
+    await act(async () =>
+      root.render(React.createElement(PasskeySettings, { authenticatorNames })),
+    );
 
     await act(async () => {
       container

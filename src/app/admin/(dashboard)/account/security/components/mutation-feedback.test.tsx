@@ -76,10 +76,13 @@ vi.mock("@/lib/auth/client", () => ({
     linkSocial: mocks.link,
   },
 }));
+import { commonAuthenticatorNames } from "@better-auth/passkey";
 import PasskeySettings from "@/app/admin/(dashboard)/account/security/components/PasskeySettings";
 import PasswordSettings from "@/app/admin/(dashboard)/account/security/components/PasswordSettings";
 import SessionSettings from "@/app/admin/(dashboard)/account/security/components/SessionSettings";
 import LinkedAccountsSettings from "@/app/admin/(dashboard)/account/security/components/LinkedAccountsSettings";
+
+const authenticatorNames = new Map(Object.entries(commonAuthenticatorNames));
 
 describe("account mutation feedback", () => {
   let root: Root;
@@ -157,7 +160,7 @@ describe("account mutation feedback", () => {
     ).listPasskeys;
     mocks.refetch.mockImplementation(() => atom.get().refetch());
     mocks.passkeyState.mockImplementation(() => atom.get());
-    await render(<PasskeySettings />);
+    await render(<PasskeySettings authenticatorNames={authenticatorNames} />);
     await click("删除");
     await confirm();
     expect(atom.get().error?.status).toBe(503);
@@ -195,7 +198,7 @@ describe("account mutation feedback", () => {
   it("does not replay registration on repeated clicks", async () => {
     const d = Promise.withResolvers<{ error: null }>();
     mocks.add.mockReturnValue(d.promise);
-    await render(<PasskeySettings />);
+    await render(<PasskeySettings authenticatorNames={authenticatorNames} />);
     await act(async () => {
       const b = container.querySelector<HTMLButtonElement>(
         '[data-testid="passkey-add-button"]',
@@ -209,7 +212,7 @@ describe("account mutation feedback", () => {
   it("does not toast or refresh after unmount", async () => {
     const d = Promise.withResolvers<{ error: null }>();
     mocks.deletePasskey.mockReturnValue(d.promise);
-    await render(<PasskeySettings />);
+    await render(<PasskeySettings authenticatorNames={authenticatorNames} />);
     await click("删除");
     await confirm();
     await render(null);
@@ -265,7 +268,7 @@ describe("account mutation feedback", () => {
   it("suppresses completion after a passkey dialog is dismissed", async () => {
     const d = Promise.withResolvers<{ error: null }>();
     mocks.deletePasskey.mockReturnValue(d.promise);
-    await render(<PasskeySettings />);
+    await render(<PasskeySettings authenticatorNames={authenticatorNames} />);
     await click("删除");
     await confirm();
     await click("cancel");

@@ -9,21 +9,36 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/admin/account/security",
 }));
 
-vi.mock("@/app/admin/(dashboard)/account/security/components/PasskeySettings", () => ({
-  default: () => React.createElement("div", null, "Passkey settings"),
-}));
-vi.mock("@/app/admin/(dashboard)/account/security/components/PasswordSettings", () => ({
-  default: () => React.createElement("div", null, "Password settings"),
-}));
-vi.mock("@/app/admin/(dashboard)/account/security/components/SessionSettings", () => ({
-  default: () => React.createElement("div", null, "Session settings"),
-}));
-vi.mock("@/app/admin/(dashboard)/account/security/components/LinkedAccountsSettings", () => ({
-  default: () => React.createElement("div", null, "Linked accounts settings"),
-}));
-vi.mock("@/app/admin/(dashboard)/account/security/components/LoginHistorySettings", () => ({
-  default: () => React.createElement("div", null, "Login history settings"),
-}));
+vi.mock(
+  "@/app/admin/(dashboard)/account/security/components/PasskeySettings",
+  () => ({
+    default: () => React.createElement("div", null, "Passkey settings"),
+  }),
+);
+vi.mock(
+  "@/app/admin/(dashboard)/account/security/components/PasswordSettings",
+  () => ({
+    default: () => React.createElement("div", null, "Password settings"),
+  }),
+);
+vi.mock(
+  "@/app/admin/(dashboard)/account/security/components/SessionSettings",
+  () => ({
+    default: () => React.createElement("div", null, "Session settings"),
+  }),
+);
+vi.mock(
+  "@/app/admin/(dashboard)/account/security/components/LinkedAccountsSettings",
+  () => ({
+    default: () => React.createElement("div", null, "Linked accounts settings"),
+  }),
+);
+vi.mock(
+  "@/app/admin/(dashboard)/account/security/components/LoginHistorySettings",
+  () => ({
+    default: () => React.createElement("div", null, "Login history settings"),
+  }),
+);
 
 import { AccountSecurityTabs } from "@/app/admin/(dashboard)/account/security/components/AccountSecurityTabs/index";
 
@@ -53,6 +68,7 @@ describe("AccountSecurityTabs", () => {
       root.render(
         React.createElement(AccountSecurityTabs, {
           socialProviders: ["google"],
+          authenticatorNames: new Map(),
         }),
       ),
     );
@@ -70,6 +86,7 @@ describe("AccountSecurityTabs", () => {
       root.render(
         React.createElement(AccountSecurityTabs, {
           socialProviders: ["google"],
+          authenticatorNames: new Map(),
         }),
       ),
     );
@@ -84,6 +101,7 @@ describe("AccountSecurityTabs", () => {
       root.render(
         React.createElement(AccountSecurityTabs, {
           socialProviders: ["google"],
+          authenticatorNames: new Map(),
         }),
       ),
     );

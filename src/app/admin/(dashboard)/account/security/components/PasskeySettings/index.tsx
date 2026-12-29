@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { Item } from "@/components/Item";
 import { RetryAlert } from "@/components/Alert";
 import { useEffect, useRef, useState } from "react";
-import { getAuthenticatorName } from "@better-auth/passkey";
 import { useCurrentUser } from "@/app/admin/(dashboard)/providers/use-current-user";
 import { useAccountMutation } from "@/app/admin/(dashboard)/account/security/components/use-account-mutation";
 import { authClient } from "@/lib/auth/client";
@@ -21,12 +20,19 @@ function formatCreatedAt(value: Date | string | undefined) {
   return new Date(value).toLocaleDateString("zh-CN");
 }
 
-const PasskeySettings = () => {
+type Props = { authenticatorNames: ReadonlyMap<string, string> };
+
+const PasskeySettings = ({ authenticatorNames }: Props) => {
   const { user } = useCurrentUser();
-  return <PasskeySettingsPanel key={user?.id} />;
+  return (
+    <PasskeySettingsPanel
+      key={user?.id}
+      authenticatorNames={authenticatorNames}
+    />
+  );
 };
 
-const PasskeySettingsPanel = () => {
+const PasskeySettingsPanel = ({ authenticatorNames }: Props) => {
   const mutation = useAccountMutation();
   const passkeysQuery = authClient.useListPasskeys();
   const nameInput = useRef<HTMLInputElement>(null);
@@ -178,7 +184,11 @@ const PasskeySettingsPanel = () => {
       <ul className="space-y-3">
         {(passkeys ?? []).map((passkey) => {
           const label =
-            passkey.name || getAuthenticatorName(passkey.aaguid) || "Passkey";
+            passkey.name ||
+            authenticatorNames.get(
+              passkey.aaguid?.trim().toLowerCase() ?? "",
+            ) ||
+            "Passkey";
           return (
             <Item
               key={passkey.id}
