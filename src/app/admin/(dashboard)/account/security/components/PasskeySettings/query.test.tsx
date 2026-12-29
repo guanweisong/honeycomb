@@ -21,7 +21,10 @@ vi.mock("@/lib/auth/client", async () => {
 });
 
 import { authClient } from "@/lib/auth/client";
+import { commonAuthenticatorNames } from "@better-auth/passkey";
 import PasskeySettings from "@/app/admin/(dashboard)/account/security/components/PasskeySettings/index";
+
+const authenticatorNames = new Map(Object.entries(commonAuthenticatorNames));
 
 const passkeys = [
   {
@@ -79,7 +82,9 @@ describe("PasskeySettings with the Better Auth query lifecycle", () => {
   });
 
   async function renderSettled() {
-    await act(async () => root.render(<PasskeySettings />));
+    await act(async () =>
+      root.render(<PasskeySettings authenticatorNames={authenticatorNames} />),
+    );
     await act(async () => {
       await vi.waitFor(() => expect(atom.get().isPending).toBe(false));
     });

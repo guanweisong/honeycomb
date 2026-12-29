@@ -27,9 +27,13 @@ function getAccountSecurityTab(value: string | null): AccountSecurityTab {
 
 type Props = {
   socialProviders: SocialProviderId[];
+  authenticatorNames: ReadonlyMap<string, string>;
 };
 
-export function AccountSecurityTabs({ socialProviders }: Props) {
+export function AccountSecurityTabs({
+  socialProviders,
+  authenticatorNames,
+}: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const selectedTab = getAccountSecurityTab(searchParams.get("tab"));
@@ -47,7 +51,10 @@ export function AccountSecurityTabs({ socialProviders }: Props) {
       className="w-full"
       contentClassName="pt-6"
       tabs={[
-        { ...accountSecurityTabs[0], content: <PasskeySettings /> },
+        {
+          ...accountSecurityTabs[0],
+          content: <PasskeySettings authenticatorNames={authenticatorNames} />,
+        },
         { ...accountSecurityTabs[1], content: <PasswordSettings /> },
         { ...accountSecurityTabs[2], content: <SessionSettings /> },
         {

@@ -87,6 +87,11 @@ vi.mock("react", async () => {
 
 import LanguageSwitcher from "@/app/(blog)/components/LanguageSwitcher";
 
+const icons = {
+  light: { zh: "/zh.svg", en: "/en.svg" },
+  dark: { zh: "/zh-light.svg", en: "/en-light.svg" },
+};
+
 describe("LanguageSwitcher", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -102,9 +107,25 @@ describe("LanguageSwitcher", () => {
     mocks.prerendering = false;
   });
 
+  it("uses the prevalidated icon of the current language and resolved theme", () => {
+    const icons = {
+      light: { zh: "/provided-zh.svg", en: "/provided-en.svg" },
+      dark: { zh: "/provided-zh-light.svg", en: "/provided-en-light.svg" },
+    };
+    mocks.locale = "zh";
+    mocks.resolvedTheme = "dark";
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root.render(<LanguageSwitcher icons={icons} />));
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(
+      "/provided-zh-light.svg",
+    );
+  });
+
   it("does not read route state before the client mounts", () => {
     mocks.prerendering = true;
-    expect(renderToStaticMarkup(<LanguageSwitcher />)).toBe("");
+    expect(renderToStaticMarkup(<LanguageSwitcher icons={icons} />)).toBe("");
   });
 
   it("waits for client mounting before rendering the switcher", () => {
@@ -112,10 +133,11 @@ describe("LanguageSwitcher", () => {
     document.body.appendChild(container);
     root = createRoot(container);
 
-    act(() => root.render(<LanguageSwitcher />));
+    act(() => root.render(<LanguageSwitcher icons={icons} />));
 
     expect(container.querySelector("a")).not.toBeNull();
     expect(mocks.linkKind).toBe("intl");
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/en.svg");
     expect(container.querySelector("img")?.alt).toBe(
       "Current language: English",
     );
@@ -138,9 +160,10 @@ describe("LanguageSwitcher", () => {
     document.body.appendChild(container);
     root = createRoot(container);
 
-    act(() => root.render(<LanguageSwitcher />));
+    act(() => root.render(<LanguageSwitcher icons={icons} />));
 
     expect(container.querySelector("img")?.alt).toBe("Current language: 中文");
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/zh.svg");
     expect(mocks.linkProps).toMatchObject({
       href: "/archives/1",
       locale: "en",
@@ -157,7 +180,7 @@ describe("LanguageSwitcher", () => {
     document.body.appendChild(container);
     root = createRoot(container);
 
-    act(() => root.render(<LanguageSwitcher />));
+    act(() => root.render(<LanguageSwitcher icons={icons} />));
 
     expect(mocks.linkProps).toMatchObject({
       href: "/archives/post-1",
@@ -168,6 +191,7 @@ describe("LanguageSwitcher", () => {
     });
     const image = container.querySelector("img");
     expect(image?.alt).toBe("Current language: English");
+    expect(image?.getAttribute("src")).toBe("/en-light.svg");
     expect(image?.className).toContain("w-5");
     expect(image?.className).toContain("cursor-pointer");
   });
